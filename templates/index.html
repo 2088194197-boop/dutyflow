@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}事故台 · DutyFlow{% endblock %}
+{% block content %}
+<section class="hero">
+  <div>
+    <p class="eyebrow">INCIDENT CONSOLE</p>
+    <h1>值班事故台</h1>
+    <p class="sub">告警 → 建单 → 去重 → 证据链；M1 已打通最小闭环，后续接入 Runbook、审批与执行器。</p>
+  </div>
+  <div class="stat"><span>当前事故</span><strong>{{ incidents|length }}</strong></div>
+</section>
+
+{% if incidents %}
+<section class="card" style="padding: 8px 12px;">
+  <table>
+    <thead>
+      <tr><th>事故编号</th><th>标题</th><th>服务</th><th>严重级别</th><th>状态</th><th>创建时间（UTC）</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for incident in incidents %}
+      <tr>
+        <td class="mono"><a href="/incidents/{{ incident.id }}">{{ incident.incident_no }}</a></td>
+        <td>{{ incident.title }}</td>
+        <td class="mono">{{ incident.service or "—" }}</td>
+        <td><span class="badge sev-{{ incident.severity if incident.severity in ['critical', 'warning', 'info'] else 'unknown' }}">{{ incident.severity|upper }}</span></td>
+        <td><span class="badge status-{{ incident.status if incident.status in ['open', 'acknowledged', 'resolved'] else 'unknown' }}">{{ incident.status }}</span></td>
+        <td class="mono">{{ incident.created_at|dt }}</td>
+        <td><a href="/incidents/{{ incident.id }}">详情 →</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% else %}
+<div class="empty">
+  <strong>还没有事故</strong>
+  发送一条测试告警：<code>bash scripts/send_test_alert.sh</code>，然后刷新本页。
+</div>
+{% endif %}
+
+<div class="hint">
+  <strong>验收提示：</strong>连续发送两次相同告警，应只产生 1 个事故，第二次响应 <code>duplicate: true</code>；
+  详情页可看到告警明细、时间线与审计链；全链校验访问 <a href="/api/v1/audit/verify">/api/v1/audit/verify</a>。
+</div>
+{% endblock %}

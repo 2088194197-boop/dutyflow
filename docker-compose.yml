@@ -1,0 +1,104 @@
+name: dutyflow
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: dutyflow-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: dutyflow
+      MYSQL_USER: dutyflow
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-dutyflow}
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+    ports:
+      - "127.0.0.1:3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./sql/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 20s
+
+  redis:
+    image: redis:7-alpine
+    container_name: dutyflow-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  rabbitmq:
+    image: rabbitmq:3.13-management-alpine
+    container_name: dutyflow-rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: dutyflow
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-dutyflow}
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  app:
+    build: .
+    container_name: dutyflow-app
+    restart: unless-stopped
+    environment:
+      APP_NAME: ${APP_NAME:-DutyFlow}
+      APP_ENV: ${APP_ENV:-dev}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: mysql+pymysql://dutyflow:${MYSQL_PASSWORD:-dutyflow}@mysql:3306/dutyflow?charset=utf8mb4
+      REDIS_URL: redis://redis:6379/0
+      RABBITMQ_URL: amqp://dutyflow:${RABBITMQ_PASSWORD:-dutyflow}@rabbitmq:5672/%2F
+      WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-dev-webhook-token}
+      ALERT_DEDUPE_TTL_SECONDS: ${ALERT_DEDUPE_TTL_SECONDS:-300}
+      DEDUPE_BACKEND: redis
+    expose:
+      - "8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: dutyflow-nginx
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    volumes:
+      - ./deploy/nginx/dutyflow.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - app
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+volumes:
+  mysql_data:
+  redis_data:

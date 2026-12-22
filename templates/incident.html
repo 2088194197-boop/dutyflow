@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}{{ incident.incident_no }} · DutyFlow{% endblock %}
+{% block content %}
+<p class="breadcrumb"><a href="/">← 返回事故台</a></p>
+<section class="hero">
+  <div>
+    <p class="eyebrow">INCIDENT DETAIL</p>
+    <h1>{{ incident.title }}</h1>
+    <div class="meta">
+      <span class="mono">{{ incident.incident_no }}</span>
+      <span class="badge sev-{{ incident.severity if incident.severity in ['critical', 'warning', 'info'] else 'unknown' }}">{{ incident.severity|upper }}</span>
+      <span class="badge status-{{ incident.status if incident.status in ['open', 'acknowledged', 'resolved'] else 'unknown' }}">{{ incident.status }}</span>
+      <span class="muted">服务：<span class="mono">{{ incident.service or "—" }}</span></span>
+      <span class="muted">创建：{{ incident.created_at|dt }} UTC</span>
+    </div>
+    <p class="summary">{{ incident.summary or "—" }}</p>
+  </div>
+</section>
+
+<div class="grid">
+  <section class="card">
+    <h2>告警明细（{{ alerts|length }}）</h2>
+    {% if alerts %}
+    <table>
+      <thead><tr><th>告警名</th><th>级别</th><th>状态</th><th>开始时间（UTC）</th><th>指纹</th></tr></thead>
+      <tbody>
+        {% for alert in alerts %}
+        <tr>
+          <td class="mono">{{ alert.alertname }}</td>
+          <td><span class="badge sev-{{ alert.severity if alert.severity in ['critical', 'warning', 'info'] else 'unknown' }}">{{ alert.severity|upper }}</span></td>
+          <td>{{ alert.status }}</td>
+          <td class="mono">{{ alert.starts_at|dt }}</td>
+          <td class="mono">{{ alert.fingerprint[:16] }}…</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <p class="muted">暂无告警。</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>时间线（{{ events|length }}）</h2>
+    {% if events %}
+    <ol class="timeline">
+      {% for event in events %}
+      <li>
+        <span class="t">{{ event.created_at|dt }} UTC</span>
+        <span class="m">{{ event.message or event.event_type }}</span>
+        <span class="k">{{ event.event_type }} · {{ event.actor }}</span>
+      </li>
+      {% endfor %}
+    </ol>
+    {% else %}
+    <p class="muted">暂无事件。</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>审计链（{{ audit_rows|length }}）</h2>
+  {% if audit_rows %}
+  <table>
+    <thead><tr><th>#</th><th>动作</th><th>操作者</th><th>时间（UTC）</th><th>prev_hash</th><th>entry_hash</th></tr></thead>
+    <tbody>
+      {% for row in audit_rows %}
+      <tr>
+        <td class="mono">{{ row.id }}</td>
+        <td class="mono">{{ row.action }}</td>
+        <td class="mono">{{ row.actor }}</td>
+        <td class="mono">{{ row.created_at|dt }}</td>
+        <td class="mono">{{ row.prev_hash[:16] }}…</td>
+        <td class="mono">{{ row.entry_hash[:16] }}…</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p class="muted">暂无审计记录。</p>
+  {% endif %}
+  <p class="muted" style="margin-bottom:0;">整条审计链校验：<a href="/api/v1/audit/verify">/api/v1/audit/verify</a>（M1 全局单链；M4 起按执行动作扩展）。</p>
+</section>
+{% endblock %}

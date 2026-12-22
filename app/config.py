@@ -1,0 +1,51 @@
+import os
+from dataclasses import dataclass
+from functools import lru_cache
+
+from dotenv import load_dotenv
+
+# 本地 venv 运行时可从项目根目录 .env 读取；Docker Compose 直接注入环境变量。
+load_dotenv()
+
+
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    try:
+        return int(raw)
+    except ValueError:
+        return default
+
+
+@dataclass(frozen=True)
+class Settings:
+    app_name: str
+    environment: str
+    log_level: str
+    database_url: str
+    redis_url: str
+    rabbitmq_url: str
+    webhook_token: str
+    alert_dedupe_ttl_seconds: int
+    dedupe_backend: str
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings(
+        app_name=os.getenv("APP_NAME", "DutyFlow"),
+        environment=os.getenv("APP_ENV", "dev"),
+        log_level=os.getenv("LOG_LEVEL", "INFO").upper(),
+        database_url=os.getenv(
+            "DATABASE_URL",
+            "mysql+pymysql://dutyflow:dutyflow@127.0.0.1:3306/dutyflow?charset=utf8mb4",
+        ),
+        redis_url=os.getenv("REDIS_URL", "redis://127.0.0.1:6379/0"),
+        rabbitmq_url=os.getenv(
+            "RABBITMQ_URL", "amqp://dutyflow:dutyflow@127.0.0.1:5672/%2F"
+        ),
+        webhook_token=os.getenv("WEBHOOK_TOKEN", "dev-webhook-token"),
+        alert_dedupe_ttl_seconds=_env_int("ALERT_DEDUPE_TTL_SECONDS", 300),
+        dedupe_backend=os.getenv("DEDUPE_BACKEND", "redis").strip().lower() or "redis",
+    )
