@@ -139,7 +139,7 @@ docker compose exec -e BASE_URL=http://127.0.0.1:8000 app python scripts/smoke_m
 
 验收通过会看到 10 步输出并以 `M1 SMOKE PASSED` 结束。浏览器打开 `http://<公网IP>:8080` 会先跳到登录页，用 `opsadmin` + 密码登录后进入值班台。
 
-> 从 M1 旧版升级（已有 `/opt/dutyflow` 与 `.env`）：拉取新代码后执行 `printf '%s' '<登录密码>' | python3 scripts/set_admin_password.py --password-stdin --username opsadmin --write-env`，再 `docker compose up -d --build`；完整步骤、回滚与验收清单见 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md) 第 6 节。
+> 从 M1 旧版升级（已有 `/opt/dutyflow` 与 `.env`）：拉取新代码后执行 `printf '%s' '<登录密码>' | python3 scripts/set_admin_password.py --password-stdin --username opsadmin --write-env`，再 `docker compose up -d --build && docker compose restart nginx`；完整步骤、回滚与验收清单见 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md) 第 6 节。
 
 > 国内 ECS 拉 Docker Hub 超时：不要只配阿里云 ACR 加速器（它只覆盖限定范围内的镜像，实测 `mysql:8.0` 可拉、`redis` / `nginx` / `rabbitmq` 报 `not found`）。需追加公共回退源 `https://docker.m.daocloud.io`、`https://docker.1ms.run`，完整步骤与原因见 [docs/DAY1.md](docs/DAY1.md) 2.3 与 [docs/evidence/M1-notes.md](docs/evidence/M1-notes.md)。
 
