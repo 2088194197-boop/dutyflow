@@ -203,7 +203,7 @@ curl -sS http://127.0.0.1:8080/readyz; echo
 python3 scripts/smoke_m1.py | tee docs/evidence/M1-smoke.txt
 ```
 
-若主机没有 `python3`，在 app 容器内跑同一脚本（镜像已带 `scripts/` 和 token）：
+Rocky 9 自带 Python 3.9 即可运行（脚本已用 `from __future__ import annotations` 兼容 3.9）；若 `python3 --version` 低于 3.9 或没有 `python3`，在 app 容器内跑同一脚本（镜像已带 `scripts/` 和 token）：
 
 ```bash
 docker compose exec -e BASE_URL=http://127.0.0.1:8000 app python scripts/smoke_m1.py | tee docs/evidence/M1-smoke.txt

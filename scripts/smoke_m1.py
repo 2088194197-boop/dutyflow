@@ -9,6 +9,8 @@
 脚本会：检查 healthz/readyz；发两次相同告警验证第一次 accepted、第二次 duplicate；
 核对事故详情、告警数、时间线、审计链；检查控制台页面与未授权 401；最后校验审计链。
 """
+from __future__ import annotations
+
 import json
 import os
 import sys
