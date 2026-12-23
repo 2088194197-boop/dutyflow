@@ -2,7 +2,14 @@
 .gitignore
 .env
 .venv
+.preview
 __pycache__
+*.bundle
+*.log
+*.db
+.env
+*.env.local
+deploy/alertmanager/webhook_token
 *.pyc
 .pytest_cache
 tests
