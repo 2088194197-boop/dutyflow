@@ -52,15 +52,15 @@
 
 - `docker compose ps` 确认：只有 `nginx` 绑定 `0.0.0.0:8080`；MySQL 3306、Redis 6379、RabbitMQ 5672/15672 等均只绑 `127.0.0.1`；
 - app 的 8000 只在 Compose 内网暴露，不直接发布到宿主机；
-- M1 控制台**没有登录鉴权**，当前是演示态；不要放任何真实/实习单位数据。M3 补登录、RBAC 与审批后再考虑长期公网暴露。
+- M1 控制台**没有登录鉴权**（当时为演示态）；2026-12-23 13:50 左右 M1.5 上线后已加单用户登录 + Redis 服务端会话 + 登录/登出审计（见 [M1.5-AUTH-UI.md](../M1.5-AUTH-UI.md)、[M1.5-cloud-acceptance.md](M1.5-cloud-acceptance.md)）；M3 再补多角色 RBAC/CSRF 与登录限速。
 
 ## 3. 验收证据清单
 
 - [x] `M1-external-check.md` + `M1-external/`：公网只读复核（healthz / readyz / incidents / audit verify / 页面）；
-- [ ] `M1-smoke.txt`：`python3 scripts/smoke_m1.py` 完整输出（待用户回传）；
-- [ ] `M1-compose-ps.txt`：5 个服务状态（待用户回传）；
-- [ ] `M1-console.png`、`M1-detail.png`：浏览器截图（待用户提供）；
-- [ ] `M1-audit-verify.json`、`M1-app-log.txt`：云主机本地留存（待回传）；
+- [x] M1 行为已由 M1.5 的 10 步 smoke 覆盖（`M1.5-smoke.txt`）；M1 旧版 7 步原始输出未单独归档；
+- [x] 5 个服务状态见 `M1.5-compose-ps.txt`（同 5 服务；app/nginx 已重建）；
+- [x] 旧版界面截图未单存；新版云上截图见 `ui/cloud/cloud-console-desktop.png`、`cloud-incident-desktop.png`；
+- [x] 公网审计验链记录与 `M1.5-app-log.txt` 已归档；详见 `M1.5-cloud-acceptance.md`；
 - [ ] GitHub 推送成功（待添加 SSH 公钥后执行）。
 
 ## 4. 复盘：如果重来一次

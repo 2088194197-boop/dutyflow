@@ -3,7 +3,7 @@
 > **面向金融值班的可执行 Runbook 与应急审计平台**
 > 告警不是终点：从「告警 → 建单 → 定级 → 双人审批 → K8s/Nginx 止损 → 验证 → 证据链 → 回放复盘」，把值班处置变成可审计、可回滚、可演练的工程流程。
 
-当前状态：**M1「告警 → 事故 → 去重 → 审计链」最小闭环已完成并云端验收；M1.5 已加入单用户登录、Redis 服务端会话、登录/登出审计与值班台界面重做（2026-12-23，本地测试与浏览器验收通过，云主机更新步骤见 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md)）**。M1 已在阿里云 ECS（Rocky Linux 9.8 / 4C8G）用 Docker Compose 完成验收：5 个服务启动（MySQL / Redis / RabbitMQ 为 healthy），建单成功、重复告警去重、审计链校验通过。验收记录见 [docs/DAY1.md](docs/DAY1.md)，可复核证据见 [docs/evidence/](docs/evidence/)。完整目标架构、M2–M6 里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+当前状态：**M1「告警 → 事故 → 去重 → 审计链」最小闭环已完成并云端验收；M1.5 已加入单用户登录、Redis 服务端会话、登录/登出审计与值班台界面重做（2026-12-23，本地测试与浏览器验收通过，并已在云主机更新与验收，记录见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)，步骤见 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md)）**。M1 已在阿里云 ECS（Rocky Linux 9.8 / 4C8G）用 Docker Compose 完成验收：5 个服务启动（MySQL / Redis / RabbitMQ 为 healthy），建单成功、重复告警去重、审计链校验通过。验收记录见 [docs/DAY1.md](docs/DAY1.md)，可复核证据见 [docs/evidence/](docs/evidence/)。完整目标架构、M2–M6 里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ---
 
@@ -280,6 +280,6 @@ dutyflow/
 - 单实例假设，审计链未做并发行锁（M4 解决）；
 - 单用户登录已实现，但无登录失败限速/锁定、无 CSRF token、无多角色 RBAC（M3 扩展）；`/docs` 公开；
 - RabbitMQ 已启动但 M1 未接业务（M2 接入）；
-- Docker Compose 已在云主机实际运行并通过 M1 验收；M1.5 改动待按 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md) 第 6 节更新云主机；
+- Docker Compose 已在云主机实际运行并通过 M1 与 M1.5 验收（M1.5 于 2026-12-23 更新到 `be53fa0`，见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)）；
 - 未接入真实 Prometheus/Alertmanager（M2）；未实现 K8s 执行（M4）；
 - 无域名/HTTPS，先用 `http://<公网IP>:8080`（`COOKIE_SECURE=false`，上 HTTPS 后改 `true`）。

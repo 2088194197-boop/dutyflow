@@ -151,7 +151,7 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 
 ### M1｜最小闭环：告警 → 事故 → 去重 → 审计链（12/23–12/24，约 6h）
 
-**状态（2026-12-23）**：M1 已在阿里云主机完成 Compose 云端验收（5 服务 healthy、`smoke_m1.py` 通过、审计链 valid，证据见 `docs/evidence/`）；M1.5 单用户登录、Redis 会话、登录/登出审计与值班台界面重做已完成本地验证（15 tests / smoke 10 步 / 浏览器截图，见 [M1.5-AUTH-UI.md](M1.5-AUTH-UI.md)），待云主机更新。
+**状态（2026-12-23）**：M1 已在阿里云主机完成 Compose 云端验收（5 服务 healthy、`smoke_m1.py` 通过、审计链 valid，证据见 `docs/evidence/`）；M1.5 单用户登录、Redis 会话、登录/登出审计与值班台界面重做已完成本地验证与云主机验收（15 tests / smoke 10 步 / 公网浏览器实测，见 [M1.5-AUTH-UI.md](M1.5-AUTH-UI.md) 与 [evidence/M1.5-cloud-acceptance.md](evidence/M1.5-cloud-acceptance.md)）。
 
 - 任务：git 仓库与文档；云主机采购/安全组；`docker compose up -d --build`；真 Redis/MySQL 验收；发两次告警；截图；本地 3 台 kubeadm 可选确认。
 - 交付物：运行中的 `http://<IP>:8080`；`smoke_m1.py` 输出；`docker compose ps`；控制台列表/详情截图；`audit/verify` 输出。
@@ -367,8 +367,8 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 - 每周日 30 分钟复盘：本周验收是否通过？哪个任务超时？下周砍什么？必要时调整范围并更新本文件。
 - 关于 ChatGPT：可以拿它做代码 review/第二意见，但让 AI 主控保持单一上下文；不要把仓库/需求拆给两边同时改。若 AI 不可用，仓库里已有 README/ROADMAP/DAY1 与测试，按验收标准也能继续。
 
-## 12. 下一步（立刻可做的 3 件事）
+## 12. 下一步（当前状态与待办）
 
-1. 按 [M1.5-AUTH-UI.md](M1.5-AUTH-UI.md) 第 6 节把 M1.5 更新到云主机（bundle 上传 → `git merge --ff-only` → `set_admin_password.py --write-env` → `docker compose up -d --build` → `smoke_m1.py` 10 步），按 6.5 节在浏览器验收登录与界面；
-2. 归档 M1.5 证据（`M1.5-smoke.txt`、`M1.5-compose-ps.txt`、`M1.5-*-json`、云上截图）并解决 GitHub push（SSH 公钥尚未生效）；
+1. ~~把 M1.5 更新到云主机并验收~~ **已完成（2026-12-23）**：云上 `be53fa0`，`smoke_m1.py` 10/10，公网匿名拦截/登录/登出/旧 Cookie 重放/云上浏览器与手机版均通过，记录见 [evidence/M1.5-cloud-acceptance.md](evidence/M1.5-cloud-acceptance.md)；
+2. ~~归档 M1.5 证据~~ **已完成**（`docs/evidence/M1.5-*` 5 个文件、`docs/evidence/ui/cloud/` 7 张截图、`M1.5-cloud-acceptance.md`）；**未完成：GitHub push（SSH 公钥尚未生效）**、清理安全组 RDP(3389) 与重复 SSH 规则；
 3. 进入 M2：真实 Prometheus/Alertmanager + `market-query-svc` + 事故 ack/resolve + RabbitMQ 通知与迁移脚本。

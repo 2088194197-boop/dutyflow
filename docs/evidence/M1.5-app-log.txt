@@ -1,0 +1,95 @@
+dutyflow-app  | INFO:     Started server process [1]
+dutyflow-app  | INFO:     Waiting for application startup.
+dutyflow-app  | 2026-12-23 06:10:57,240 INFO app.main DutyFlow starting: env=dev app=DutyFlow
+dutyflow-app  | INFO:     Application startup complete.
+dutyflow-app  | INFO:     Uvicorn running on http://0.0.0.0:8000 (Press CTRL+C to quit)
+dutyflow-app  | INFO:     172.18.0.6:48958 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59118 - "GET / HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:59124 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59124 - "GET /readyz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59124 - "GET / HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:59124 - "GET /incidents/1 HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:59124 - "GET /api/v1/incidents HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:59124 - "GET /api/v1/audit/verify HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:59124 - "GET /login HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59118 - "GET /login HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59118 - "GET /static/app.js?v=3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59124 - "GET /static/app.css?v=3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59124 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46086 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59266 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | 2026-12-23 06:11:32,833 WARNING app.main login failed for username='opsadmin' ip=172.18.0.1
+dutyflow-app  | INFO:     172.18.0.6:59266 - "POST /login HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:59266 - "POST /login HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:59266 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59266 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59266 - "GET /api/v1/incidents HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59268 - "GET /api/v1/incidents/2 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59268 - "GET / HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59268 - "GET /incidents/2 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59268 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:59268 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:59268 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:59268 - "GET /logout HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:59268 - "GET / HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:59268 - "GET /api/v1/incidents HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:59438 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:44288 - "GET / HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:44288 - "GET /login HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:44296 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:44296 - "GET / HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:44296 - "GET /login HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:44296 - "GET /static/app.css?v=3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:44296 - "GET /static/app.js?v=3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:44296 - "GET /static/favicon.svg HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:44296 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:36528 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46346 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46346 - "POST /login HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:46346 - "GET / HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46346 - "GET /api/v1/incidents?limit=100 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:36400 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:36406 - "GET / HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:36406 - "GET /api/v1/incidents?limit=100 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:50160 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:60688 - "GET /api/v1/incidents?limit=100 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:60688 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:49342 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:43740 - "GET / HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:43740 - "GET /incidents/1 HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:43740 - "GET /api/v1/incidents HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:43740 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:43740 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:43740 - "GET /readyz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:41722 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:58470 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:40928 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:33392 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:33392 - "GET /readyz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:33404 - "GET / HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:33404 - "GET /incidents/1 HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:33404 - "GET /api/v1/incidents HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:33404 - "GET /api/v1/audit/verify HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:33404 - "GET /login HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:33404 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:42484 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | 2026-12-23 06:14:09,761 WARNING app.main login failed for username='opsadmin' ip=172.18.0.1
+dutyflow-app  | INFO:     172.18.0.6:46280 - "POST /login HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:46280 - "POST /login HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:46280 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46280 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46280 - "GET /api/v1/incidents HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46280 - "GET /api/v1/incidents/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46280 - "GET / HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46280 - "GET /incidents/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46280 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:46288 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:46288 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46288 - "GET /logout HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:46288 - "GET / HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:46288 - "GET /api/v1/incidents HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.6:46288 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46288 - "GET /readyz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.6:46288 - "GET / HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:46288 - "GET /incidents/1 HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.6:46288 - "GET /api/v1/incidents HTTP/1.1" 401 Unauthorized

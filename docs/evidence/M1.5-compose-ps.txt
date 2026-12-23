@@ -1,0 +1,6 @@
+NAME                IMAGE                             COMMAND                  SERVICE    CREATED         STATUS                   PORTS
+dutyflow-app        dutyflow-app                      "uvicorn app.main:ap…"   app        2 minutes ago   Up 2 minutes             8000/tcp
+dutyflow-mysql      mysql:8.0                         "docker-entrypoint.s…"   mysql      3 hours ago     Up 3 hours (healthy)     127.0.0.1:3306->3306/tcp, 33060/tcp
+dutyflow-nginx      nginx:1.27-alpine                 "/docker-entrypoint.…"   nginx      3 hours ago     Up 2 minutes (healthy)   0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+dutyflow-rabbitmq   rabbitmq:3.13-management-alpine   "docker-entrypoint.s…"   rabbitmq   3 hours ago     Up 3 hours (healthy)     4369/tcp, 5671/tcp, 127.0.0.1:5672->5672/tcp, 15671/tcp, 15691-15692/tcp, 25672/tcp, 127.0.0.1:15672->15672/tcp
+dutyflow-redis      redis:7-alpine                    "docker-entrypoint.s…"   redis      3 hours ago     Up 3 hours (healthy)     127.0.0.1:6379->6379/tcp

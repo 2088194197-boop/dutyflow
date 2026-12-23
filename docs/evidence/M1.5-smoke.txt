@@ -1,0 +1,12 @@
+DutyFlow M1.5 smoke test -> http://127.0.0.1:8080 (run=20261223061348)
+[1/10] healthz ok
+[2/10] readyz ok (dedupe_backend=redis)
+[3/10] anonymous gate ok (pages 303 -> /login, APIs 401, login page renders)
+[4/10] wrong password rejected (401, no session cookie)
+[5/10] login ok (303 -> /, HttpOnly session cookie issued)
+[6/10] first webhook accepted -> INC-20261223-519F61 (id=3)
+[7/10] duplicate webhook deduped (no new incident)
+[8/10] authenticated API + console pages ok (events=['incident_created', 'alert_received'], audit=1)
+[9/10] audit chain valid (entries=7); webhook without valid token 401
+[10/10] logout revoked session; old cookie replay blocked (page 303, API 401)
+M1 SMOKE PASSED
