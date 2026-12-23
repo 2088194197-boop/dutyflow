@@ -61,6 +61,26 @@ class IncidentEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class Notification(Base):
+    """MQ 消费幂等账本：一条事件最多落一条通知（event_key 唯一）。"""
+
+    __tablename__ = "notifications"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    event_key: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    event_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    incident_id: Mapped[Optional[int]] = mapped_column(
+        ForeignKey("incidents.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    incident_no: Mapped[Optional[str]] = mapped_column(String(32), nullable=True)
+    channel: Mapped[str] = mapped_column(
+        String(32), nullable=False, default="simulated-oncall"
+    )
+    message: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    payload_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+
+
 class AuditLog(Base):
     __tablename__ = "audit_logs"
 

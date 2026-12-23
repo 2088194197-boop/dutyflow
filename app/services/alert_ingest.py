@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from ..audit import append_audit
 from ..dedupe import DedupeStore
+from ..messaging import emit_incident_event
 from ..models import Alert, Incident, IncidentEvent
 from ..schemas import AlertmanagerAlert, AlertmanagerWebhook, WebhookResponse
 from ..timeutil import to_naive_utc, utcnow
@@ -61,14 +62,147 @@ def _existing_incident(db: Session, source_key: str) -> Optional[Incident]:
     ).scalar_one_or_none()
 
 
-def _duplicate_response(incident: Incident) -> WebhookResponse:
+def _duplicate_response(incident: Incident, alerts_resolved: int = 0) -> WebhookResponse:
+    message = "重复告警已合并到已有事故，不重复建单"
+    if alerts_resolved:
+        message += f"，并记录 {alerts_resolved} 条告警恢复"
     return WebhookResponse(
         status="accepted",
         duplicate=True,
         incident_id=incident.id,
         incident_no=incident.incident_no,
         alerts_created=0,
-        message="重复告警已合并到已有事故，不重复建单",
+        alerts_resolved=alerts_resolved,
+        message=message,
+    )
+
+
+def _find_incident_for_resolved(
+    db: Session, source_key: str, fingerprints: list
+) -> Optional[Incident]:
+    """resolved 通知按 groupKey 找事故；找不到时按指纹回溯最近关联的事故。"""
+    incident = _existing_incident(db, source_key)
+    if incident is not None:
+        return incident
+    if not fingerprints:
+        return None
+    return (
+        db.execute(
+            select(Incident)
+            .join(Alert, Alert.incident_id == Incident.id)
+            .where(Alert.fingerprint.in_(fingerprints))
+            .order_by(Alert.id.desc())
+            .limit(1)
+        )
+        .scalars()
+        .first()
+    )
+
+
+def _apply_resolved_alerts(
+    db: Session, incident: Incident, resolved: list, now: Optional[datetime] = None
+) -> int:
+    """把 payload 里的 resolved 告警落到已有事故：更新 Alert、写时间线与审计。
+
+    返回本次新标记为 resolved 的告警条数；重复的 resolved 通知不会重复记账。
+    不改变事故状态：事故关闭必须由值班员显式 resolve。
+    """
+    if not resolved:
+        return 0
+    now = now or utcnow()
+    rows = list(
+        db.execute(select(Alert).where(Alert.incident_id == incident.id)).scalars().all()
+    )
+    by_fp = {row.fingerprint: row for row in rows}
+    pairs = {}
+    for alert in resolved:
+        fp = _alert_fingerprint(alert)
+        if fp not in pairs:
+            pairs[fp] = alert
+
+    updated_fps = []
+    updated_names = []
+    for fp, alert in pairs.items():
+        row = by_fp.get(fp)
+        if row is None or row.status == "resolved":
+            continue
+        ends_at = _alert_time(alert.endsAt) or now
+        row.status = "resolved"
+        row.ends_at = ends_at
+        updated_fps.append(fp)
+        updated_names.append(row.alertname)
+        db.add(
+            IncidentEvent(
+                incident_id=incident.id,
+                event_type="alert_resolved",
+                actor="system:alertmanager",
+                message=f"告警已恢复：{row.alertname}（{row.severity}）",
+                payload_json={
+                    "fingerprint": fp,
+                    "alertname": row.alertname,
+                    "severity": row.severity,
+                    "ends_at": ends_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "incident_status": incident.status,
+                },
+                created_at=now,
+            )
+        )
+
+    if not updated_fps:
+        return 0
+
+    incident.updated_at = now
+    append_audit(
+        db,
+        action="alert.resolved",
+        actor="system:alertmanager",
+        incident_id=incident.id,
+        payload={
+            "incident_no": incident.incident_no,
+            "fingerprints": sorted(updated_fps),
+            "alertnames": sorted(updated_names),
+            "incident_status": incident.status,
+            "note": "告警恢复不自动关闭事故，需值班员显式 resolve",
+        },
+    )
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    return len(updated_fps)
+
+
+def _handle_resolved_only(
+    db: Session, payload: AlertmanagerWebhook, resolved: list
+) -> WebhookResponse:
+    fingerprints = sorted({_alert_fingerprint(alert) for alert in resolved})
+    raw_group_key = (payload.groupKey or "").strip() or "|".join(fingerprints)
+    source_key = _sha256(raw_group_key)
+    incident = _find_incident_for_resolved(db, source_key, fingerprints)
+    if incident is None:
+        return WebhookResponse(
+            status="ignored",
+            duplicate=False,
+            message="告警已恢复，但未找到匹配的事故记录；resolved 通知不单独建档",
+        )
+    updated = _apply_resolved_alerts(db, incident, resolved, utcnow())
+    if updated == 0:
+        return WebhookResponse(
+            status="accepted",
+            duplicate=True,
+            incident_id=incident.id,
+            incident_no=incident.incident_no,
+            alerts_resolved=0,
+            message="告警恢复通知已记录过，不重复写入",
+        )
+    return WebhookResponse(
+        status="accepted",
+        duplicate=False,
+        incident_id=incident.id,
+        incident_no=incident.incident_no,
+        alerts_resolved=updated,
+        message=f"已记录 {updated} 条告警恢复；事故仍需值班员显式标记恢复",
     )
 
 
@@ -80,18 +214,23 @@ def ingest_alertmanager(
 ) -> WebhookResponse:
     """Alertmanager webhook -> 事故单、告警明细、时间线、审计链。
 
-    M1 约定：
-    - 只处理 firing 告警；整组均为 resolved 时返回 ignored（状态机在 M2 完善）。
-    - 以 Alertmanager groupKey（缺省用 firing 告警指纹排序拼接）做 Redis 去重。
-    - DB 的 incidents.source_key 唯一约束是最终兜底，避免 Redis 过期/重启后重复建单。
+    M2 约定：
+    - firing 告警沿用 M1：以 Alertmanager groupKey（缺省用 firing 指纹排序拼接）做 Redis 去重，
+      DB 的 incidents.source_key 唯一约束是最终兜底。
+    - resolved 告警不单独建单：定位已有事故后更新 Alert、写 alert_resolved 时间线与
+      alert.resolved 审计；告警恢复不自动关闭事故。
+    - 新事故提交后 best-effort 发布 incident.created 事件；发布失败不影响建单。
     """
     firing = [alert for alert in payload.alerts if alert.status == "firing"]
+    resolved = [alert for alert in payload.alerts if alert.status == "resolved"]
     if not firing:
-        return WebhookResponse(
-            status="ignored",
-            duplicate=False,
-            message="没有 firing 告警；resolved 生命周期在 M2 接入",
-        )
+        if not resolved:
+            return WebhookResponse(
+                status="ignored",
+                duplicate=False,
+                message="载荷里没有可处理的 firing/resolved 告警",
+            )
+        return _handle_resolved_only(db, payload, resolved)
 
     fingerprints = sorted({_alert_fingerprint(alert) for alert in firing})
     raw_group_key = (payload.groupKey or "").strip() or "|".join(fingerprints)
@@ -104,7 +243,8 @@ def ingest_alertmanager(
             dedupe.set(cache_key, existing.incident_no, ttl_seconds)
         except Exception:
             logger.warning("redis dedupe refresh failed; DB backstop still protects", exc_info=True)
-        return _duplicate_response(existing)
+        resolved_count = _apply_resolved_alerts(db, existing, resolved) if resolved else 0
+        return _duplicate_response(existing, resolved_count)
 
     claimed = dedupe.claim(cache_key, ttl_seconds)
     if not claimed:
@@ -258,6 +398,20 @@ def ingest_alertmanager(
     except Exception:
         # 事故已经提交；Redis 写失败只影响后续去重速度，DB 唯一约束仍会兜底。
         logger.warning("redis dedupe set failed after commit", exc_info=True)
+
+    emit_incident_event(
+        "incident.created",
+        incident_id=incident.id,
+        incident_no=incident.incident_no,
+        title=incident.title,
+        service=incident.service,
+        severity=incident.severity,
+        status="open",
+        actor="system:alertmanager",
+        message=f"新事故已建档：{incident.incident_no} · {incident.title}（{incident.severity}/{incident.service}）",
+        note=incident.summary,
+        alert_count=alerts_created,
+    )
 
     return WebhookResponse(
         status="accepted",

@@ -15,7 +15,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .api import audit, health, incidents, webhooks
+from .api import audit, health, incidents, notifications, webhooks
 from .audit import append_audit, verify_audit_chain
 from .auth import (
     auth_config_issue,
@@ -26,6 +26,13 @@ from .auth import (
 from .config import get_settings
 from .db import get_db
 from .models import Alert, AuditLog, Incident, IncidentEvent
+from .services.incident_actions import (
+    IncidentNotFound,
+    TransitionConflict,
+    acknowledge_incident,
+    normalize_note,
+    resolve_incident,
+)
 from .sessions import (
     SESSION_COOKIE,
     SessionStoreError,
@@ -61,10 +68,38 @@ AUDIT_ACTION_LABELS = {
     "auth.login": "登录控制台",
     "auth.logout": "退出控制台",
     "incident.created": "事故建档",
+    "incident.acknowledged": "确认接手",
+    "incident.resolved": "标记恢复",
+    "alert.resolved": "告警恢复",
 }
 EVENT_TYPE_LABELS = {
     "incident_created": "事故建档",
     "alert_received": "收到告警",
+    "incident_acknowledged": "确认接手",
+    "incident_resolved": "事故恢复",
+    "alert_resolved": "告警恢复",
+}
+NOTICE_MESSAGES = {
+    "acked": {
+        "tone": "ok",
+        "title": "已确认接手",
+        "text": "事故已进入处理中，首次响应时间与操作者已写入时间线和审计链。",
+    },
+    "resolved": {
+        "tone": "ok",
+        "title": "已标记恢复",
+        "text": "事故已闭环，恢复时间与全程用时已写入时间线、审计链，并发送通知事件。",
+    },
+    "already_acknowledged": {
+        "tone": "warn",
+        "title": "事故已被确认接手",
+        "text": "当前状态是处理中，无需重复确认；可以直接标记恢复。",
+    },
+    "already_resolved": {
+        "tone": "warn",
+        "title": "事故已闭环",
+        "text": "该事故已标记恢复，不能再次确认或恢复。",
+    },
 }
 
 
@@ -79,14 +114,15 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="DutyFlow",
-    version="0.2.0",
-    description="面向金融值班的可执行 Runbook 与应急审计平台（M1.5：单用户登录与控制台视觉改版）",
+    version="0.3.0",
+    description="面向金融值班的可执行 Runbook 与应急审计平台（M2：真实告警闭环与值班状态机）",
     lifespan=lifespan,
 )
 
 app.include_router(health.router)
 app.include_router(webhooks.router)
 app.include_router(incidents.router)
+app.include_router(notifications.router)
 app.include_router(audit.router)
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
@@ -440,6 +476,43 @@ def _format_duration(start, end) -> str:
     return f"{days} 天 {hours} 小时" if hours else f"{days} 天"
 
 
+async def _handle_incident_action(
+    incident_id: int, request: Request, db: Session, action: str
+) -> RedirectResponse:
+    """控制台表单处置入口：确认接手 / 标记恢复，处理完 303 回详情页。"""
+    form = await _read_form(request)
+    note = normalize_note((form or {}).get("note"))
+    user = getattr(request.state, "user", None) or "unknown"
+    actor = f"user:{user}"[:64]
+    fn = acknowledge_incident if action == "acknowledge" else resolve_incident
+    try:
+        fn(db, incident_id, actor=actor, note=note, ip=_client_ip(request))
+    except IncidentNotFound as exc:
+        raise HTTPException(status_code=404, detail="incident not found") from exc
+    except TransitionConflict as exc:
+        return RedirectResponse(
+            url=f"/incidents/{incident_id}?notice={exc.code}", status_code=303
+        )
+    notice = "acked" if action == "acknowledge" else "resolved"
+    return RedirectResponse(
+        url=f"/incidents/{incident_id}?notice={notice}", status_code=303
+    )
+
+
+@app.post("/incidents/{incident_id}/acknowledge")
+async def incident_acknowledge_submit(
+    incident_id: int, request: Request, db: Session = Depends(get_db)
+):
+    return await _handle_incident_action(incident_id, request, db, "acknowledge")
+
+
+@app.post("/incidents/{incident_id}/resolve")
+async def incident_resolve_submit(
+    incident_id: int, request: Request, db: Session = Depends(get_db)
+):
+    return await _handle_incident_action(incident_id, request, db, "resolve")
+
+
 @app.get("/", response_class=HTMLResponse)
 def console(request: Request, db: Session = Depends(get_db)):
     rows = list(
@@ -496,7 +569,12 @@ def console(request: Request, db: Session = Depends(get_db)):
 
 
 @app.get("/incidents/{incident_id}", response_class=HTMLResponse)
-def incident_page(incident_id: int, request: Request, db: Session = Depends(get_db)):
+def incident_page(
+    incident_id: int,
+    request: Request,
+    notice: str = "",
+    db: Session = Depends(get_db),
+):
     incident = db.get(Incident, incident_id)
     if incident is None:
         raise HTTPException(status_code=404, detail="incident not found")
@@ -554,6 +632,7 @@ def incident_page(incident_id: int, request: Request, db: Session = Depends(get_
             "latest_audit": latest_audit,
             "duration_label": duration_label,
             "lifecycle_label": lifecycle_label,
+            "notice": NOTICE_MESSAGES.get(notice),
         }
     )
     return templates.TemplateResponse(request=request, name="incident.html", context=context)

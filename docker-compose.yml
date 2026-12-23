@@ -72,6 +72,8 @@ services:
       WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-dev-webhook-token}
       ALERT_DEDUPE_TTL_SECONDS: ${ALERT_DEDUPE_TTL_SECONDS:-300}
       DEDUPE_BACKEND: redis
+      # 事件发布（M2）：rabbitmq（默认）或 memory（仅测试用）
+      MESSAGING_BACKEND: ${MESSAGING_BACKEND:-rabbitmq}
       # 单用户登录（M1.5）：账号与 PBKDF2 哈希来自 .env；不要在这里写明文密码。
       ADMIN_USERNAME: ${ADMIN_USERNAME:-}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
@@ -105,6 +107,81 @@ services:
       retries: 12
       start_period: 10s
 
+  # ---- M2：真实告警链路（合成行情服务 -> Prometheus -> Alertmanager -> webhook）----
+  market-query-svc:
+    build: ./demo/market-query-svc
+    container_name: dutyflow-market-query-svc
+    restart: unless-stopped
+    ports:
+      # 只绑本机回环：演示脚本从宿主机触发延迟；不向公网暴露业务接口
+      - "127.0.0.1:9102:9102"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:9102/healthz', timeout=2)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: dutyflow-prometheus
+    restart: unless-stopped
+    # 与 alertmanager 同理：官方镜像以 nobody 运行，named volume 首次创建时由 root 持有；
+    # 以 root 运行避免 TSDB 目录权限问题（端口只绑 127.0.0.1，仅本机可访问）。
+    user: "0:0"
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=3d
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deploy/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./deploy/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheus_data:/prometheus
+    depends_on:
+      market-query-svc:
+        condition: service_healthy
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: dutyflow-alertmanager
+    restart: unless-stopped
+    # 官方镜像默认以 nobody 运行，而 webhook_token 在宿主机上是 600 权限的只读挂载；
+    # 这里以 root 运行以便读取凭据文件。生产环境可改为专用用户或 Secrets。
+    user: "0:0"
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+    ports:
+      - "127.0.0.1:9093:9093"
+    volumes:
+      - ./deploy/alertmanager:/etc/alertmanager:ro
+      - alertmanager_data:/alertmanager
+    depends_on:
+      - app
+
+  # -- 模拟值班群通知消费者（M2）：幂等落库 notifications + 打印通知 --
+  notifier:
+    build: .
+    container_name: dutyflow-notifier
+    restart: unless-stopped
+    command: ["python", "-m", "app.workers.notifier"]
+    environment:
+      APP_NAME: ${APP_NAME:-DutyFlow}
+      APP_ENV: ${APP_ENV:-dev}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      DATABASE_URL: mysql+pymysql://dutyflow:${MYSQL_PASSWORD:-dutyflow}@mysql:3306/dutyflow?charset=utf8mb4
+      RABBITMQ_URL: amqp://dutyflow:${RABBITMQ_PASSWORD:-dutyflow}@rabbitmq:5672/%2F
+      MESSAGING_BACKEND: ${MESSAGING_BACKEND:-rabbitmq}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
 volumes:
   mysql_data:
   redis_data:
+  prometheus_data:
+  alertmanager_data:

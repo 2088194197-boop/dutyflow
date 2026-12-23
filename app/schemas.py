@@ -37,6 +37,7 @@ class WebhookResponse(BaseModel):
     incident_id: Optional[int] = None
     incident_no: Optional[str] = None
     alerts_created: int = 0
+    alerts_resolved: int = 0
     message: Optional[str] = None
 
 
@@ -103,6 +104,24 @@ class IncidentDetail(IncidentOut):
     alerts: List[AlertOut] = Field(default_factory=list)
     events: List[IncidentEventOut] = Field(default_factory=list)
     audit: List[AuditOut] = Field(default_factory=list)
+
+
+class IncidentActionRequest(BaseModel):
+    note: Optional[str] = Field(default=None, max_length=300)
+
+
+class NotificationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    event_key: str
+    event_type: str
+    incident_id: Optional[int] = None
+    incident_no: Optional[str] = None
+    channel: str
+    message: Optional[str] = None
+    payload_json: Optional[Dict[str, Any]] = None
+    created_at: datetime
 
 
 class AuditVerifyResponse(BaseModel):

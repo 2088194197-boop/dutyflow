@@ -160,6 +160,8 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 
 ### M2｜真实告警与值班状态机（12/25–12/31，约 18h）
 
+**状态（2026-12-23）**：M2 代码、测试、脚本、本地验证与界面截图已完成（`pytest` 39 passed；本地 `smoke_m2.py --skip-alert --skip-queue-check` 9/9；浏览器走通 open→ack→resolved 并留 8 张截图）；云主机部署与验收步骤见 [M2-ALERT-ACTION.md](M2-ALERT-ACTION.md) 第 9 节，验收记录待归档。
+
 **目标**：不再只靠 curl 模拟，让 Prometheus/Alertmanager 真正触发事故；事故可确认/解决；RabbitMQ 进入主链路。
 
 - 任务：
@@ -169,8 +171,8 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
   4. 处理 resolved 告警：更新 `alerts.status`、写 `alert_resolved` 事件；**事故关闭仍由值班人显式 resolve**（避免告警自动关闭掩盖问题）。
   5. RabbitMQ：`dutyflow.events` exchange + `incident.events` / `notifications` 队列；发布 `incident.created/acknowledged/resolved`；独立消费者 `app/workers/notifier.py` 写入 `notifications`（幂等键唯一）并打印模拟值班群通知；消费者可重启后继续消费。
   6. 迁移：引入 `scripts/migrate.py` + `sql/002_*.sql`（notifications 等）；`tests/` 增加状态机、MQ 幂等、resolved 处理用例。
-  - 身份暂用 `X-Actor` 请求头/表单字段（默认 `oncall`）；M3 替换为登录用户，**M2 的 actor 不可信，不能当安全边界**。
-- 验收：注入延迟 → 30–60s 内 Prometheus 告警 → Alertmanager 回调 → 自动建单；控制台确认 → 解决；审计链含 created/acknowledged/resolved；重复告警不重复建单且通知消费者只落一条；停掉消费者再启动，消息不丢（或重复可幂等去重）。
+   - 身份：**已改为直接取登录会话（`user:<username>`），不引入 `X-Actor` 请求头**（M1.5 登录先于 M2 落地）；M3 再扩展多角色 RBAC。
+- 验收：注入延迟 → 30–60s 内 Prometheus 告警 → Alertmanager 回调 → 自动建单；控制台确认 → 解决；审计链含 created/acknowledged/resolved；重复告警不重复建单且通知消费者只落一条；告警恢复只更新告警状态、不自动关单；停掉消费者再启动，消息不丢（或重复可幂等去重）。
 - 风险：Compose 资源占用上升（4C8G 更稳）；Alertmanager 配置/时区；MQ 发布与 DB 事务不一致（M2 先 best-effort + 幂等消费者，M5 可加 outbox）；时间有限可把真实告警放 M2 后半，先做状态机。
 - 砍单顺序：先砍 MQ 消费者落库（保留日志消费者）→ 再砍真实 Prometheus（回到模拟告警），但状态机与审计必须保留。
 
@@ -264,11 +266,11 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 | 证据 | 内容 | 阶段 |
 | --- | --- | --- |
 | 架构图 | M1 Compose 与 M4 K8s 各一张 | M1/M4 |
-| 截图 | 登录页、事故台、事故详情、404、移动端（M1.5 已存 `docs/evidence/ui/`）、审批页、回放页、Grafana（可选） | M1–M6 |
+| 截图 | 登录页、事故台、事故详情、404、移动端（M1.5 已存 `docs/evidence/ui/`）；M2 处置态（open/acked/resolved、移动端）已存 `docs/evidence/ui/m2-*.png`；审批页、回放页、Grafana（可选） | M1–M6 |
 | 终端输出 | `smoke_m1.py`、`pytest`、`docker compose ps`、`kubectl get pods`、`audit/verify` | 各阶段 |
 | 录屏 | 5–8 分钟完整演示 | M6 |
 | 复盘样例 | 一次演练事故的 Markdown/JSON 证据包 | M5 |
-| 文档 | README、ROADMAP、DAY1、M1.5-AUTH-UI、POSTMORTEM_SAMPLE | 全程 |
+| 文档 | README、ROADMAP、DAY1、M1.5-AUTH-UI、M2-ALERT-ACTION、POSTMORTEM_SAMPLE | 全程 |
 | 简历 | 3–4 条 bullet + 项目一页纸 | M6 |
 
 ## 6. 主要难点与风险
@@ -370,5 +372,7 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 ## 12. 下一步（当前状态与待办）
 
 1. ~~把 M1.5 更新到云主机并验收~~ **已完成（2026-12-23）**：云上 `be53fa0`，`smoke_m1.py` 10/10，公网匿名拦截/登录/登出/旧 Cookie 重放/云上浏览器与手机版均通过，记录见 [evidence/M1.5-cloud-acceptance.md](evidence/M1.5-cloud-acceptance.md)；
-2. ~~归档 M1.5 证据~~ **已完成**（`docs/evidence/M1.5-*` 5 个文件、`docs/evidence/ui/cloud/` 7 张截图、`M1.5-cloud-acceptance.md`）；**未完成：GitHub push（SSH 公钥尚未生效）**、清理安全组 RDP(3389) 与重复 SSH 规则；
-3. 进入 M2：真实 Prometheus/Alertmanager + `market-query-svc` + 事故 ack/resolve + RabbitMQ 通知与迁移脚本。
+2. ~~归档 M1.5 证据并 push GitHub~~ **已完成**：`docs/evidence/M1.5-*` 5 个文件、`docs/evidence/ui/cloud/` 7 张截图、`M1.5-cloud-acceptance.md`；`main` 已推到 `https://github.com/2088194197-boop/dutyflow`（`cb9e9b1`）；**待用户确认：安全组删除 RDP(3389)、合并 SSH(22) 并限制来源 IP**；
+3. ~~M2 代码与本地验证~~ **已完成（2026-12-23）**：`market-query-svc` + Prometheus `HighLatency` + Alertmanager webhook + 事故 `open→acknowledged→resolved` 状态机 + `alert.resolved` 处理 + RabbitMQ `dutyflow.events`/notifier + `notifications` 迁移 + `smoke_m2.py` + 测试（39 passed）+ 8 张 UI 截图；本地 `smoke_m2.py --skip-alert --skip-queue-check` 9/9；
+4. **进行中：M2 云主机部署与验收**——按 [M2-ALERT-ACTION.md](M2-ALERT-ACTION.md) 第 9 节：拉代码 → `m2_prepare.sh` → `up -d --build` → `migrate.py` → `smoke_m2.py`（真实告警链路，12 步）→ 浏览器截图 → 证据归档到 `docs/evidence/M2-*` 与 `docs/evidence/ui/cloud-m2/`；
+5. 之后进入 M3：Runbook DSL + dry-run + 多角色 RBAC + 四眼审批 + 交易时段冻结（先读 ROADMAP M3 与 M2 文档第 13 节）。

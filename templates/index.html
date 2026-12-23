@@ -125,12 +125,12 @@
         <p class="empty-text">当 Alertmanager 的告警到达 webhook，DutyFlow 会自动建档、按指纹去重，并把第一条记录写进审计链。</p>
         <div class="empty-cmd">
           <div class="cmd-head">
-            <span>发送一条模拟告警</span>
-            <button class="copy-btn" type="button" data-copy-text="bash scripts/send_test_alert.sh">{{ icon("copy", 13) }}<span data-copy-label>复制</span></button>
+            <span>触发一次真实延迟告警</span>
+            <button class="copy-btn" type="button" data-copy-text="python3 scripts/m2_trigger_latency.py">{{ icon("copy", 13) }}<span data-copy-label>复制</span></button>
           </div>
-          <code>bash scripts/send_test_alert.sh</code>
+          <code>python3 scripts/m2_trigger_latency.py</code>
         </div>
-        <p class="empty-hint">或通过 <span class="mono">POST /api/v1/webhooks/alertmanager</span> 接入真实 Alertmanager（Bearer 鉴权）。</p>
+        <p class="empty-hint">脚本会制造 45 秒延迟，Prometheus 规则触发后由 Alertmanager 回调 <span class="mono">POST /api/v1/webhooks/alertmanager</span>（Bearer 鉴权）自动建档。</p>
       </div>
       {% endif %}
     </section>
@@ -150,14 +150,14 @@
         </li>
         <li>
           <span class="note-no mono">02</span>
-          <div><strong>告警不重复建档。</strong><p>同一指纹在 300 秒窗口内只记一次账。</p></div>
+          <div><strong>告警不重复建档。</strong><p>同一 groupKey 在 300 秒窗口内只记一次账；告警恢复只更新告警状态，不自动关单。</p></div>
         </li>
         <li>
           <span class="note-no mono">03</span>
           <div><strong>四眼原则。</strong><p>高风险操作需要第二人复核，M3 接入审批流。</p></div>
         </li>
       </ol>
-      <div class="note-foot"><span class="mono">M1.5</span> 单用户登录已启用；四眼审批与交易时段冻结将在 M3 接入。</div>
+      <div class="note-foot"><span class="mono">M2</span> 真实告警链路已接入：Prometheus 规则 → Alertmanager → webhook；确认与恢复由登录值班员发起，并同步通知值班群。</div>
     </section>
   </div>
 

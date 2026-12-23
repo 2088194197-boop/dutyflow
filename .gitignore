@@ -10,6 +10,8 @@ __pycache__/
 *.sqlite3
 tests/test_dutyflow.db*
 *.log
+# M2: Alertmanager 读取的真实 webhook token（由 scripts/m2_prepare.sh 生成）
+deploy/alertmanager/webhook_token
 .idea/
 .vscode/
 .DS_Store

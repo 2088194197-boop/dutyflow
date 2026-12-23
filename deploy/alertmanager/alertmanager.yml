@@ -1,0 +1,24 @@
+# DutyFlow M2：Alertmanager 将 HighLatency 告警经 compose 内的 Nginx 转发到 DutyFlow webhook。
+# webhook_token 由 scripts/m2_prepare.sh 从项目根 .env 的 WEBHOOK_TOKEN 生成，
+# 只读挂载于 /etc/alertmanager/webhook_token；本文件不包含任何真实 token。
+global:
+  resolve_timeout: 1m
+
+route:
+  receiver: dutyflow-webhook
+  group_by:
+    - alertname
+    - service
+  group_wait: 5s
+  group_interval: 10s
+  repeat_interval: 2m
+
+receivers:
+  - name: dutyflow-webhook
+    webhook_configs:
+      - url: http://nginx/api/v1/webhooks/alertmanager
+        send_resolved: true
+        http_config:
+          authorization:
+            type: Bearer
+            credentials_file: /etc/alertmanager/webhook_token

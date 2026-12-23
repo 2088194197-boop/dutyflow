@@ -247,6 +247,20 @@
   initSync();
   initFilter();
   initRows();
+  function initConfirms() {
+    document.addEventListener("submit", function (event) {
+      var form = event.target;
+      if (!form || form.tagName !== "FORM") return;
+      var submitter = event.submitter || null;
+      var message = submitter ? submitter.getAttribute("data-confirm") : "";
+      if (!message) return;
+      if (!window.confirm(message)) {
+        event.preventDefault();
+      }
+    });
+  }
+
   initCopy();
   initPasswordToggles();
+  initConfirms();
 })();

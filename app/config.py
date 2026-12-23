@@ -45,6 +45,7 @@ class Settings:
     session_backend: str
     session_ttl_seconds: int
     cookie_secure: bool
+    messaging_backend: str
 
 
 @lru_cache(maxsize=1)
@@ -69,4 +70,5 @@ def get_settings() -> Settings:
         session_backend=os.getenv("SESSION_BACKEND", "redis").strip().lower() or "redis",
         session_ttl_seconds=_clamp(_env_int("SESSION_TTL_SECONDS", 43200), 300, 604800),
         cookie_secure=_env_bool("COOKIE_SECURE", False),
+        messaging_backend=os.getenv("MESSAGING_BACKEND", "rabbitmq").strip().lower() or "rabbitmq",
     )

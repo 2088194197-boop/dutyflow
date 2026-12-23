@@ -11,6 +11,16 @@
   </div>
 </div>
 
+{% if notice %}
+<div class="notice-banner inline-alert is-{{ notice.tone }}" role="status">
+  {{ icon("check" if notice.tone == "ok" else "alert", 15) }}
+  <div>
+    <strong>{{ notice.title }}</strong>
+    <span>{{ notice.text }}</span>
+  </div>
+</div>
+{% endif %}
+
 <header class="detail-head">
   <div class="detail-head-main">
     <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>INCIDENT RECORD <span class="eyebrow-slash">/</span> 事故档案</p>
@@ -62,6 +72,59 @@
     </div>
   </aside>
 </header>
+
+<section class="panel action-panel" aria-labelledby="disposition-heading">
+  <div class="action-copy">
+    <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>DISPOSITION <span class="eyebrow-slash">/</span> 值班处置</p>
+    {% if incident.status == "resolved" %}
+    <h2 class="action-title" id="disposition-heading">事故已闭环，证据已归档</h2>
+    <p class="action-text">恢复时间与全程用时已写入时间线与审计链。后续复盘与回放将在 M5 接入。</p>
+    <div class="action-meta">
+      <span>恢复于 <span class="mono">{{ incident.resolved_at|dt }} UTC</span></span>
+      <span class="meta-dot" aria-hidden="true"></span>
+      <span>全程 <span class="mono">{{ duration_label }}</span></span>
+    </div>
+    {% elif incident.status == "acknowledged" %}
+    <h2 class="action-title" id="disposition-heading">已接手，继续处置</h2>
+    <p class="action-text">先止损、再定恢复。确认恢复后事故闭环，恢复事件会同步发送给值班群通知消费者。</p>
+    <div class="action-meta">
+      <span>当前操作者 <span class="mono">user:{{ user }}</span></span>
+      <span class="meta-dot" aria-hidden="true"></span>
+      <span>首次响应 <span class="mono">{{ incident.acknowledged_at|dt }} UTC</span></span>
+    </div>
+    {% else %}
+    <h2 class="action-title" id="disposition-heading">先止损失，再定位</h2>
+    <p class="action-text">确认接手会记录首次响应；确认恢复会闭环事故。每次动作都会追加到时间线与审计链，并发出值班群通知。</p>
+    <div class="action-meta">
+      <span>当前操作者 <span class="mono">user:{{ user }}</span></span>
+      <span class="meta-dot" aria-hidden="true"></span>
+      <span>当前状态 <span class="action-state">待处置</span></span>
+    </div>
+    {% endif %}
+  </div>
+  {% if incident.status == "resolved" %}
+  <div class="action-closed">
+    <span class="action-closed-mark" aria-hidden="true">{{ icon("check", 18) }}</span>
+    <div>
+      <strong>事故已闭环</strong>
+      <span>恢复于 <span class="mono">{{ incident.resolved_at|dt }} UTC</span> · 全程 {{ duration_label }}</span>
+    </div>
+  </div>
+  {% else %}
+  <form class="action-form" method="post" action="/incidents/{{ incident.id }}/{% if incident.status == 'acknowledged' %}resolve{% else %}acknowledge{% endif %}">
+    <label class="action-label" for="note">处置备注 <span class="action-label-hint">可选 · 最多 300 字 · 写入时间线与审计</span></label>
+    <textarea class="action-note" id="note" name="note" rows="2" maxlength="300" placeholder="例如：已回滚至上一版本，延迟回落至 120ms；或：已切换备用行情源。" autocomplete="off"></textarea>
+    <div class="action-buttons">
+      {% if incident.status == "open" %}
+      <button class="btn-primary action-btn" type="submit">{{ icon("check", 15) }}确认接手</button>
+      <button class="btn-quiet action-btn" type="submit" formaction="/incidents/{{ incident.id }}/resolve" data-confirm="未确认接手就直接标记恢复？该操作会闭环事故并写入审计链。">{{ icon("shield", 14) }}直接标记恢复</button>
+      {% elif incident.status == "acknowledged" %}
+      <button class="btn-primary action-btn" type="submit">{{ icon("check", 15) }}标记恢复</button>
+      {% endif %}
+    </div>
+  </form>
+  {% endif %}
+</section>
 
 <div class="detail-grid">
   <div class="detail-main">
@@ -230,7 +293,7 @@
       {% else %}
       <p class="side-empty">暂无流转事件。</p>
       {% endif %}
-      <div class="note-foot"><span class="mono">M2</span> 确认、恢复与处置动作将在本时间线继续追加。</div>
+      <div class="note-foot"><span class="mono">M2</span> 值班员的确认、恢复与 Alertmanager 的告警恢复事件都会追加到本时间线。</div>
     </section>
 
     <section class="panel side-panel" aria-labelledby="profile-heading">
@@ -249,7 +312,7 @@
         <div><dt>首次响应</dt><dd class="mono">{{ incident.acknowledged_at|dt if incident.acknowledged_at else "尚未确认" }}{% if incident.acknowledged_at %} UTC{% endif %}</dd></div>
         <div><dt>恢复时间</dt><dd class="mono">{{ incident.resolved_at|dt if incident.resolved_at else "尚未恢复" }}{% if incident.resolved_at %} UTC{% endif %}</dd></div>
       </dl>
-      <div class="note-foot"><span class="mono">M1.5</span> 当前仅支持查看与自动流转；确认、处置与审批将在 M2/M3 接入。</div>
+      <div class="note-foot"><span class="mono">M2</span> 确认接手与标记恢复由登录值班员发起，操作者取自登录会话，不接受请求头伪造。</div>
     </section>
 
     <section class="panel side-panel side-panel--note" aria-labelledby="evidence-notes-heading">

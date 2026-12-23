@@ -1,0 +1,15 @@
+# DutyFlow M2 告警规则：/quote 的 P99 延迟（含注入延迟）持续 15s 超过 0.8s 时触发 HighLatency。
+groups:
+  - name: dutyflow-alerts
+    interval: 5s
+    rules:
+      - alert: HighLatency
+        expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{job="market-query-svc"}[30s])) by (le)) > 0.8
+        for: 15s
+        labels:
+          severity: critical
+          service: market-query-svc
+          team: dutyflow
+        annotations:
+          summary: 行情查询接口 P99 延迟超过 800ms
+          description: '行情查询接口 P99 延迟当前为 {{ printf "%.2f" $value }} 秒，已超过阈值 0.8 秒，请检查 market-query-svc。'
