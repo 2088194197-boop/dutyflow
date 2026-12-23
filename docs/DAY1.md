@@ -3,6 +3,8 @@
 > 今天只做一件事：**在阿里云新主机上用 Docker Compose 启动 DutyFlow M1，并通过端到端验收。**
 > 不碰 K8s 执行器、不接真实告警、不买域名、不做 M2；先拿到「第一次真实云上跑通」的确定性。
 > 预计 2–3 小时（上午 1h：采购 + Docker；下午 1–2h：部署 + 验收 + 截图）。卡住 20 分钟就回传报错。
+>
+> **本次实际执行记录（2026-12-23）**：已在本指南的云主机上完成 M1 云端验收；实际配置、踩坑与公网复核见 [evidence/M1-notes.md](evidence/M1-notes.md)、[evidence/M1-external-check.md](evidence/M1-external-check.md)。后续从 [ROADMAP.md](ROADMAP.md) 的 M2 继续。
 
 ## 0. 开始前先确认
 
@@ -82,29 +84,49 @@ sudo systemctl enable --now docker
 docker --version && docker compose version
 ```
 
-### 2.3 拉取镜像慢/超时怎么办
+### 2.3 拉取镜像慢/超时怎么办（本次实际踩坑，必看）
 
-- 先重试一次，记录完整报错；
-- 如果持续 `i/o timeout` 或 `connection reset`：在阿里云「容器镜像服务 ACR」控制台 → 镜像工具 → 镜像加速器，复制你的专属加速地址，写入 `/etc/docker/daemon.json`：
+2026-12-23 实测：ECS 直连 Docker Hub 超时（`dial tcp 103.200.31.172:443: i/o timeout`）。只配阿里云 ACR 镜像加速器后，`mysql:8.0` 能拉，但 `redis:7-alpine`、`nginx:1.27-alpine`、`rabbitmq:3.13-management-alpine` 报 `not found`。
+
+**原因**：ACR 镜像加速器自 2024-07-02 起只支持限定范围内的镜像，不再是 Docker Hub 的无差别代理；这次 `mysql` 在范围内，另外三个不在。不是 tag 写错（当天核对过这些 tag 在 Docker Hub 均存在），也不是 Compose 配置错。参考：[ACR 镜像加速器功能调整公告](https://www.alibabacloud.com/help/zh/acr/product-overview/product-change-acr-mirror-accelerator-function-adjustment-announcement)。
+
+**解决**：保留 ACR，再追加两个公共回退源。在阿里云「容器镜像服务 ACR」控制台 → 镜像工具 → 镜像加速器拿到专属地址，写入 `/etc/docker/daemon.json`：
 
 ```bash
-sudo mkdir -p /etc/docker
-sudo nano /etc/docker/daemon.json
-```
-
-内容示例（把 `<你的加速地址>` 换成控制台给你的地址）：
-
-```json
+sudo tee /etc/docker/daemon.json >/dev/null <<'EOF'
 {
-  "registry-mirrors": ["https://<你的加速地址>"]
+  "registry-mirrors": [
+    "https://<你的ACR加速地址>",
+    "https://docker.m.daocloud.io",
+    "https://docker.1ms.run"
+  ]
 }
+EOF
+sudo systemctl daemon-reload
+sudo systemctl restart docker
+docker info | grep -A4 'Registry Mirrors'
 ```
+
+然后**逐个拉**，便于定位（不要一次性 compose）：
 
 ```bash
-sudo systemctl restart docker
+docker pull redis:7-alpine
+docker pull nginx:1.27-alpine
+docker pull rabbitmq:3.13-management-alpine
+docker pull python:3.11-slim
+docker compose up -d --build
 ```
 
-- 仍失败就把 `docker pull mysql:8.0` 的完整报错发我；不要同时装多个 Docker 版本。
+- 若仍有个别镜像失败，可绕过官方镜像名，直接从 DaoCloud 拉并重新打 tag：
+
+```bash
+docker pull docker.m.daocloud.io/library/redis:7-alpine
+docker tag docker.m.daocloud.io/library/redis:7-alpine redis:7-alpine
+# nginx / rabbitmq / python 同理
+```
+
+- 仍失败就发 `docker pull <镜像>` 的完整报错 + `docker info | grep -A4 'Registry Mirrors'`；不要同时装多个 Docker 版本。
+- ACR 专属地址不要写进公开仓库/公开群；它是账号级地址，不算密码，但没必要外传。
 
 ## 3. 把代码放到云主机（约 10 分钟）
 

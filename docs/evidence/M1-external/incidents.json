@@ -1,0 +1,1 @@
+[{"id":1,"incident_no":"INC-20261223-68FFB7","title":"market-query-svc: 行情查询接口 P99 延迟超过 800ms","summary":"M1 验收脚本生成的模拟告警","severity":"critical","status":"open","service":"market-query-svc","source":"alertmanager","created_at":"2026-12-23T03:06:03","updated_at":"2026-12-23T03:06:03","acknowledged_at":null,"resolved_at":null}]

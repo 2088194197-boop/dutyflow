@@ -3,7 +3,7 @@
 > **面向金融值班的可执行 Runbook 与应急审计平台**
 > 告警不是终点：从「告警 → 建单 → 定级 → 双人审批 → K8s/Nginx 止损 → 验证 → 证据链 → 回放复盘」，把值班处置变成可审计、可回滚、可演练的工程流程。
 
-当前状态：**M1「告警 → 事故 → 去重 → 审计链」最小闭环已完成代码与自动化测试**；Docker Compose 配置已通过 `docker compose config` 校验，首次云端启动验收见 [docs/DAY1.md](docs/DAY1.md)。完整目标架构、M2–M6 里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+当前状态：**M1「告警 → 事故 → 去重 → 审计链」最小闭环已完成，并已于 2026-12-23 在阿里云 ECS（Rocky Linux 9.8 / 4C8G）用 Docker Compose 完成云端验收**：5 个服务已启动（MySQL / Redis / RabbitMQ 为 healthy），`smoke_m1.py` 建单成功，重复告警被去重（仅 1 条事故、1 条告警），审计链校验通过。验收记录见 [docs/DAY1.md](docs/DAY1.md)，可复核证据见 [docs/evidence/](docs/evidence/)。完整目标架构、M2–M6 里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ---
 
@@ -131,6 +131,8 @@ docker compose exec -e BASE_URL=http://127.0.0.1:8000 app python scripts/smoke_m
 ```
 
 验收通过会看到 7 步输出并以 `M1 SMOKE PASSED` 结束。浏览器打开 `http://<公网IP>:8080` 即可看到事故台。
+
+> 国内 ECS 拉 Docker Hub 超时：不要只配阿里云 ACR 加速器（它只覆盖限定范围内的镜像，实测 `mysql:8.0` 可拉、`redis` / `nginx` / `rabbitmq` 报 `not found`）。需追加公共回退源 `https://docker.m.daocloud.io`、`https://docker.1ms.run`，完整步骤与原因见 [docs/DAY1.md](docs/DAY1.md) 2.3 与 [docs/evidence/M1-notes.md](docs/evidence/M1-notes.md)。
 
 手动发一条模拟告警（连续执行两次，第二次应 `duplicate: true`）：
 
