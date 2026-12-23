@@ -18,6 +18,17 @@ def _env_int(name: str, default: int) -> int:
         return default
 
 
+def _env_bool(name: str, default: bool = False) -> bool:
+    raw = os.getenv(name)
+    if raw is None or not raw.strip():
+        return default
+    return raw.strip().lower() in ("1", "true", "yes", "on")
+
+
+def _clamp(value: int, low: int, high: int) -> int:
+    return max(low, min(value, high))
+
+
 @dataclass(frozen=True)
 class Settings:
     app_name: str
@@ -29,6 +40,11 @@ class Settings:
     webhook_token: str
     alert_dedupe_ttl_seconds: int
     dedupe_backend: str
+    admin_username: str
+    admin_password_hash: str
+    session_backend: str
+    session_ttl_seconds: int
+    cookie_secure: bool
 
 
 @lru_cache(maxsize=1)
@@ -48,4 +64,9 @@ def get_settings() -> Settings:
         webhook_token=os.getenv("WEBHOOK_TOKEN", "dev-webhook-token"),
         alert_dedupe_ttl_seconds=_env_int("ALERT_DEDUPE_TTL_SECONDS", 300),
         dedupe_backend=os.getenv("DEDUPE_BACKEND", "redis").strip().lower() or "redis",
+        admin_username=os.getenv("ADMIN_USERNAME", "").strip(),
+        admin_password_hash=os.getenv("ADMIN_PASSWORD_HASH", "").strip(),
+        session_backend=os.getenv("SESSION_BACKEND", "redis").strip().lower() or "redis",
+        session_ttl_seconds=_clamp(_env_int("SESSION_TTL_SECONDS", 43200), 300, 604800),
+        cookie_secure=_env_bool("COOKIE_SECURE", False),
     )

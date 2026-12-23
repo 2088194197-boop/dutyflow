@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block body_class %}app-body{% endblock %}
+{% block body %}
+<div class="app-shell">
+  <aside class="rail" aria-label="主导航">
+    <div class="rail-top">
+      <a class="brand" href="/" aria-label="DutyFlow 值班台">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+            <rect x="1" y="1" width="28" height="28" rx="6" fill="#F4EFE4" fill-opacity=".05" stroke="#D79A6A" stroke-opacity=".6"/>
+            <path d="M9.5 8.5v13M9.5 11h8a3.6 3.6 0 0 1 0 7.2h-8" stroke="#EDE6D8" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="20.8" cy="20.8" r="2.2" fill="#D79A6A"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Duty<span>Flow</span></span>
+          <span class="brand-sub">OPS LEDGER</span>
+        </span>
+      </a>
+      <nav class="nav" aria-label="工作区">
+        <p class="nav-label">DESK <span>/</span> 值班</p>
+        <a class="nav-item{% if active_nav == 'console' %} is-active{% endif %}" href="/"{% if active_nav == 'console' %} aria-current="page"{% endif %}>
+          {{ icon("ledger", 17) }}<span>值班台</span><span class="nav-dot" aria-hidden="true"></span>
+        </a>
+        <a class="nav-item" href="/#audit">{{ icon("shield", 17) }}<span>审计链</span></a>
+        <p class="nav-label nav-label--gap">NEXT <span>/</span> 后续阶段</p>
+        <span class="nav-item is-planned" aria-disabled="true" title="M3 规划：Runbook DSL 与受控执行">{{ icon("book", 17) }}<span>Runbook 执行</span><em>M3</em></span>
+        <span class="nav-item is-planned" aria-disabled="true" title="M3 规划：四眼审批与交易时段冻结">{{ icon("lock", 17) }}<span>四眼审批</span><em>M3</em></span>
+        <span class="nav-item is-planned" aria-disabled="true" title="M5 规划：事故回放与复盘">{{ icon("clock", 17) }}<span>回放与复盘</span><em>M5</em></span>
+      </nav>
+    </div>
+    <div class="rail-bottom">
+      <div class="rail-status" aria-label="组件状态">
+        <div class="rail-status-head">
+          <span class="pulse-dot" aria-hidden="true"></span>
+          <span>系统运行中</span>
+          <span class="mono rail-status-live">LIVE</span>
+        </div>
+        <dl class="rail-status-grid">
+          <div><dt>ENV</dt><dd>{{ environment }}</dd></div>
+          <div><dt>EDGE</dt><dd>Nginx</dd></div>
+          <div><dt>DATA</dt><dd>MySQL</dd></div>
+          <div><dt>STATE</dt><dd>Redis</dd></div>
+        </dl>
+      </div>
+      <div class="rail-user">
+        <span class="avatar" aria-hidden="true">{{ user[0]|upper if user else "?" }}</span>
+        <span class="rail-user-text">
+          <span class="rail-user-name">{{ user or "未登录" }}</span>
+          <span class="rail-user-role">值班员 · 单用户</span>
+        </span>
+        <a class="icon-btn icon-btn--rail" href="/logout" title="退出登录" aria-label="退出登录">{{ icon("logout", 16) }}</a>
+      </div>
+    </div>
+  </aside>
+
+  <div class="main">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-left">
+          <a class="topbar-brand-mini" href="/" aria-label="DutyFlow 值班台">Duty<span>Flow</span></a>
+          <span class="topbar-crumb"><a class="crumb-root" href="/">值班台</a>{% block crumb %}{% endblock %}</span>
+        </div>
+        <div class="topbar-right">
+          <div class="sync" data-sync-box>
+            <span class="sync-dot" data-sync-dot aria-hidden="true"></span>
+            <span class="sync-text" data-sync-text>自动同步 · 15s</span>
+            <button class="icon-btn" type="button" data-refresh title="立即刷新" aria-label="立即刷新">{{ icon("refresh", 15) }}</button>
+          </div>
+          <span class="topbar-sep" aria-hidden="true"></span>
+          <span class="topbar-user">
+            <span class="topbar-user-avatar" aria-hidden="true">{{ user[0]|upper if user else "?" }}</span>
+            <span class="topbar-user-name">{{ user or "未登录" }}</span>
+          </span>
+          <a class="icon-btn topbar-logout" href="/logout" title="退出登录" aria-label="退出登录">{{ icon("logout", 16) }}</a>
+        </div>
+      </div>
+    </header>
+
+    <main class="page">
+      {% block content %}{% endblock %}
+    </main>
+
+    <footer class="page-foot">
+      <span>{{ app_name }} <span class="mono">M1.5</span> · 单用户值班控制台</span>
+      <span class="foot-sep" aria-hidden="true"></span>
+      <span>所有时间均为 <span class="mono">UTC</span></span>
+      <span class="foot-spacer"></span>
+      <span class="mono foot-tag">ALERT → INCIDENT → EVIDENCE</span>
+    </footer>
+  </div>
+</div>
+{% endblock %}

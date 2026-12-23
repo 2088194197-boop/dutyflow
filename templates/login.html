@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}值班员登录 · DutyFlow{% endblock %}
+{% block body_class %}login-body{% endblock %}
+{% block body %}
+<div class="login-shell">
+  <section class="login-art" aria-label="DutyFlow 值班控制台">
+    <div class="login-art-inner">
+      <a class="brand login-brand" href="/login" aria-label="DutyFlow">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 30 30" fill="none">
+            <rect x="1" y="1" width="28" height="28" rx="6" fill="#F4EFE4" fill-opacity=".05" stroke="#D79A6A" stroke-opacity=".6"/>
+            <path d="M9.5 8.5v13M9.5 11h8a3.6 3.6 0 0 1 0 7.2h-8" stroke="#EDE6D8" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="20.8" cy="20.8" r="2.2" fill="#D79A6A"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Duty<span>Flow</span></span>
+          <span class="brand-sub">OPS LEDGER</span>
+        </span>
+      </a>
+
+      <div class="login-art-copy">
+        <p class="eyebrow eyebrow--onink"><span class="eyebrow-line" aria-hidden="true"></span>OPS LEDGER <span class="eyebrow-slash">/</span> 值班控制台</p>
+        <h2 class="login-art-title">告警会重复，<br><em>证据不会。</em></h2>
+        <p class="login-art-lede">DutyFlow 把告警、处置与复盘钉在同一条哈希链上。值班员每一次确认、每一次止损，都留下可以复算的记录。</p>
+      </div>
+
+      <div class="login-proof" aria-hidden="true">
+        <div class="proof-row">
+          <span class="proof-dot"></span>
+          <span class="proof-stage mono">ALERT</span>
+          <span class="proof-line"></span>
+          <span class="proof-desc">去重 · 建档</span>
+          <span class="proof-ok mono">01</span>
+        </div>
+        <div class="proof-row">
+          <span class="proof-dot"></span>
+          <span class="proof-stage mono">INCIDENT</span>
+          <span class="proof-line"></span>
+          <span class="proof-desc">定级 · 时间线</span>
+          <span class="proof-ok mono">02</span>
+        </div>
+        <div class="proof-row">
+          <span class="proof-dot"></span>
+          <span class="proof-stage mono">EVIDENCE</span>
+          <span class="proof-line"></span>
+          <span class="proof-desc">审计 · 可验证</span>
+          <span class="proof-ok mono">03</span>
+        </div>
+        <div class="proof-foot mono">
+          <span>SHA-256 CHAIN</span>
+          <span>GENESIS 0000…0000</span>
+        </div>
+      </div>
+
+      <div class="login-art-foot">
+        <span class="login-art-tag mono">M1.5</span>
+        <span>单用户值班入口 · 无自助注册 · 无找回密码</span>
+      </div>
+    </div>
+    <div class="login-art-rings" aria-hidden="true"></div>
+  </section>
+
+  <main class="login-panel">
+    <div class="login-panel-inner">
+      <a class="brand login-brand login-brand--mobile" href="/login" aria-label="DutyFlow">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="28" height="28" viewBox="0 0 30 30" fill="none">
+            <rect x="1" y="1" width="28" height="28" rx="6" fill="#10211b" fill-opacity=".04" stroke="#b4652f" stroke-opacity=".55"/>
+            <path d="M9.5 8.5v13M9.5 11h8a3.6 3.6 0 0 1 0 7.2h-8" stroke="#1c2b26" stroke-width="1.7" stroke-linecap="round"/>
+            <circle cx="20.8" cy="20.8" r="2.2" fill="#b4652f"/>
+          </svg>
+        </span>
+        <span class="brand-text">
+          <span class="brand-name">Duty<span>Flow</span></span>
+          <span class="brand-sub">OPS LEDGER</span>
+        </span>
+      </a>
+
+      <div class="login-card">
+        <div class="login-card-head">
+          <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>OPERATOR SIGN-IN</p>
+          <h1 class="login-title">值班员登录</h1>
+          <p class="login-sub">输入值班账号，继续处理事故、查看告警载荷与审计存证。</p>
+        </div>
+
+        {% if next_path != "/" %}
+        <p class="login-redirect">{{ icon("arrow-right", 13) }}登录后将返回你刚才访问的页面。</p>
+        {% endif %}
+
+        {% if config_error %}
+        <div class="form-alert is-warn" role="alert">
+          {{ icon("alert", 16) }}
+          <div>
+            <strong>登录尚未就绪</strong>
+            <span>管理员凭据尚未配置（{{ config_error }}）。请部署者运行 <span class="mono">python3 scripts/set_admin_password.py --write-env</span> 并重建 app 容器。</span>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if error %}
+        <div class="form-alert is-error" role="alert">
+          {{ icon("alert", 16) }}
+          <div>
+            <strong>登录未成功</strong>
+            <span>{{ error }}</span>
+          </div>
+        </div>
+        {% endif %}
+
+        <form class="login-form" action="/login" method="post" autocomplete="off">
+          <input type="hidden" name="next" value="{{ next_path }}">
+          <div class="field">
+            <div class="field-label-row">
+              <label class="field-label" for="username">值班账号</label>
+              <span class="field-hint">单用户模式</span>
+            </div>
+            <div class="field-control">
+              <span class="field-icon" aria-hidden="true">{{ icon("user", 16) }}</span>
+              <input class="field-input" id="username" name="username" type="text" value="{{ username }}" placeholder="输入值班账号" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="128"{% if not username %} autofocus{% endif %}>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label-row">
+              <label class="field-label" for="password">登录密码</label>
+              <span class="field-hint">区分大小写</span>
+            </div>
+            <div class="field-control">
+              <span class="field-icon" aria-hidden="true">{{ icon("lock", 16) }}</span>
+              <input class="field-input field-input--password" id="password" name="password" type="password" placeholder="输入登录密码" autocomplete="current-password" required maxlength="256"{% if username %} autofocus{% endif %}>
+              <button class="field-toggle" type="button" data-password-toggle data-target="password" aria-label="显示密码" aria-pressed="false">
+                <span class="eye-on">{{ icon("eye", 16) }}</span>
+                <span class="eye-off">{{ icon("eye-off", 16) }}</span>
+              </button>
+            </div>
+          </div>
+
+          <button class="btn-primary login-submit" type="submit">
+            <span>进入值班台</span>{{ icon("arrow-right", 16) }}
+          </button>
+        </form>
+
+        <div class="login-divider"><span>安全说明</span></div>
+        <ul class="login-notes">
+          <li>{{ icon("shield", 14) }}<span>会话保存在服务端 Redis，登出即失效；默认 12 小时过期，需重新登录。</span></li>
+          <li>{{ icon("lock", 14) }}<span>仅开放单用户入口，不提供注册、找回密码或多用户切换。</span></li>
+          <li>{{ icon("hash", 14) }}<span>每次登录与退出都会写入审计链，记录时间、操作者与来源 IP。</span></li>
+        </ul>
+      </div>
+
+      <footer class="login-foot">
+        <span>DutyFlow <span class="mono">M1.5</span> · 单用户值班控制台</span>
+        <span class="login-foot-dot" aria-hidden="true"></span>
+        <span class="mono">{{ year }} · UTC</span>
+      </footer>
+    </div>
+  </main>
+</div>
+{% endblock %}

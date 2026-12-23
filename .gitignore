@@ -13,3 +13,4 @@ tests/test_dutyflow.db*
 .idea/
 .vscode/
 .DS_Store
+.preview/

@@ -1,84 +1,280 @@
-{% extends "base.html" %}
+{% extends "console_base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}{{ incident.incident_no }} · DutyFlow{% endblock %}
+{% block crumb %}<span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-current mono">{{ incident.incident_no }}</span>{% endblock %}
 {% block content %}
-<p class="breadcrumb"><a href="/">← 返回事故台</a></p>
-<section class="hero">
-  <div>
-    <p class="eyebrow">INCIDENT DETAIL</p>
-    <h1>{{ incident.title }}</h1>
-    <div class="meta">
-      <span class="mono">{{ incident.incident_no }}</span>
-      <span class="badge sev-{{ incident.severity if incident.severity in ['critical', 'warning', 'info'] else 'unknown' }}">{{ incident.severity|upper }}</span>
-      <span class="badge status-{{ incident.status if incident.status in ['open', 'acknowledged', 'resolved'] else 'unknown' }}">{{ incident.status }}</span>
-      <span class="muted">服务：<span class="mono">{{ incident.service or "—" }}</span></span>
-      <span class="muted">创建：{{ incident.created_at|dt }} UTC</span>
-    </div>
-    <p class="summary">{{ incident.summary or "—" }}</p>
+<div class="detail-top">
+  <a class="back-link" href="/">{{ icon("arrow-left", 14) }}返回值班台</a>
+  <div class="detail-actions">
+    <button class="ghost-btn" type="button" data-refresh>{{ icon("refresh", 14) }}刷新本页</button>
+    <a class="ghost-btn" href="/api/v1/incidents/{{ incident.id }}" target="_blank" rel="noopener">{{ icon("external", 13) }}原始 JSON</a>
   </div>
-</section>
-
-<div class="grid">
-  <section class="card">
-    <h2>告警明细（{{ alerts|length }}）</h2>
-    {% if alerts %}
-    <table>
-      <thead><tr><th>告警名</th><th>级别</th><th>状态</th><th>开始时间（UTC）</th><th>指纹</th></tr></thead>
-      <tbody>
-        {% for alert in alerts %}
-        <tr>
-          <td class="mono">{{ alert.alertname }}</td>
-          <td><span class="badge sev-{{ alert.severity if alert.severity in ['critical', 'warning', 'info'] else 'unknown' }}">{{ alert.severity|upper }}</span></td>
-          <td>{{ alert.status }}</td>
-          <td class="mono">{{ alert.starts_at|dt }}</td>
-          <td class="mono">{{ alert.fingerprint[:16] }}…</td>
-        </tr>
-        {% endfor %}
-      </tbody>
-    </table>
-    {% else %}
-    <p class="muted">暂无告警。</p>
-    {% endif %}
-  </section>
-
-  <section class="card">
-    <h2>时间线（{{ events|length }}）</h2>
-    {% if events %}
-    <ol class="timeline">
-      {% for event in events %}
-      <li>
-        <span class="t">{{ event.created_at|dt }} UTC</span>
-        <span class="m">{{ event.message or event.event_type }}</span>
-        <span class="k">{{ event.event_type }} · {{ event.actor }}</span>
-      </li>
-      {% endfor %}
-    </ol>
-    {% else %}
-    <p class="muted">暂无事件。</p>
-    {% endif %}
-  </section>
 </div>
 
-<section class="card">
-  <h2>审计链（{{ audit_rows|length }}）</h2>
-  {% if audit_rows %}
-  <table>
-    <thead><tr><th>#</th><th>动作</th><th>操作者</th><th>时间（UTC）</th><th>prev_hash</th><th>entry_hash</th></tr></thead>
-    <tbody>
-      {% for row in audit_rows %}
-      <tr>
-        <td class="mono">{{ row.id }}</td>
-        <td class="mono">{{ row.action }}</td>
-        <td class="mono">{{ row.actor }}</td>
-        <td class="mono">{{ row.created_at|dt }}</td>
-        <td class="mono">{{ row.prev_hash[:16] }}…</td>
-        <td class="mono">{{ row.entry_hash[:16] }}…</td>
-      </tr>
-      {% endfor %}
-    </tbody>
-  </table>
-  {% else %}
-  <p class="muted">暂无审计记录。</p>
-  {% endif %}
-  <p class="muted" style="margin-bottom:0;">整条审计链校验：<a href="/api/v1/audit/verify">/api/v1/audit/verify</a>（M1 全局单链；M4 起按执行动作扩展）。</p>
-</section>
+<header class="detail-head">
+  <div class="detail-head-main">
+    <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>INCIDENT RECORD <span class="eyebrow-slash">/</span> 事故档案</p>
+    <div class="ident-row">
+      <span class="incident-no mono">{{ incident.incident_no }}</span>
+      <span class="tag tag--sev-{{ incident.severity|lower }}">
+        <span class="tag-mark" aria-hidden="true"></span>{% if incident.severity == "critical" %}严重{% elif incident.severity == "warning" %}警告{% elif incident.severity == "info" %}提示{% else %}{{ incident.severity }}{% endif %}
+      </span>
+      <span class="tag tag--status-{{ incident.status }}">
+        <span class="tag-dot" aria-hidden="true"></span>{% if incident.status == "open" %}待处置{% elif incident.status == "acknowledged" %}处理中{% elif incident.status == "resolved" %}已恢复{% else %}{{ incident.status }}{% endif %}
+      </span>
+    </div>
+    <h1 class="detail-title">{{ incident.title }}</h1>
+    <p class="detail-lede">{{ incident.summary or "该事故没有补充描述，以下记录来自告警载荷与流转事件。" }}</p>
+    <div class="meta-strip">
+      <div class="meta-cell">
+        <span class="meta-label">服务</span>
+        <span class="meta-value mono">{{ incident.service or "未归因" }}</span>
+      </div>
+      <div class="meta-cell">
+        <span class="meta-label">来源</span>
+        <span class="meta-value mono">{{ incident.source }}</span>
+      </div>
+      <div class="meta-cell">
+        <span class="meta-label">发生时间</span>
+        <span class="meta-value mono">{{ incident.created_at|dt }} UTC</span>
+      </div>
+      <div class="meta-cell">
+        <span class="meta-label">最近更新</span>
+        <span class="meta-value mono">{{ incident.updated_at|dt }} UTC</span>
+      </div>
+    </div>
+  </div>
+  <aside class="detail-aside" aria-label="生命周期">
+    <div class="lifecycle-card{% if incident.resolved_at %} is-resolved{% endif %}">
+      <div class="lifecycle-top">
+        <span class="eyebrow">LIFECYCLE</span>
+        <span class="lifecycle-state{% if incident.resolved_at %} is-resolved{% endif %}">{{ "已恢复" if incident.resolved_at else "持续中" }}</span>
+      </div>
+      <span class="lifecycle-time mono">{{ duration_label }}</span>
+      <span class="lifecycle-note">{{ lifecycle_label }}</span>
+      <div class="lifecycle-foot">
+        {% if incident.resolved_at %}
+        {{ icon("check", 13) }}<span>恢复于 <span class="mono">{{ incident.resolved_at|dt }} UTC</span></span>
+        {% else %}
+        {{ icon("clock", 13) }}<span>自 <span class="mono">{{ incident.created_at|dt }} UTC</span> 起计时</span>
+        {% endif %}
+      </div>
+    </div>
+  </aside>
+</header>
+
+<div class="detail-grid">
+  <div class="detail-main">
+    <section class="panel" aria-labelledby="alerts-heading">
+      <div class="panel-head">
+        <div class="panel-heading">
+          <p class="eyebrow">ALERT PAYLOAD</p>
+          <h2 class="panel-title" id="alerts-heading">告警明细</h2>
+        </div>
+        <span class="count-pill"><span class="mono">{{ alerts|length }}</span> 条</span>
+      </div>
+      {% if alerts %}
+      <div class="alert-list">
+        {% for alert in alerts %}
+        <article class="alert-card">
+          <div class="alert-card-head">
+            <div class="alert-ident">
+              <span class="alert-index mono">A{{ "%02d"|format(loop.index) }}</span>
+              <div class="alert-ident-text">
+                <h3 class="alert-name mono">{{ alert.alertname }}</h3>
+                <span class="alert-fingerprint mono" title="告警指纹 {{ alert.fingerprint }}">FP {{ alert.fingerprint or "—" }}</span>
+              </div>
+            </div>
+            <div class="alert-tags">
+              <span class="tag tag--sev-{{ alert.severity|lower }}">
+                <span class="tag-mark" aria-hidden="true"></span>{% if alert.severity == "critical" %}严重{% elif alert.severity == "warning" %}警告{% elif alert.severity == "info" %}提示{% else %}{{ alert.severity }}{% endif %}
+              </span>
+              <span class="tag tag--plain"><span class="tag-dot" aria-hidden="true"></span>{{ alert.status or "unknown" }}</span>
+            </div>
+          </div>
+          <dl class="alert-facts">
+            <div><dt>开始时间</dt><dd class="mono">{{ alert.starts_at|dt if alert.starts_at else "—" }}{% if alert.starts_at %} UTC{% endif %}</dd></div>
+            <div><dt>结束时间</dt><dd class="mono">{{ alert.ends_at|dt if alert.ends_at else "—" }}{% if alert.ends_at %} UTC{% endif %}</dd></div>
+            <div><dt>接收时间</dt><dd class="mono">{{ alert.received_at|dt if alert.received_at else "—" }}{% if alert.received_at %} UTC{% endif %}</dd></div>
+            <div><dt>generator</dt><dd class="mono alert-gen">{{ alert.generator_url or "—" }}</dd></div>
+          </dl>
+          {% if alert.annotations_json %}
+          <div class="annotation-block">
+            {% for key, value in alert.annotations_json.items() %}
+            <div class="annotation-row">
+              <span class="annotation-key mono">{{ key }}</span>
+              <span class="annotation-value">{{ value }}</span>
+            </div>
+            {% endfor %}
+          </div>
+          {% endif %}
+          {% if alert.labels_json %}
+          <div class="label-chips" aria-label="告警标签">
+            {% for key, value in alert.labels_json.items() %}
+            <span class="chip mono"><span class="chip-key">{{ key }}</span>{{ value }}</span>
+            {% endfor %}
+          </div>
+          {% endif %}
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-inline">{{ icon("alert", 16) }}<span>该事故没有关联的告警载荷。</span></div>
+      {% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="evidence-heading">
+      <div class="panel-head">
+        <div class="panel-heading">
+          <p class="eyebrow">EVIDENCE CHAIN</p>
+          <h2 class="panel-title" id="evidence-heading">审计链存证</h2>
+        </div>
+        {% if audit_valid %}
+        <span class="verify-badge is-ok">{{ icon("shield", 13) }}整链校验通过</span>
+        {% else %}
+        <span class="verify-badge is-bad">{{ icon("alert", 13) }}整链校验失败</span>
+        {% endif %}
+      </div>
+      {% if not audit_valid %}
+      <div class="inline-alert is-bad" role="alert">
+        {{ icon("alert", 15) }}
+        <div>
+          <strong>整链校验失败</strong>
+          <span>{{ broken_reason or "存在无法复算的记录" }}{% if broken_at %}（记录 #{{ broken_at }}）{% endif %}。请勿据此对外出具证据。</span>
+        </div>
+      </div>
+      {% endif %}
+      {% if audit_rows %}
+      <div class="table-wrap">
+        <table class="ledger-table audit-table">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">动作</th>
+              <th scope="col">操作者</th>
+              <th scope="col">时间 <span class="th-tz">UTC</span></th>
+              <th scope="col">prev_hash</th>
+              <th scope="col">entry_hash</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in audit_rows %}
+            <tr class="audit-row">
+              <td class="mono cell-audit-id" data-label="记录">#{{ "%04d"|format(row.id) }}</td>
+              <td data-label="动作">
+                <span class="audit-action">{{ audit_action_labels.get(row.action, row.action) }}</span>
+                <span class="cell-sub mono">{{ row.action }}</span>
+              </td>
+              <td class="mono cell-actor" data-label="操作者">{{ row.actor }}</td>
+              <td class="mono cell-nowrap" data-label="时间">{{ row.created_at|dt }}</td>
+              <td class="mono hash-cell" data-label="prev_hash" title="{{ row.prev_hash }}">{{ row.prev_hash[:18] }}…</td>
+              <td class="mono hash-cell" data-label="entry_hash" title="{{ row.entry_hash }}">{{ row.entry_hash[:18] }}…</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="panel-foot">
+        <span>共 <span class="mono">{{ audit_rows|length }}</span> 条与本事故绑定的存证</span>
+        <span class="foot-note">SHA-256(prev_hash | action | actor | incident | payload | created_at)</span>
+      </div>
+      {% else %}
+      <div class="empty-inline">{{ icon("shield", 16) }}<span>暂无与本事故绑定的审计记录。</span></div>
+      {% endif %}
+      <div class="chain-strip">
+        <div class="chain-tip">
+          <span class="chain-tip-label mono">CHAIN TIP</span>
+          {% if latest_audit %}
+          <span class="chain-hash mono" title="{{ latest_audit.entry_hash }}">{{ latest_audit.entry_hash[:24] }}…</span>
+          <span class="chain-id mono">#{{ "%04d"|format(latest_audit.id) }}</span>
+          {% else %}
+          <span class="chain-hash mono">—</span>
+          {% endif %}
+        </div>
+        <a class="side-link" href="/api/v1/audit/verify" target="_blank" rel="noopener">{{ icon("hash", 13) }}查看整链校验 JSON {{ icon("external", 12) }}</a>
+      </div>
+    </section>
+  </div>
+
+  <aside class="detail-side" aria-label="时间线与档案">
+    <section class="panel side-panel" aria-labelledby="timeline-heading">
+      <div class="side-head">
+        <div class="panel-heading">
+          <p class="eyebrow">TIMELINE</p>
+          <h2 class="panel-title" id="timeline-heading">处置时间线</h2>
+        </div>
+        <span class="side-count mono">{{ events|length }}</span>
+      </div>
+      {% if events %}
+      <ol class="timeline">
+        {% for event in events %}
+        <li class="timeline-item{% if loop.first %} is-first{% endif %}{% if loop.last %} is-last{% endif %}">
+          <span class="timeline-marker" aria-hidden="true"></span>
+          <div class="timeline-body">
+            <div class="timeline-top">
+              <span class="timeline-type">{{ event_type_labels.get(event.event_type, event.event_type) }}</span>
+              <time class="mono" datetime="{{ event.created_at|dt_iso }}">{{ event.created_at|dt_time }}</time>
+            </div>
+            <p class="timeline-msg">{{ event.message or event.event_type }}</p>
+            <div class="timeline-meta">
+              <span class="mono">{{ event.event_type }}</span>
+              <span class="meta-dot" aria-hidden="true"></span>
+              <span class="mono">{{ event.actor }}</span>
+              <span class="meta-dot" aria-hidden="true"></span>
+              <span class="mono">{{ event.created_at|dt_short }} UTC</span>
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="side-empty">暂无流转事件。</p>
+      {% endif %}
+      <div class="note-foot"><span class="mono">M2</span> 确认、恢复与处置动作将在本时间线继续追加。</div>
+    </section>
+
+    <section class="panel side-panel" aria-labelledby="profile-heading">
+      <div class="side-head">
+        <div class="panel-heading">
+          <p class="eyebrow">RECORD PROFILE</p>
+          <h2 class="panel-title" id="profile-heading">档案字段</h2>
+        </div>
+        {{ icon("hash", 17, "side-head-icon") }}
+      </div>
+      <dl class="profile-list">
+        <div><dt>内部 ID</dt><dd class="mono">#{{ "%04d"|format(incident.id) }}</dd></div>
+        <div><dt>事故编号</dt><dd class="mono">{{ incident.incident_no }}</dd></div>
+        <div><dt>来源指纹</dt><dd class="mono profile-wrap">{{ incident.source_key }}</dd></div>
+        <div><dt>来源系统</dt><dd class="mono">{{ incident.source }}</dd></div>
+        <div><dt>首次响应</dt><dd class="mono">{{ incident.acknowledged_at|dt if incident.acknowledged_at else "尚未确认" }}{% if incident.acknowledged_at %} UTC{% endif %}</dd></div>
+        <div><dt>恢复时间</dt><dd class="mono">{{ incident.resolved_at|dt if incident.resolved_at else "尚未恢复" }}{% if incident.resolved_at %} UTC{% endif %}</dd></div>
+      </dl>
+      <div class="note-foot"><span class="mono">M1.5</span> 当前仅支持查看与自动流转；确认、处置与审批将在 M2/M3 接入。</div>
+    </section>
+
+    <section class="panel side-panel side-panel--note" aria-labelledby="evidence-notes-heading">
+      <div class="side-head">
+        <div class="panel-heading">
+          <p class="eyebrow">EVIDENCE NOTES</p>
+          <h2 class="panel-title" id="evidence-notes-heading">存证说明</h2>
+        </div>
+        {{ icon("note", 17, "side-head-icon") }}
+      </div>
+      <ol class="notes-list">
+        <li>
+          <span class="note-no mono">01</span>
+          <div><strong>载荷原样落库。</strong><p>labels、annotations 与指纹完整保留，复盘时可还原告警现场。</p></div>
+        </li>
+        <li>
+          <span class="note-no mono">02</span>
+          <div><strong>一条事故一条链。</strong><p>建档、确认与恢复动作按发生顺序追加，哈希首尾相接。</p></div>
+        </li>
+        <li>
+          <span class="note-no mono">03</span>
+          <div><strong>先验证，再引用。</strong><p>对外出具证据前先跑整链校验，失败时不要引用任何摘要。</p></div>
+        </li>
+      </ol>
+    </section>
+  </aside>
+</div>
 {% endblock %}

@@ -74,7 +74,7 @@ DutyFlow 的答案是：**把 Runbook 写成可解析、可 dry-run、可审批�
 | --- | --- | --- |
 | **Nginx** | ① 统一入口/反向代理（控制台、API、webhook）；② 执行器的止损动作之一：通过 ConfigMap 切换维护页/限流配置，由 reloader sidecar 热加载；③ M1 起就是唯一入口，app 不直接暴露 | 金融值班需要「快速降级/维护页」；Nginx 配置变更作为可审计动作，比手工改配置安全 |
 | **MySQL 8.0** | 事故、告警、时间线、审计链、用户/角色、Runbook 运行记录、审批记录、通知记录等强一致数据 | 事故与审批是事务型数据，需要唯一约束与事务；审计链需要行锁串行保证不分叉 |
-| **Redis 7** | 告警去重 `SET NX EX`；事故状态/审批/执行幂等锁；限流；短期状态与去重窗口 | 重复告警的并发抢锁需要原子性；TTL 去重窗口比 DB 轮询简单可靠；M4 执行锁防止重复执行 |
+| **Redis 7** | 单用户会话（`dutyflow:session:<sid>`，M1.5）；告警去重 `SET NX EX`；事故状态/审批/执行幂等锁；限流；短期状态与去重窗口 | 重复告警的并发抢锁需要原子性；TTL 去重窗口比 DB 轮询简单可靠；会话放 Redis 让登出/改密即时失效；M4 执行锁防止重复执行 |
 | **RabbitMQ** | 事件总线：`incident.created/acknowledged/resolved`、`notification.requested`；通知消费者（模拟值班群/邮件） | 预算内不用 Kafka；把「主流程」与「通知/审计投影」解耦；可演示消息幂等与重放 |
 | **Docker** | 应用与演示服务镜像构建；M1–M3 的 Compose 一键环境；M4 将镜像导入 k3s/containerd | 保证「本地跑通 = 云上跑通」；镜像不可变，便于回滚 |
 | **Kubernetes** | 运行 DutyFlow、`market-query-svc`、Nginx；ServiceAccount + RBAC 让执行器只能对指定 namespace 的 Deployment/ReplicaSet/ConfigMap 做受限操作；`rollout undo` 是真实止损动作 | K8s 原生回滚与声明式状态最适合「可回滚的止损」；RBAC 是「爆炸半径」的技术边界，不只是文档约束 |
@@ -89,7 +89,7 @@ DutyFlow 的答案是：**把 Runbook 写成可解析、可 dry-run、可审批�
 | --- | --- | --- |
 | `incidents` / `alerts` / `incident_events` / `audit_logs` | M1 | 事故、告警、时间线、全局审计链 |
 | `notifications` | M2 | MQ 消费者落库的通知记录（幂等键唯一） |
-| `users` / `sessions`（或签名 Cookie） | M3 | 登录、角色（requester / approver / admin） |
+| `users`（多角色） | M3（单用户登录 M1.5 已完成） | M3 扩展角色（requester / approver / admin）与 RBAC；单用户登录、Redis 服务端会话与登录/登出审计已在 M1.5 落地（无独立 `sessions` 表） |
 | `runbook_runs` | M3 | 一次 Runbook 执行：计划、状态、参数、审批快照、结果 |
 | `runbook_approvals` | M3 | 每条审批：run_id、approver、decision、reason、时间；`(run_id, approver)` 唯一 |
 | `audit_chain_state` | M4 | 单行 `id=1, last_hash`，`SELECT ... FOR UPDATE` 串行化审计追加，防链分叉 |
@@ -151,7 +151,7 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 
 ### M1｜最小闭环：告警 → 事故 → 去重 → 审计链（12/23–12/24，约 6h）
 
-**状态（2026-12-22）**：代码、测试、验收脚本已完成并本机通过（`pytest`: 6 passed；SQLite+memory 下 `smoke_m1.py`: `M1 SMOKE PASSED`）；Docker Compose 配置已校验；**待 Day 1 在云主机完成 Compose 首次启动验收**（本机 Docker daemon 未运行）。
+**状态（2026-12-23）**：M1 已在阿里云主机完成 Compose 云端验收（5 服务 healthy、`smoke_m1.py` 通过、审计链 valid，证据见 `docs/evidence/`）；M1.5 单用户登录、Redis 会话、登录/登出审计与值班台界面重做已完成本地验证（15 tests / smoke 10 步 / 浏览器截图，见 [M1.5-AUTH-UI.md](M1.5-AUTH-UI.md)），待云主机更新。
 
 - 任务：git 仓库与文档；云主机采购/安全组；`docker compose up -d --build`；真 Redis/MySQL 验收；发两次告警；截图；本地 3 台 kubeadm 可选确认。
 - 交付物：运行中的 `http://<IP>:8080`；`smoke_m1.py` 输出；`docker compose ps`；控制台列表/详情截图；`audit/verify` 输出。
@@ -179,7 +179,7 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 **目标**：把「人肉操作」变成「可审阅计划 + 硬门禁审批」；这是项目最核心的差异化。
 
 - 任务：
-  1. 身份与权限：`users`（`requester` / `approver` / `admin`）、密码哈希（优先 stdlib `hashlib.scrypt`）、签名 HttpOnly Session Cookie（`SESSION_SECRET`，`SameSite=Lax`）；登录/退出页；`scripts/seed_users.py` 创建演示账号（`oncall`、`approver1`、`approver2`）；保护控制台与审批/执行 API。
+  1. 身份与权限：在 M1.5 单用户登录（`opsadmin` + PBKDF2 + Redis 服务端会话 + 登录/登出审计）基础上扩展 `users`（`requester` / `approver` / `admin`）与 RBAC；`scripts/seed_users.py` 创建演示账号（`oncall`、`approver1`、`approver2`）；审批/执行 API 按角色鉴权，控制台继续要求登录。
   2. Runbook 加载与校验：`runbooks/*.yaml`；Pydantic schema；`scripts/validate_runbooks.py`；启动时加载并暴露目录；非法动作/越界 namespace 直接拒绝。
   3. Plan 与 dry-run：`POST /api/v1/incidents/{id}/runbooks/{name}/plan` 生成 `runbook_runs`（状态 `planned`）；展示每步动作、目标、爆炸半径、预计影响；不产生副作用。
   4. 审批：`POST /api/v1/runbook-runs/{id}/request-approval`（申请人）；`POST /api/v1/runbook-runs/{id}/approve` / `reject`；硬规则：申请人不能审批自己的申请；必须 2 名不同 `approver`；`(run_id, approver)` 唯一；审批有效期 30 分钟；审批人不能是同一人重复点两次；全部通过后状态 `approved`；拒绝后 `rejected`。
@@ -264,11 +264,11 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 | 证据 | 内容 | 阶段 |
 | --- | --- | --- |
 | 架构图 | M1 Compose 与 M4 K8s 各一张 | M1/M4 |
-| 截图 | 事故台、事故详情、审批页、回放页、Grafana（可选） | M1–M6 |
+| 截图 | 登录页、事故台、事故详情、404、移动端（M1.5 已存 `docs/evidence/ui/`）、审批页、回放页、Grafana（可选） | M1–M6 |
 | 终端输出 | `smoke_m1.py`、`pytest`、`docker compose ps`、`kubectl get pods`、`audit/verify` | 各阶段 |
 | 录屏 | 5–8 分钟完整演示 | M6 |
 | 复盘样例 | 一次演练事故的 Markdown/JSON 证据包 | M5 |
-| 文档 | README、ROADMAP、DAY1、POSTMORTEM_SAMPLE | 全程 |
+| 文档 | README、ROADMAP、DAY1、M1.5-AUTH-UI、POSTMORTEM_SAMPLE | 全程 |
 | 简历 | 3–4 条 bullet + 项目一页纸 | M6 |
 
 ## 6. 主要难点与风险
@@ -369,6 +369,6 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 
 ## 12. 下一步（立刻可做的 3 件事）
 
-1. 读 [README.md](../README.md) 第 5 节与 [DAY1.md](DAY1.md)，确认云主机规格与预算；
-2. 买云主机（截图订单给 AI 看，不发密码/私钥），或先在本地带 Docker 的机器跑 Compose；
-3. Day 1 按 `DAY1.md` 完成 M1 云上验收，回传 `smoke_m1.py` 输出与两张截图。
+1. 按 [M1.5-AUTH-UI.md](M1.5-AUTH-UI.md) 第 6 节把 M1.5 更新到云主机（bundle 上传 → `git merge --ff-only` → `set_admin_password.py --write-env` → `docker compose up -d --build` → `smoke_m1.py` 10 步），按 6.5 节在浏览器验收登录与界面；
+2. 归档 M1.5 证据（`M1.5-smoke.txt`、`M1.5-compose-ps.txt`、`M1.5-*-json`、云上截图）并解决 GitHub push（SSH 公钥尚未生效）；
+3. 进入 M2：真实 Prometheus/Alertmanager + `market-query-svc` + 事故 ack/resolve + RabbitMQ 通知与迁移脚本。

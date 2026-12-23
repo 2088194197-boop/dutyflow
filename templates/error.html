@@ -1,0 +1,27 @@
+{% extends "console_base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ title }} · DutyFlow{% endblock %}
+{% block crumb %}<span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-current mono">{{ code }}</span>{% endblock %}
+{% block content %}
+<section class="error-stage" aria-labelledby="error-title">
+  <div class="error-card">
+    <div class="error-code-wrap" aria-hidden="true">
+      <span class="error-code mono">{{ code }}</span>
+      <span class="error-code-rule"></span>
+      <span class="error-code-label mono">NOT FOUND</span>
+    </div>
+    <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>LEDGER LOOKUP FAILED</p>
+    <h1 class="error-title" id="error-title">{{ title }}</h1>
+    <p class="error-message">{{ message }}</p>
+    <div class="error-path">
+      <span class="error-path-label mono">REQUEST</span>
+      <code class="error-path-value mono">{{ request.url.path }}</code>
+    </div>
+    <div class="error-actions">
+      <a class="btn-primary" href="/">{{ icon("arrow-left", 15) }}<span>返回值班台</span></a>
+      <a class="ghost-btn" href="/#audit">{{ icon("shield", 14) }}查看审计链</a>
+    </div>
+    <p class="error-hint">若你确信链接无误，可能是记录已被移除，或访问路径拼写有误。所有访问仍会按单用户会话校验。</p>
+  </div>
+</section>
+{% endblock %}

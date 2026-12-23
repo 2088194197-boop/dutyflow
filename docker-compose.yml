@@ -72,6 +72,12 @@ services:
       WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-dev-webhook-token}
       ALERT_DEDUPE_TTL_SECONDS: ${ALERT_DEDUPE_TTL_SECONDS:-300}
       DEDUPE_BACKEND: redis
+      # 单用户登录（M1.5）：账号与 PBKDF2 哈希来自 .env；不要在这里写明文密码。
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-}
+      ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
+      SESSION_BACKEND: ${SESSION_BACKEND:-redis}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-43200}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     expose:
       - "8000"
     depends_on:
