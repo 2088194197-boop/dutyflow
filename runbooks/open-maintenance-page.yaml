@@ -1,0 +1,56 @@
+name: open-maintenance-page
+title: 为行情服务打开 Nginx 维护页
+version: "1.0"
+description: 在不重启后端的情况下，将 Nginx 的 market-query-svc 上游切到静态维护页，先止损再定位；仅影响行情查询入口。
+risk: medium
+destructive: true
+service: market-query-svc
+preconditions:
+  - kind: service_in
+    values: [market-query-svc]
+    description: 仅对 market-query-svc 的入口生效
+  - kind: incident_not_resolved
+    description: 事故尚未恢复时才能打开维护页
+blast_radius:
+  services: [market-query-svc]
+  scope: 仅切换 Nginx 上游 market-query-svc 的转发开关，不影响控制台与审计链
+  user_impact: 行情查询入口返回 503 维护页，其他页面不受影响
+  data_risk: 无数据变更；不触碰数据库与 Redis
+  reversible: true
+steps:
+  - id: s1
+    title: 打开维护页
+    action: nginx.enable_maintenance
+    description: 把行情查询入口切到维护页，立即止损
+    params:
+      upstream: market-query-svc
+      message: 行情服务临时维护中，请稍后重试
+  - id: s2
+    title: 确认后端本身仍在运行
+    action: http.check
+    description: 维护页打开后确认后端 /healthz 仍为 200，便于后续定位
+    params:
+      url: http://market-query-svc:9102/healthz
+      expect_status: 200
+verification:
+  - id: v1
+    title: 验证平台自身健康
+    action: http.check
+    description: 确认控制台与审计链不受维护页影响
+    params:
+      url: http://app:8000/healthz
+      expect_status: 200
+  - id: v2
+    title: 确认后端健康检查可访问
+    action: http.check
+    description: 后端 /healthz 返回 200，说明维护页是当前唯一的用户入口
+    params:
+      url: http://market-query-svc:9102/healthz
+      expect_status: 200
+rollback:
+  - id: r1
+    title: 关闭维护页恢复转发
+    action: nginx.disable_maintenance
+    description: 定位完成或误操作时，关闭维护页恢复行情查询
+    params:
+      upstream: market-query-svc

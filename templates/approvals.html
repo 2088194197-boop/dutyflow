@@ -1,0 +1,376 @@
+{% extends "console_base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}审批队列 · DutyFlow{% endblock %}
+{% block crumb %}<span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-current">审批队列</span>{% endblock %}
+{% block content %}
+{% set requested_count = history_runs|selectattr("status", "equalto", "execution_requested")|list|length %}
+{% set closed_count = history_runs|selectattr("status", "in", ["rejected", "expired"])|list|length %}
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>RUNBOOK APPROVALS <span class="eyebrow-slash">/</span> 审批队列</p>
+    <h1 class="page-title">审批队列</h1>
+    <p class="page-lede">四眼审批、冻结窗口与执行请求集中在这里：一票不能放行，发起人不能自审。<span class="lede-rule" aria-hidden="true"></span><span class="lede-meta">所有时间 UTC · 冻结窗口按 CST 计算</span></p>
+  </div>
+  <div class="page-head-aside">
+    <div class="date-card">
+      <span class="date-card-label">当班日期</span>
+      <span class="date-card-value">{{ today_label }}</span>
+    </div>
+    <div class="head-chips">
+      {% if change_window %}
+      <a class="freeze-chip{% if change_window.frozen %} is-frozen{% else %} is-open{% endif %}" href="#change-window" title="{{ change_window.detail }} · {{ change_window.next_change_text }}">
+        {{ icon("lock", 12) }}<span>{{ change_window.label }}</span>
+      </a>
+      {% endif %}
+      <span class="shift-chip shift-chip--quiet">{{ icon("lock", 12) }}四眼审批 · {{ quorum }} 人</span>
+    </div>
+  </div>
+</div>
+
+{% if notice %}
+<div class="notice-banner inline-alert is-{{ notice.tone }}" role="status">
+  {{ icon("check" if notice.tone == "ok" else "alert", 15) }}
+  <div>
+    <strong>{{ notice.title }}</strong>
+    <span>{{ notice.text }}</span>
+  </div>
+</div>
+{% endif %}
+
+<section class="stats" aria-label="审批概览">
+  <div class="stat stat--accent">
+    <span class="stat-index mono">01</span>
+    <span class="stat-label">待审批 <span class="mono">PENDING</span></span>
+    <span class="stat-value mono">{{ pending_runs|length }}</span>
+    <span class="stat-foot">需 {{ quorum }} 名审批人通过</span>
+  </div>
+  <div class="stat">
+    <span class="stat-index mono">02</span>
+    <span class="stat-label">已通过待执行 <span class="mono">APPROVED</span></span>
+    <span class="stat-value mono">{{ approved_runs|length }}</span>
+    <span class="stat-foot">等待值班员发起执行请求</span>
+  </div>
+  <div class="stat">
+    <span class="stat-index mono">03</span>
+    <span class="stat-label">已请求执行 <span class="mono">QUEUED</span></span>
+    <span class="stat-value mono">{{ requested_count }}</span>
+    <span class="stat-foot">等待 M4 执行器消费</span>
+  </div>
+  <div class="stat">
+    <span class="stat-index mono">04</span>
+    <span class="stat-label">驳回 / 过期 <span class="mono">CLOSED</span></span>
+    <span class="stat-value mono">{{ closed_count }}</span>
+    <span class="stat-foot">保留在历史记录中</span>
+  </div>
+</section>
+
+<div class="approval-layout">
+  <div class="approval-main">
+    <section class="panel" aria-labelledby="pending-heading">
+      <div class="panel-head">
+        <div class="panel-heading">
+          <p class="eyebrow">AWAITING VOTES</p>
+          <h2 class="panel-title" id="pending-heading">等待审批</h2>
+        </div>
+        <span class="count-pill"><span class="mono">{{ pending_runs|length }}</span> 份 · 审批窗口 {{ ttl_minutes }} 分钟</span>
+      </div>
+      {% if pending_runs %}
+      <div class="approval-cards">
+        {% for run in pending_runs %}
+        <article class="approval-card{% if run.destructive %} approval-card--destructive{% endif %}">
+          <header class="approval-card-head">
+            <div class="approval-ident">
+              <a class="approval-no mono" href="/runbook-runs/{{ run.id }}">{{ run.run_no }}</a>
+              <div class="approval-tags">
+                <span class="tag tag--tone-{{ 'danger' if run.risk == 'high' else ('warn' if run.risk == 'medium' else 'ok') }}">{{ run.risk_label }}</span>
+                {% if run.destructive %}<span class="tag tag--plain"><span class="tag-dot" aria-hidden="true"></span>破坏性</span>{% endif %}
+                {% if run.break_glass %}<span class="tag tag--tone-warn">{{ icon("alert", 11) }}BREAK-GLASS</span>{% endif %}
+              </div>
+            </div>
+            <a class="side-link" href="/runbook-runs/{{ run.id }}">查看计划 {{ icon("arrow-right", 13) }}</a>
+          </header>
+          <h3 class="approval-title"><a href="/runbook-runs/{{ run.id }}">{{ run.runbook_title }}</a></h3>
+          <p class="approval-incident">{{ icon("ledger", 12) }}<a class="inline-link" href="/incidents/{{ run.incident_id }}"><span class="mono">{{ run.incident_no }}</span> · {{ run.incident_title }}</a></p>
+          {% if run.break_glass %}
+          <div class="inline-alert is-warn approval-glass" role="status">
+            {{ icon("alert", 14) }}
+            <div><strong>BREAK-GLASS 放行申请</strong><span>{{ run.break_glass_reason or "未填写原因" }}</span></div>
+          </div>
+          {% endif %}
+          <div class="approval-progress">
+            <div class="quorum-bar" role="img" aria-label="已通过 {{ run.approved_count }} / {{ run.quorum }}">
+              {% for i in range(run.quorum) %}
+              <span class="quorum-seg{% if i < run.approved_count %} is-filled{% endif %}"></span>
+              {% endfor %}
+            </div>
+            <div class="approval-progress-meta">
+              <span>已通过 <span class="mono">{{ run.approved_count }}/{{ run.quorum }}</span> · 还差 <span class="mono">{{ run.pending_approvals }}</span> 票</span>
+              {% if run.approval_expires_at %}
+              <span class="mono approval-deadline">{{ icon("clock", 11) }}截止 {{ run.approval_expires_at|iso_dt }} UTC</span>
+              {% endif %}
+            </div>
+          </div>
+          {% if run.approvals %}
+          <ul class="approval-votes">
+            {% for vote in run.approvals %}
+            <li class="approval-vote approval-vote--{{ 'ok' if vote.decision == 'approved' else 'bad' }}">
+              <span class="approval-vote-mark" aria-hidden="true">{{ icon("check", 11) if vote.decision == "approved" else icon("alert", 11) }}</span>
+              <span class="mono">{{ vote.approver }}</span>
+              <span>{{ vote.decision_label }}</span>
+              {% if vote.note %}<span class="approval-vote-note">{{ vote.note }}</span>{% endif %}
+              <time class="mono">{{ vote.created_at|iso_dt }}</time>
+            </li>
+            {% endfor %}
+          </ul>
+          {% endif %}
+          <div class="approval-meta">
+            <span>发起人 <span class="mono">{{ run.requested_by }}</span></span>
+            <span class="meta-dot" aria-hidden="true"></span>
+            <span>提交于 <span class="mono">{{ run.requested_at|iso_dt }} UTC</span></span>
+            {% if run.requested_at and change_window is defined and change_window %}{% endif %}
+          </div>
+          <footer class="approval-card-foot">
+            {% if run.can.approve %}
+            <span class="approval-hint is-ready">{{ icon("check", 13) }}你可以审批：进入计划页投票</span>
+            <a class="btn-primary approval-btn" href="/runbook-runs/{{ run.id }}">{{ icon("lock", 14) }}进入审批</a>
+            {% elif run.is_owner %}
+            <span class="approval-hint">{{ icon("lock", 13) }}你是发起人，按四眼原则不能自审；等待其他审批人</span>
+            <a class="btn-quiet approval-btn" href="/runbook-runs/{{ run.id }}">查看进度 {{ icon("arrow-right", 13) }}</a>
+            {% elif run.voted %}
+            <span class="approval-hint">{{ icon("check", 13) }}你已投票，等待其他审批人</span>
+            <a class="btn-quiet approval-btn" href="/runbook-runs/{{ run.id }}">查看进度 {{ icon("arrow-right", 13) }}</a>
+            {% else %}
+            <span class="approval-hint">{{ icon("lock", 13) }}当前角色（{{ role_label }}）无审批权限；需审批人或管理员</span>
+            <a class="btn-quiet approval-btn" href="/runbook-runs/{{ run.id }}">查看计划 {{ icon("arrow-right", 13) }}</a>
+            {% endif %}
+          </footer>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-inline">{{ icon("lock", 16) }}<span>当前没有等待审批的处置计划。值班员在事故页生成计划并提交审批后会出现在这里。</span></div>
+      {% endif %}
+      <div class="note-foot"><span class="mono">M3</span> 审批人需在 <span class="mono">/runbook-runs/{{ '{id}' }}</span> 计划页投票；同一审批人重复投票返回 409，发起人自审返回 403。</div>
+    </section>
+
+    <section class="panel" aria-labelledby="approved-heading">
+      <div class="panel-head">
+        <div class="panel-heading">
+          <p class="eyebrow">READY TO EXECUTE</p>
+          <h2 class="panel-title" id="approved-heading">已通过 · 等待执行请求</h2>
+        </div>
+        <span class="count-pill"><span class="mono">{{ approved_runs|length }}</span> 份</span>
+      </div>
+      {% if approved_runs %}
+      <div class="approval-cards">
+        {% for run in approved_runs %}
+        <article class="approval-card approval-card--approved">
+          <header class="approval-card-head">
+            <div class="approval-ident">
+              <a class="approval-no mono" href="/runbook-runs/{{ run.id }}">{{ run.run_no }}</a>
+              <div class="approval-tags">
+                <span class="tag tag--tone-ok"><span class="tag-dot" aria-hidden="true"></span>已通过 {{ run.approved_count }}/{{ run.quorum }}</span>
+                {% if run.break_glass %}<span class="tag tag--tone-warn">{{ icon("alert", 11) }}BREAK-GLASS</span>{% endif %}
+              </div>
+            </div>
+            <a class="side-link" href="/runbook-runs/{{ run.id }}">查看计划 {{ icon("arrow-right", 13) }}</a>
+          </header>
+          <h3 class="approval-title"><a href="/runbook-runs/{{ run.id }}">{{ run.runbook_title }}</a></h3>
+          <p class="approval-incident">{{ icon("ledger", 12) }}<a class="inline-link" href="/incidents/{{ run.incident_id }}"><span class="mono">{{ run.incident_no }}</span> · {{ run.incident_title }}</a></p>
+          {% if run.destructive and change_window and change_window.frozen and not run.break_glass %}
+          <div class="inline-alert is-warn approval-glass" role="alert">
+            {{ icon("alert", 14) }}
+            <div><strong>冻结窗口生效 · 暂不能请求执行</strong><span>当前为「{{ change_window.label }}」，本计划未携带 break-glass 放行；等待解冻或由管理员调整冻结覆盖。</span></div>
+          </div>
+          {% endif %}
+          <div class="approval-meta">
+            <span>通过于 <span class="mono">{{ run.approved_at|iso_dt }} UTC</span></span>
+            <span class="meta-dot" aria-hidden="true"></span>
+            <span>执行窗口截止 <span class="mono">{{ run.execution_expires_at|iso_dt }} UTC</span></span>
+          </div>
+          <footer class="approval-card-foot">
+            {% if run.can.execute %}
+            <span class="approval-hint is-ready">{{ icon("check", 13) }}审批已完成，可发起执行请求</span>
+            <a class="btn-primary approval-btn" href="/runbook-runs/{{ run.id }}">{{ icon("arrow-right", 14) }}进入计划页请求执行</a>
+            {% else %}
+            <span class="approval-hint">{{ icon("lock", 13) }}当前角色（{{ role_label }}）无执行请求权限；需值班员或管理员</span>
+            <a class="btn-quiet approval-btn" href="/runbook-runs/{{ run.id }}">查看计划 {{ icon("arrow-right", 13) }}</a>
+            {% endif %}
+          </footer>
+        </article>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty-inline">{{ icon("check", 16) }}<span>没有已通过待执行的计划。四眼审批通过后会出现在这里。</span></div>
+      {% endif %}
+    </section>
+
+    <section class="panel" aria-labelledby="history-heading">
+      <div class="panel-head">
+        <div class="panel-heading">
+          <p class="eyebrow">HISTORY</p>
+          <h2 class="panel-title" id="history-heading">历史计划</h2>
+        </div>
+        <span class="count-pill">最近 <span class="mono">{{ history_runs|length }}</span> 条</span>
+      </div>
+      {% if history_runs %}
+        <div class="table-wrap run-table-wrap">
+        <table class="ledger-table run-table history-table">
+          <thead>
+            <tr>
+              <th scope="col">计划编号</th>
+              <th scope="col">预案 / 事故</th>
+              <th scope="col">状态</th>
+              <th scope="col">处理人 / 时间 <span class="th-tz">UTC</span></th>
+              <th scope="col">说明</th>
+              <th scope="col"><span class="sr-only">查看</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for run in history_runs %}
+            <tr class="ledger-row" data-href="/runbook-runs/{{ run.id }}">
+              <td class="cell-id">
+                <a class="inc-link mono" href="/runbook-runs/{{ run.id }}">{{ run.run_no }}</a>
+                <span class="inc-id-sub mono">#{{ "%04d"|format(run.id) }}</span>
+              </td>
+              <td class="cell-main">
+                <a class="inc-title" href="/runbook-runs/{{ run.id }}">{{ run.runbook_title }}</a>
+                <span class="inc-meta"><span class="meta-item">{{ icon("ledger", 12) }}<span class="mono">{{ run.incident_no }}</span></span></span>
+              </td>
+              <td class="cell-status"><span class="tag tag--tone-{{ run.status_tone }}"><span class="tag-dot" aria-hidden="true"></span>{{ run.status_label }}</span></td>
+              <td class="cell-actor mono">
+                {% if run.status == "execution_requested" %}
+                {{ run.execution_requested_by }}<span class="cell-sub">{{ run.execution_requested_at|iso_dt }} UTC</span>
+                {% elif run.status == "rejected" %}
+                {{ run.rejected_by }}<span class="cell-sub">{{ run.rejected_at|iso_dt }} UTC</span>
+                {% else %}
+                system:workflow<span class="cell-sub">{{ run.expired_at|iso_dt if run.expired_at else run.updated_at|iso_dt }} UTC</span>
+                {% endif %}
+              </td>
+              <td class="cell-note">
+                {% if run.status == "rejected" %}{{ run.reject_reason or "未填写驳回原因" }}
+                {% elif run.status == "expired" %}{% if run.approved_at %}执行窗口超时{% else %}审批窗口超时{% endif %}
+                {% else %}{{ run.execution_note or "等待 M4 执行器处理" }}{% endif %}
+              </td>
+              <td class="cell-go"><span class="row-go" aria-hidden="true">{{ icon("arrow-right", 16) }}</span></td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-inline">{{ icon("clock", 16) }}<span>还没有驳回、过期或已请求执行的历史计划。</span></div>
+      {% endif %}
+    </section>
+  </div>
+
+  <aside class="approval-side" aria-label="冻结窗口与说明">
+    <section class="panel side-panel change-panel" id="change-window" aria-labelledby="change-heading">
+      <div class="side-head">
+        <div class="panel-heading">
+          <p class="eyebrow">CHANGE FREEZE</p>
+          <h2 class="panel-title" id="change-heading">变更冻结窗口</h2>
+        </div>
+        {% if change_window %}
+        <span class="verify-badge {{ 'is-bad' if change_window.frozen else 'is-ok' }}">{{ icon("lock", 12) }}{{ "冻结中" if change_window.frozen else "可执行" }}</span>
+        {% endif %}
+      </div>
+      {% if change_window %}
+      <div class="change-state">
+        <div class="change-state-top">
+          <span class="change-state-label">{{ change_window.label }}</span>
+          <span class="tag tag--tone-{{ 'danger' if change_window.frozen else 'ok' }}"><span class="tag-dot" aria-hidden="true"></span>{{ "冻结" if change_window.frozen else "开放" }}</span>
+        </div>
+        <p class="change-state-text">{{ change_window.detail }}</p>
+        <dl class="profile-list change-facts">
+          <div><dt>生效日期（CST）</dt><dd class="mono">{{ change_window.effective_date }}</dd></div>
+          <div><dt>当前时段</dt><dd>{{ change_window.session_name or "非交易时段" }}{% if change_window.trading_day %} · 交易日{% else %} · 非交易日{% endif %}</dd></div>
+          <div><dt>下一次切换</dt><dd>{{ change_window.next_change_text }}</dd></div>
+          <div><dt>人工覆盖</dt><dd>{% if change_window.override_mode %}<span class="mono">{{ change_window.override_mode }}</span>{% if change_window.override_note %} · {{ change_window.override_note }}{% endif %}{% else %}未设置{% endif %}</dd></div>
+        </dl>
+        <p class="change-rule">规则：周一至周五 CST 09:15–11:30、13:00–15:00 为交易时段，默认冻结破坏性预案；周末非交易日同样默认冻结，交易日时段外可执行。人工覆盖按日期生效且优先于时段判断。</p>
+      </div>
+      {% endif %}
+      {% if permissions.override %}
+      <form class="override-form" method="post" action="/runbooks/change-window/override">
+        <p class="override-head">{{ icon("lock", 13) }}设置人工覆盖 <span class="override-hint">仅管理员 · 写入审计</span></p>
+        <div class="override-grid">
+          <label class="override-field">
+            <span class="override-label">生效日期（CST）</span>
+            <input class="field-input override-input" type="date" name="effective_date" value="{{ today_cst }}" required>
+          </label>
+          <label class="override-field">
+            <span class="override-label">覆盖模式</span>
+            <select class="field-input override-input" name="mode" required>
+              {% for mode in override_modes %}
+              <option value="{{ mode }}">{{ override_mode_labels.get(mode, mode) }}</option>
+              {% endfor %}
+            </select>
+          </label>
+        </div>
+        <label class="override-field">
+          <span class="override-label">覆盖原因</span>
+          <input class="field-input override-input" type="text" name="note" maxlength="255" placeholder="例如：行情延迟持续扩大，经值班负责人批准，今日全天冻结破坏性变更。">
+        </label>
+        <div class="override-actions">
+          <button class="btn-quiet action-btn" type="submit" data-confirm="将写入或覆盖所选日期的冻结策略，并记录到审计链。确认提交？">{{ icon("lock", 14) }}写入冻结覆盖</button>
+        </div>
+        <p class="override-note">按日期生效：可选今天及未来日期；同一天重复设置会覆盖旧值。</p>
+      </form>
+      {% else %}
+      <div class="override-locked">{{ icon("lock", 14) }}<span>仅管理员可设置冻结覆盖；当前角色为 <strong>{{ role_label }}</strong>。</span></div>
+      {% endif %}
+      <div class="override-list">
+        <div class="override-list-head"><span class="eyebrow">OVERRIDES · 未来 14 天</span><span class="side-count mono">{{ overrides|length }}</span></div>
+        {% if overrides %}
+        <ul class="override-rows">
+          {% for item in overrides %}
+          <li class="override-row">
+            <div class="override-row-main">
+              <span class="mono override-date">{{ item.effective_date }}</span>
+              <span class="tag tag--tone-{{ 'danger' if item.mode == 'force_frozen' else 'ok' }}">{{ item.mode_label }}</span>
+              {% if item.note %}<span class="override-row-note">{{ item.note }}</span>{% endif %}
+              <span class="override-row-meta mono">{{ item.updated_by }} · {{ item.updated_at_utc|iso_dt }} UTC</span>
+            </div>
+            {% if permissions.override %}
+            <form method="post" action="/runbooks/change-window/clear" data-confirm="清除 {{ item.effective_date }} 的冻结覆盖并恢复按交易时段自动判断？">
+              <input type="hidden" name="effective_date" value="{{ item.effective_date }}">
+              <button class="clear-btn" type="submit">清除</button>
+            </form>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="side-empty">未来 14 天没有人工覆盖，全部按交易时段自动判断。</p>
+        {% endif %}
+      </div>
+    </section>
+
+    <section class="panel side-panel side-panel--note" aria-labelledby="approval-notes-heading">
+      <div class="side-head">
+        <div class="panel-heading">
+          <p class="eyebrow">PROTOCOL NOTES</p>
+          <h2 class="panel-title" id="approval-notes-heading">审批与冻结说明</h2>
+        </div>
+        {{ icon("note", 17, "side-head-icon") }}
+      </div>
+      <ol class="notes-list">
+        <li>
+          <span class="note-no mono">01</span>
+          <div><strong>一票不能放行。</strong><p>默认需 {{ quorum }} 名审批人通过；发起人与生成人不能投票，同一审批人只能投一票。</p></div>
+        </li>
+        <li>
+          <span class="note-no mono">02</span>
+          <div><strong>窗口会自动过期。</strong><p>审批窗口 {{ ttl_minutes }} 分钟，通过后的执行窗口同样 {{ ttl_minutes }} 分钟；超时自动置为过期并写审计。</p></div>
+        </li>
+        <li>
+          <span class="note-no mono">03</span>
+          <div><strong>冻结靠覆盖与 break-glass。</strong><p>交易时段默认冻结破坏性预案；管理员可按日期覆盖，紧急放行必须在提交审批时写明原因。</p></div>
+        </li>
+      </ol>
+      <div class="note-foot"><span class="mono">M3</span> 冻结覆盖、审批与执行请求都会写入审计链；执行器与验证回写在 M4 接入。</div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

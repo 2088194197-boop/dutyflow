@@ -1,0 +1,68 @@
+name: rollback-market-query
+title: 回滚行情查询服务到上一版本
+version: "1.0"
+description: 通过 K8s rollout undo 将 market-query-svc 回滚到上一个 revision，并用 /healthz 与 /quote 做执行后验证；验证失败时打开 Nginx 维护页止损。
+risk: high
+destructive: true
+service: market-query-svc
+preconditions:
+  - kind: service_in
+    values: [market-query-svc]
+    description: 仅处理 market-query-svc 的事故
+  - kind: alertname_in
+    values: [HighLatency, ErrorRateHigh]
+    description: 仅当 P99 延迟或 5xx 比例类告警时使用
+  - kind: incident_not_resolved
+    description: 事故尚未恢复时才允许回滚
+blast_radius:
+  services: [market-query-svc]
+  scope: 仅 market-query-svc 的 Deployment 与对应 Pod
+  user_impact: 回滚期间行情查询短暂 5-15 秒不可用，调用方可能看到一次 502 或需要重试
+  data_risk: 无持久化数据变更；演示行情数据由服务内存生成，不涉及客户数据
+  reversible: true
+steps:
+  - id: s1
+    title: 记录回滚前发布状态
+    action: k8s.get_rollout
+    description: 只读读取当前 revision 与镜像，作为回滚前证据写入执行记录
+    params:
+      namespace: dutyflow
+      deployment: market-query-svc
+  - id: s2
+    title: 回滚到上一 revision
+    action: k8s.rollout_undo
+    description: 执行 kubectl rollout undo，把 Deployment 回退到上一版本
+    params:
+      namespace: dutyflow
+      deployment: market-query-svc
+      to_revision: previous
+  - id: s3
+    title: 回滚后健康检查
+    action: http.check
+    description: 通过集群内 Service 检查 /healthz 是否返回 200
+    params:
+      url: http://market-query-svc:9102/healthz
+      expect_status: 200
+verification:
+  - id: v1
+    title: 验证 /healthz 恢复
+    action: http.check
+    description: 回滚完成后确认服务健康检查返回 200
+    params:
+      url: http://market-query-svc:9102/healthz
+      expect_status: 200
+  - id: v2
+    title: 验证 /quote 可查询
+    action: http.check
+    description: 确认行情查询接口恢复返回 200
+    params:
+      url: http://market-query-svc:9102/quote?symbol=600519.SH
+      expect_status: 200
+rollback:
+  - id: r1
+    title: 验证失败时打开 Nginx 维护页
+    action: nginx.enable_maintenance
+    description: 若回滚后验证仍失败，先切到维护页止损，避免用户持续看到错误
+    params:
+      upstream: market-query-svc
+      message: 行情服务回滚验证中，请稍后重试

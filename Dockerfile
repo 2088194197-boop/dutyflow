@@ -14,6 +14,7 @@ COPY templates ./templates
 COPY scripts ./scripts
 # M2 起：容器内执行 `python scripts/migrate.py`，需要 sql/*.sql 参与镜像构建
 COPY sql ./sql
+COPY runbooks ./runbooks
 
 EXPOSE 8000
 

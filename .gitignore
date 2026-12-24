@@ -16,3 +16,5 @@ deploy/alertmanager/webhook_token
 .vscode/
 .DS_Store
 .preview/
+# M3: scripts/seed_users.py --demo 生成的演示账号明文密码（仅本机/云主机本地保留）
+deploy/demo_users.txt

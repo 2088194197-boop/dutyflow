@@ -46,6 +46,8 @@ class Settings:
     session_ttl_seconds: int
     cookie_secure: bool
     messaging_backend: str
+    approval_ttl_seconds: int
+    approval_quorum: int
 
 
 @lru_cache(maxsize=1)
@@ -71,4 +73,6 @@ def get_settings() -> Settings:
         session_ttl_seconds=_clamp(_env_int("SESSION_TTL_SECONDS", 43200), 300, 604800),
         cookie_secure=_env_bool("COOKIE_SECURE", False),
         messaging_backend=os.getenv("MESSAGING_BACKEND", "rabbitmq").strip().lower() or "rabbitmq",
+        approval_ttl_seconds=_clamp(_env_int("APPROVAL_TTL_SECONDS", 1800), 60, 86400),
+        approval_quorum=_clamp(_env_int("APPROVAL_QUORUM", 2), 1, 3),
     )

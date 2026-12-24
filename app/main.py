@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import json
 import logging
 from contextlib import asynccontextmanager
+from datetime import datetime
 from pathlib import Path
-from typing import Optional
+from typing import Any, Dict, Optional
 from urllib.parse import parse_qs, quote
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
@@ -15,23 +17,59 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .api import audit, health, incidents, notifications, webhooks
+from .api import audit, config as config_api, health, incidents, notifications, runbooks as runbooks_api, webhooks
 from .audit import append_audit, verify_audit_chain
-from .auth import (
-    auth_config_issue,
-    password_fingerprint,
-    safe_next,
-    verify_password,
-)
+from .auth import safe_next
 from .config import get_settings
-from .db import get_db
-from .models import Alert, AuditLog, Incident, IncidentEvent
+from .db import SessionLocal, get_db
+from .models import Alert, AuditLog, Incident, IncidentEvent, RunbookRun
+from .runbooks import RunbookLoadError, evaluate_preconditions, get_runbooks
+from .services.change_window import (
+    OVERRIDE_MODE_LABELS,
+    OVERRIDE_MODES,
+    ChangeWindowError,
+    clear_override,
+    evaluate_change_window,
+    list_overrides,
+    set_override,
+)
 from .services.incident_actions import (
     IncidentNotFound,
     TransitionConflict,
     acknowledge_incident,
     normalize_note,
     resolve_incident,
+)
+from .services.runbook_workflow import (
+    RISK_LABELS,
+    RISK_TONES,
+    STATUS_APPROVED,
+    STATUS_EXECUTION_REQUESTED,
+    STATUS_EXPIRED,
+    STATUS_LABELS,
+    STATUS_PENDING_APPROVAL,
+    STATUS_PLANNED,
+    STATUS_REJECTED,
+    STATUS_TONES,
+    RunbookError,
+    approve_run,
+    evaluate_for_incident,
+    execute_run,
+    expire_stale_runs,
+    plan_run,
+    reject_run,
+    request_approval,
+    run_to_dict,
+)
+from .services.users import (
+    ROLE_ADMIN,
+    ROLE_APPROVER,
+    ROLE_REQUESTER,
+    Principal,
+    authenticate,
+    login_is_configured,
+    permissions_for,
+    resolve_session,
 )
 from .sessions import (
     SESSION_COOKIE,
@@ -63,6 +101,7 @@ PUBLIC_EXACT_PATHS = {
 }
 PUBLIC_PREFIXES = ("/api/v1/webhooks/", "/static/")
 FORM_MAX_BYTES = 16 * 1024
+NO_PERMISSIONS = {"operate": False, "plan": False, "approve": False, "override": False}
 
 AUDIT_ACTION_LABELS = {
     "auth.login": "登录控制台",
@@ -71,6 +110,14 @@ AUDIT_ACTION_LABELS = {
     "incident.acknowledged": "确认接手",
     "incident.resolved": "标记恢复",
     "alert.resolved": "告警恢复",
+    "runbook.planned": "生成处置计划",
+    "approval.requested": "提交审批",
+    "approval.approved": "审批通过",
+    "approval.rejected": "审批驳回",
+    "runbook.execution_requested": "请求执行",
+    "runbook.expired": "计划过期",
+    "config.change_window_override": "设置冻结覆盖",
+    "config.change_window_clear": "清除冻结覆盖",
 }
 EVENT_TYPE_LABELS = {
     "incident_created": "事故建档",
@@ -78,6 +125,13 @@ EVENT_TYPE_LABELS = {
     "incident_acknowledged": "确认接手",
     "incident_resolved": "事故恢复",
     "alert_resolved": "告警恢复",
+    "runbook_planned": "生成处置计划",
+    "runbook_approval_requested": "提交四眼审批",
+    "runbook_approval_recorded": "审批通过",
+    "runbook_approved": "四眼审批通过",
+    "runbook_rejected": "审批驳回",
+    "runbook_execution_requested": "请求执行",
+    "runbook_expired": "计划过期",
 }
 NOTICE_MESSAGES = {
     "acked": {
@@ -100,22 +154,151 @@ NOTICE_MESSAGES = {
         "title": "事故已闭环",
         "text": "该事故已标记恢复，不能再次确认或恢复。",
     },
+    "plan_created": {
+        "tone": "ok",
+        "title": "已生成处置计划",
+        "text": "dry-run 计划已写入事故时间线与审计链，尚未执行任何变更；下一步提交四眼审批。",
+    },
+    "approval_requested": {
+        "tone": "ok",
+        "title": "已提交四眼审批",
+        "text": "审批窗口已开启；需两名审批人独立通过，申请人不能自审。",
+    },
+    "break_glass": {
+        "tone": "warn",
+        "title": "已提交 break-glass 审批",
+        "text": "当前处于交易时段冻结，本次申请已记录 break-glass 理由，仍需两名审批人独立通过。",
+    },
+    "approval_recorded": {
+        "tone": "ok",
+        "title": "审批已记录",
+        "text": "还差一票，达到法定人数后计划才会获准执行。",
+    },
+    "runbook_approved": {
+        "tone": "ok",
+        "title": "四眼审批通过",
+        "text": "计划已获准执行，请在执行窗口内发起执行请求。",
+    },
+    "runbook_rejected": {
+        "tone": "warn",
+        "title": "处置计划已驳回",
+        "text": "本次计划不会执行；可在事故页重新生成计划后再次发起审批。",
+    },
+    "execution_requested": {
+        "tone": "ok",
+        "title": "执行请求已记录",
+        "text": "计划进入待执行队列；M4 将接入 K8s / Nginx 执行器并回写验证结果。",
+    },
+    "override_saved": {
+        "tone": "ok",
+        "title": "冻结覆盖已保存",
+        "text": "新的冻结策略已生效，并写入审计链。",
+    },
+    "override_cleared": {
+        "tone": "ok",
+        "title": "冻结覆盖已清除",
+        "text": "该日期已恢复按交易时段自动判断。",
+    },
+    "override_missing": {
+        "tone": "warn",
+        "title": "未找到覆盖记录",
+        "text": "该日期当前没有人工覆盖，无需清除。",
+    },
+    "already_requested": {
+        "tone": "warn",
+        "title": "已提交过审批",
+        "text": "该计划正在等待审批，无需重复提交。",
+    },
+    "invalid_state": {
+        "tone": "err",
+        "title": "当前状态不允许该操作",
+        "text": "请刷新页面查看计划的最新状态。",
+    },
+    "approval_expired": {
+        "tone": "err",
+        "title": "审批窗口已过期",
+        "text": "本次计划已过期，请回到事故页重新生成计划并重新发起审批。",
+    },
+    "not_pending_approval": {
+        "tone": "warn",
+        "title": "计划不在待审批状态",
+        "text": "可能已被其他审批人处理或已过期，请刷新页面查看最新状态。",
+    },
+    "self_approval_forbidden": {
+        "tone": "err",
+        "title": "不能审批自己发起的计划",
+        "text": "四眼审批要求申请人与审批人相互独立，请由另一位审批人处理。",
+    },
+    "duplicate_approval": {
+        "tone": "warn",
+        "title": "你已对该计划投过票",
+        "text": "每位审批人只能投一票，请等待其他审批人处理。",
+    },
+    "approval_required": {
+        "tone": "warn",
+        "title": "尚未获得审批",
+        "text": "计划必须通过四眼审批后才能请求执行。",
+    },
+    "freeze_blocked": {
+        "tone": "err",
+        "title": "当前处于交易时段冻结",
+        "text": "destructive 操作在冻结窗口内被阻止；如需在冻结期执行，请在提交审批时填写 break-glass 理由。",
+    },
+    "break_glass_reason_required": {
+        "tone": "err",
+        "title": "缺少 break-glass 理由",
+        "text": "交易时段冻结内提交 destructive 计划的审批，必须写明紧急理由。",
+    },
+    "runbook_changed": {
+        "tone": "err",
+        "title": "Runbook 已发生变更",
+        "text": "磁盘上的定义与计划快照不一致，请回到事故页重新生成计划。",
+    },
+    "runbook_unavailable": {
+        "tone": "err",
+        "title": "Runbook 暂不可用",
+        "text": "Runbook 文件缺失或校验失败，请联系管理员检查。",
+    },
+    "runbook_not_found": {
+        "tone": "err",
+        "title": "未找到 Runbook",
+        "text": "该预案可能已被移除，请回到预案库确认。",
+    },
+    "precondition_failed": {
+        "tone": "err",
+        "title": "前置条件未满足",
+        "text": "当前事故不满足该预案的前置条件，无法生成计划。",
+    },
+    "incident_not_found": {
+        "tone": "err",
+        "title": "事故不存在",
+        "text": "事故记录可能已被移除。",
+    },
+    "forbidden_role": {
+        "tone": "err",
+        "title": "当前角色无权执行该操作",
+        "text": "请使用具备对应权限的账号（值班员 / 审批人 / 管理员）。",
+    },
+    "override_invalid": {
+        "tone": "err",
+        "title": "冻结覆盖参数不合法",
+        "text": "请检查日期与模式后重试。",
+    },
 }
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     logger.info("DutyFlow starting: env=%s app=%s", settings.environment, settings.app_name)
-    issue = auth_config_issue(settings)
-    if issue:
-        logger.warning("console login is not available: %s", issue)
+    if not login_is_configured(SessionLocal()):
+        logger.warning("console login has no active accounts; run scripts/seed_users.py or configure ADMIN_USERNAME/ADMIN_PASSWORD_HASH")
     yield
 
 
 app = FastAPI(
     title="DutyFlow",
-    version="0.3.0",
-    description="面向金融值班的可执行 Runbook 与应急审计平台（M2：真实告警闭环与值班状态机）",
+    version="0.4.0",
+    description="面向金融值班的可执行 Runbook 与应急审计平台（M3：Runbook DSL、四眼审批、交易时段冻结）",
     lifespan=lifespan,
 )
 
@@ -124,6 +307,8 @@ app.include_router(webhooks.router)
 app.include_router(incidents.router)
 app.include_router(notifications.router)
 app.include_router(audit.router)
+app.include_router(runbooks_api.router)
+app.include_router(config_api.router)
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.filters["dt"] = lambda value: (
@@ -138,6 +323,22 @@ templates.env.filters["dt_short"] = lambda value: (
 templates.env.filters["dt_time"] = lambda value: (
     "—" if value is None else value.strftime("%H:%M:%S")
 )
+
+
+def _fmt_iso(value: Any, fmt: str = "%Y-%m-%d %H:%M:%S") -> str:
+    if not value:
+        return "—"
+    raw = str(value).strip()
+    try:
+        moment = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError:
+        return raw
+    return moment.strftime(fmt)
+
+
+templates.env.filters["iso_dt"] = lambda value: _fmt_iso(value, "%Y-%m-%d %H:%M:%S")
+templates.env.filters["iso_time"] = lambda value: _fmt_iso(value, "%H:%M:%S")
+templates.env.filters["iso_date"] = lambda value: _fmt_iso(value, "%Y-%m-%d")
 
 
 # ---------------------------------------------------------------------------
@@ -163,21 +364,30 @@ def _user_agent(request: Request) -> str:
     return (request.headers.get("user-agent") or "")[:120]
 
 
-def _resolve_session(request: Request) -> Optional[str]:
-    """Return the authenticated username or None. Fails closed on store errors."""
-    issue = auth_config_issue(settings)
-    if issue:
-        return None
+def _principal(request: Request) -> Optional[Principal]:
+    return getattr(request.state, "principal", None)
+
+
+def _perms(request: Request) -> Dict[str, bool]:
+    principal = _principal(request)
+    if principal is None:
+        return dict(NO_PERMISSIONS)
+    return permissions_for(principal.role)
+
+
+def _resolve_session(request: Request) -> Optional[Principal]:
+    """Return the authenticated principal or None. Fails closed on store/DB errors."""
     sid = request.cookies.get(SESSION_COOKIE)
     if not sid:
         return None
-    expected_user = settings.admin_username
-    expected_fp = password_fingerprint(settings.admin_password_hash)
+    db = SessionLocal()
     try:
-        return get_session_store().resolve(sid, expected_user, expected_fp)
+        return resolve_session(db, sid)
     except Exception:  # never let a store hiccup turn into an authenticated request
         logger.exception("session resolution failed")
         return None
+    finally:
+        db.close()
 
 
 def _client_hint(request: Request) -> str:
@@ -212,9 +422,12 @@ def _apply_security_headers(request: Request, response: Response) -> None:
 async def auth_and_security_middleware(request: Request, call_next):
     path = request.url.path
     request.state.user = None
+    request.state.role = ""
+    request.state.display_name = ""
+    request.state.principal = None
     if not _is_public(path):
-        user = _resolve_session(request)
-        if user is None:
+        principal = _resolve_session(request)
+        if principal is None:
             target = path
             if request.url.query:
                 target += "?" + request.url.query
@@ -230,7 +443,10 @@ async def auth_and_security_middleware(request: Request, call_next):
                 response = RedirectResponse(url=destination, status_code=303)
             _apply_security_headers(request, response)
             return response
-        request.state.user = user
+        request.state.user = principal.username
+        request.state.role = principal.role
+        request.state.display_name = principal.display_name
+        request.state.principal = principal
     try:
         response = await call_next(request)
     except Exception:
@@ -289,15 +505,17 @@ async def _read_form(request: Request) -> Optional[dict]:
 
 
 @app.get("/login", response_class=HTMLResponse)
-def login_page(request: Request, next: str = "/"):
+def login_page(request: Request, next: str = "/", db: Session = Depends(get_db)):
     target = safe_next(next)
     if _resolve_session(request) is not None:
         return RedirectResponse(url=target, status_code=303)
-    return _render_login(
-        request,
-        config_error=auth_config_issue(settings),
-        next_path=target,
-    )
+    config_error = None
+    if not login_is_configured(db):
+        config_error = (
+            "尚未创建任何可登录账号：请先执行 python3 scripts/seed_users.py（或配置 "
+            "ADMIN_USERNAME / ADMIN_PASSWORD_HASH）后重启应用。"
+        )
+    return _render_login(request, config_error=config_error, next_path=target)
 
 
 @app.post("/login")
@@ -314,28 +532,28 @@ async def login_submit(request: Request, db: Session = Depends(get_db)):
     password = form.get("password") or ""
     target = safe_next(form.get("next") or request.query_params.get("next"))
 
-    issue = auth_config_issue(settings)
-    if issue is not None:
-        logger.error("login rejected: %s", issue)
+    if not login_is_configured(db):
+        logger.error("login rejected: no active console account is configured")
         return _render_login(
             request,
-            error="登录暂不可用：管理员凭据尚未配置，请联系部署者检查 ADMIN_USERNAME / ADMIN_PASSWORD_HASH。",
-            config_error=issue,
+            error="登录暂不可用：尚未创建控制台账号，请联系管理员执行 seed_users.py 或检查 ADMIN 配置。",
+            config_error="登录未配置",
             username=username[:128],
             next_path=target,
             status_code=503,
         )
 
-    expected_user = settings.admin_username
-    expected_hash = settings.admin_password_hash
-    valid = (
-        bool(username)
-        and len(username) <= 128
-        and len(password) <= 256
-        and username == expected_user
-        and verify_password(password, expected_hash)
-    )
-    if not valid:
+    principal = None
+    fingerprint = ""
+    if username and len(username) <= 128 and len(password) <= 256:
+        try:
+            found = authenticate(db, username, password)
+        except Exception:
+            logger.exception("login failed: account lookup error")
+            found = None
+        if found is not None:
+            principal, fingerprint = found
+    if principal is None:
         logger.warning("login failed for username=%r ip=%s", username[:64], _client_ip(request))
         return _render_login(
             request,
@@ -347,9 +565,7 @@ async def login_submit(request: Request, db: Session = Depends(get_db)):
 
     ttl = settings.session_ttl_seconds
     try:
-        sid = get_session_store().create(
-            expected_user, password_fingerprint(expected_hash), ttl
-        )
+        sid = get_session_store().create(principal.username, fingerprint, ttl)
     except SessionStoreError:
         logger.exception("login failed: session store unavailable")
         return _render_login(
@@ -373,9 +589,10 @@ async def login_submit(request: Request, db: Session = Depends(get_db)):
         append_audit(
             db,
             action="auth.login",
-            actor=f"user:{expected_user}"[:64],
+            actor=principal.actor,
             payload={
-                "username": expected_user,
+                "username": principal.username,
+                "role": principal.role,
                 "ip": _client_ip(request),
                 "user_agent": _user_agent(request),
             },
@@ -412,19 +629,25 @@ async def login_submit(request: Request, db: Session = Depends(get_db)):
 @app.get("/logout")
 def logout(request: Request, db: Session = Depends(get_db)):
     sid = request.cookies.get(SESSION_COOKIE)
-    user = _resolve_session(request)
+    # /logout 在公开白名单里（未登录访问也只回 303），中间件不会解析会话；
+    # 这里在 revoke 之前主动解析一次，才能把退出行为写入审计链。
+    principal = _principal(request) or _resolve_session(request)
     if sid:
         try:
             get_session_store().revoke(sid)
         except Exception:
             logger.exception("logout: session revoke failed")
-    if user is not None:
+    if principal is not None:
         try:
             append_audit(
                 db,
                 action="auth.logout",
-                actor=f"user:{user}"[:64],
-                payload={"username": user, "ip": _client_ip(request)},
+                actor=principal.actor,
+                payload={
+                    "username": principal.username,
+                    "role": principal.role,
+                    "ip": _client_ip(request),
+                },
             )
             db.commit()
         except Exception:
@@ -441,21 +664,45 @@ def favicon():
 
 
 # ---------------------------------------------------------------------------
-# Console pages
+# Console context / helpers
 # ---------------------------------------------------------------------------
 
 
-def _console_context(request: Request) -> dict:
+def _console_context(request: Request, db: Optional[Session] = None) -> dict:
+    principal = _principal(request)
     now = utcnow()
     weekday = "一二三四五六日"[now.weekday()]
-    return {
-        "user": getattr(request.state, "user", None),
+    perms = permissions_for(principal.role) if principal is not None else dict(NO_PERMISSIONS)
+    context = {
+        "user": principal.username if principal is not None else None,
+        "display_name": principal.display_name if principal is not None else "",
+        "role": principal.role if principal is not None else "",
+        "role_label": principal.role_label if principal is not None else "",
+        "permissions": perms,
         "app_name": settings.app_name,
         "environment": settings.environment,
         "active_nav": "console",
         "now": now,
         "today_label": f"{now.year} 年 {now.month} 月 {now.day} 日 · 周{weekday}",
+        "pending_approvals_count": 0,
+        "change_window": None,
+        "quorum": settings.approval_quorum,
+        "ttl_minutes": settings.approval_ttl_seconds // 60,
     }
+    if db is not None:
+        try:
+            expire_stale_runs(db)
+            context["pending_approvals_count"] = int(
+                db.execute(
+                    select(func.count(RunbookRun.id)).where(
+                        RunbookRun.status == STATUS_PENDING_APPROVAL
+                    )
+                ).scalar_one()
+            )
+            context["change_window"] = evaluate_change_window(db)
+        except Exception:
+            logger.exception("failed to build console context")
+    return context
 
 
 def _format_duration(start, end) -> str:
@@ -476,17 +723,73 @@ def _format_duration(start, end) -> str:
     return f"{days} 天 {hours} 小时" if hours else f"{days} 天"
 
 
+def _notice(code: str) -> Optional[dict]:
+    if not code:
+        return None
+    return NOTICE_MESSAGES.get(code)
+
+
+def _can_for(principal: Optional[Principal], run: Dict[str, Any]) -> Dict[str, bool]:
+    """页面按钮可见性：与 /api/v1/runbook-runs 的 can 语义保持一致。"""
+    perms = permissions_for(principal.role) if principal is not None else dict(NO_PERMISSIONS)
+    actor = principal.actor if principal is not None else ""
+    is_owner = actor in (run.get("requested_by"), run.get("created_by"))
+    voted = any(item.get("approver") == actor for item in (run.get("approvals") or []))
+    status = run.get("status")
+    return {
+        "request_approval": bool(perms.get("plan") and status == STATUS_PLANNED),
+        "approve": bool(
+            perms.get("approve") and status == STATUS_PENDING_APPROVAL and not is_owner and not voted
+        ),
+        "reject": bool(
+            perms.get("approve") and status == STATUS_PENDING_APPROVAL and not is_owner and not voted
+        ),
+        "execute": bool(perms.get("operate") and status == STATUS_APPROVED),
+    }
+
+
+def _run_view(db: Session, principal: Optional[Principal], run: RunbookRun) -> Dict[str, Any]:
+    data = run_to_dict(db, run)
+    actor = principal.actor if principal is not None else ""
+    data["can"] = _can_for(principal, data)
+    data["is_owner"] = actor in (run.requested_by, run.created_by)
+    data["voted"] = any(item.get("approver") == actor for item in data.get("approvals") or [])
+    return data
+
+
+def _clean_reason(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    cleaned = str(value).strip()
+    return cleaned[:300] if cleaned else None
+
+
+def _run_error_redirect(run_id: int, exc: RunbookError) -> RedirectResponse:
+    if exc.code == "runbook_run_not_found":
+        raise HTTPException(status_code=404, detail="runbook run not found")
+    logger.warning("runbook workflow rejected: %s", exc.detail())
+    return RedirectResponse(url=f"/runbook-runs/{run_id}?notice={exc.code}", status_code=303)
+
+
+# ---------------------------------------------------------------------------
+# Incident actions
+# ---------------------------------------------------------------------------
+
+
 async def _handle_incident_action(
     incident_id: int, request: Request, db: Session, action: str
 ) -> RedirectResponse:
     """控制台表单处置入口：确认接手 / 标记恢复，处理完 303 回详情页。"""
+    principal = _principal(request)
+    if principal is None or not _perms(request).get("operate"):
+        return RedirectResponse(
+            url=f"/incidents/{incident_id}?notice=forbidden_role", status_code=303
+        )
     form = await _read_form(request)
     note = normalize_note((form or {}).get("note"))
-    user = getattr(request.state, "user", None) or "unknown"
-    actor = f"user:{user}"[:64]
     fn = acknowledge_incident if action == "acknowledge" else resolve_incident
     try:
-        fn(db, incident_id, actor=actor, note=note, ip=_client_ip(request))
+        fn(db, incident_id, actor=principal.actor, note=note, ip=_client_ip(request))
     except IncidentNotFound as exc:
         raise HTTPException(status_code=404, detail="incident not found") from exc
     except TransitionConflict as exc:
@@ -511,6 +814,11 @@ async def incident_resolve_submit(
     incident_id: int, request: Request, db: Session = Depends(get_db)
 ):
     return await _handle_incident_action(incident_id, request, db, "resolve")
+
+
+# ---------------------------------------------------------------------------
+# Console pages
+# ---------------------------------------------------------------------------
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -548,7 +856,7 @@ def console(request: Request, db: Session = Depends(get_db)):
         .scalars()
         .first()
     )
-    context = _console_context(request)
+    context = _console_context(request, db)
     context.update(
         {
             "incidents": rows,
@@ -615,7 +923,38 @@ def incident_page(
         if incident.resolved_at is not None
         else f"持续中 · 已 {duration_label}"
     )
-    context = _console_context(request)
+    # M3: 可选处置预案与既有处置计划
+    runbook_error: Optional[str] = None
+    incident_runbooks = []
+    try:
+        runbooks = get_runbooks()
+    except RunbookLoadError as exc:
+        runbooks = {}
+        runbook_error = str(exc)
+    for runbook in runbooks.values():
+        results = evaluate_for_incident(db, incident, runbook)
+        data = runbook.to_dict()
+        incident_runbooks.append(
+            {
+                "runbook": data,
+                "preconditions": [item.to_dict() for item in results],
+                "all_passed": all(item.passed for item in results),
+                "risk_label": RISK_LABELS.get(data["risk"], data["risk"]),
+                "risk_tone": RISK_TONES.get(data["risk"], "neutral"),
+            }
+        )
+    run_rows = list(
+        db.execute(
+            select(RunbookRun)
+            .where(RunbookRun.incident_id == incident_id)
+            .order_by(RunbookRun.id.desc())
+        )
+        .scalars()
+        .all()
+    )
+    principal = _principal(request)
+    incident_runs = [_run_view(db, principal, item) for item in run_rows]
+    context = _console_context(request, db)
     context.update(
         {
             "active_nav": "console",
@@ -632,10 +971,336 @@ def incident_page(
             "latest_audit": latest_audit,
             "duration_label": duration_label,
             "lifecycle_label": lifecycle_label,
-            "notice": NOTICE_MESSAGES.get(notice),
+            "notice": _notice(notice),
+            "runbooks": incident_runbooks,
+            "runbook_error": runbook_error,
+            "incident_runs": incident_runs,
+            "can_plan": bool(_perms(request).get("plan")),
         }
     )
     return templates.TemplateResponse(request=request, name="incident.html", context=context)
+
+
+@app.get("/runbooks", response_class=HTMLResponse)
+def runbooks_page(request: Request, notice: str = "", db: Session = Depends(get_db)):
+    runbook_error: Optional[str] = None
+    runbook_items = []
+    try:
+        for runbook in get_runbooks().values():
+            data = runbook.to_dict()
+            data["risk_label"] = RISK_LABELS.get(data["risk"], data["risk"])
+            data["risk_tone"] = RISK_TONES.get(data["risk"], "neutral")
+            data["pretty_json"] = json.dumps(data, ensure_ascii=False, indent=2, sort_keys=True)
+            runbook_items.append(data)
+    except RunbookLoadError as exc:
+        runbook_error = str(exc)
+    recent = list(
+        db.execute(select(RunbookRun).order_by(RunbookRun.id.desc()).limit(12)).scalars().all()
+    )
+    principal = _principal(request)
+    recent_runs = [_run_view(db, principal, run) for run in recent]
+    context = _console_context(request, db)
+    context.update(
+        {
+            "active_nav": "runbooks",
+            "runbooks": runbook_items,
+            "runbook_error": runbook_error,
+            "recent_runs": recent_runs,
+            "notice": _notice(notice),
+        }
+    )
+    return templates.TemplateResponse(request=request, name="runbooks.html", context=context)
+
+
+@app.get("/runbook-runs/{run_id}", response_class=HTMLResponse)
+def runbook_run_page(
+    run_id: int, request: Request, notice: str = "", db: Session = Depends(get_db)
+):
+    expire_stale_runs(db)
+    run = db.get(RunbookRun, run_id)
+    if run is None:
+        raise HTTPException(status_code=404, detail="runbook run not found")
+    principal = _principal(request)
+    data = _run_view(db, principal, run)
+    full = run_to_dict(db, run, include_snapshot=True)
+    data["snapshot"] = full.get("snapshot")
+    data["snapshot_pretty"] = (
+        json.dumps(data["snapshot"], ensure_ascii=False, indent=2, sort_keys=True)
+        if data.get("snapshot")
+        else ""
+    )
+    data["can"] = _can_for(principal, data)
+    incident = db.get(Incident, run.incident_id)
+    all_events = list(
+        db.execute(
+            select(IncidentEvent)
+            .where(IncidentEvent.incident_id == run.incident_id)
+            .order_by(IncidentEvent.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+    related_events = [
+        item
+        for item in all_events
+        if item.event_type.startswith("runbook_")
+        and isinstance(item.payload_json, dict)
+        and item.payload_json.get("run_no") == run.run_no
+    ]
+    all_audit = list(
+        db.execute(
+            select(AuditLog)
+            .where(AuditLog.incident_id == run.incident_id)
+            .order_by(AuditLog.id.asc())
+        )
+        .scalars()
+        .all()
+    )
+    related_audit = [
+        item
+        for item in all_audit
+        if isinstance(item.payload_json, dict) and item.payload_json.get("run_no") == run.run_no
+    ]
+    audit_valid, audit_entries, broken_at, broken_reason = verify_audit_chain(db)
+    context = _console_context(request, db)
+    context.update(
+        {
+            "active_nav": "runbooks",
+            "incident": incident,
+            "run": data,
+            "can": data["can"],
+            "is_owner": data["is_owner"],
+            "voted": data["voted"],
+            "related_events": related_events,
+            "related_audit": related_audit,
+            "audit_valid": audit_valid,
+            "audit_entries": audit_entries,
+            "broken_at": broken_at,
+            "broken_reason": broken_reason,
+            "audit_action_labels": AUDIT_ACTION_LABELS,
+            "event_type_labels": EVENT_TYPE_LABELS,
+            "notice": _notice(notice),
+        }
+    )
+    return templates.TemplateResponse(request=request, name="runbook_run.html", context=context)
+
+
+@app.get("/approvals", response_class=HTMLResponse)
+def approvals_page(request: Request, notice: str = "", db: Session = Depends(get_db)):
+    principal = _principal(request)
+    all_runs = list(
+        db.execute(select(RunbookRun).order_by(RunbookRun.id.desc()).limit(200)).scalars().all()
+    )
+    rows = [_run_view(db, principal, run) for run in all_runs]
+    pending = [row for row in rows if row["status"] == STATUS_PENDING_APPROVAL]
+    approved = [row for row in rows if row["status"] == STATUS_APPROVED]
+    history = [
+        row
+        for row in rows
+        if row["status"] in (STATUS_REJECTED, STATUS_EXPIRED, STATUS_EXECUTION_REQUESTED)
+    ][:8]
+    overrides = list_overrides(db, days=14)
+    context = _console_context(request, db)
+    context.update(
+        {
+            "active_nav": "approvals",
+            "pending_runs": pending,
+            "approved_runs": approved,
+            "history_runs": history,
+            "overrides": overrides,
+            "override_modes": OVERRIDE_MODES,
+            "override_mode_labels": OVERRIDE_MODE_LABELS,
+            "today_cst": (context.get("change_window").effective_date if context.get("change_window") else utcnow().strftime("%Y-%m-%d")),
+            "notice": _notice(notice),
+        }
+    )
+    return templates.TemplateResponse(request=request, name="approvals.html", context=context)
+
+
+# ---------------------------------------------------------------------------
+# Runbook / approval form actions (progressive enhancement over API)
+# ---------------------------------------------------------------------------
+
+
+@app.post("/incidents/{incident_id}/runbooks/{runbook_name}/plan")
+async def runbook_plan_submit(
+    incident_id: int, runbook_name: str, request: Request, db: Session = Depends(get_db)
+):
+    principal = _principal(request)
+    if principal is None or not _perms(request).get("plan"):
+        return RedirectResponse(
+            url=f"/incidents/{incident_id}?notice=forbidden_role", status_code=303
+        )
+    try:
+        run = plan_run(
+            db,
+            incident_id=incident_id,
+            runbook_name=runbook_name,
+            actor=principal.actor,
+            ip=_client_ip(request),
+        )
+    except RunbookError as exc:
+        if exc.code == "incident_not_found":
+            raise HTTPException(status_code=404, detail="incident not found") from exc
+        logger.warning("plan_run rejected: %s", exc.detail())
+        return RedirectResponse(
+            url=f"/incidents/{incident_id}?notice={exc.code}", status_code=303
+        )
+    return RedirectResponse(
+        url=f"/runbook-runs/{run.id}?notice=plan_created", status_code=303
+    )
+
+
+@app.post("/runbook-runs/{run_id}/request-approval")
+async def runbook_request_approval_submit(
+    run_id: int, request: Request, db: Session = Depends(get_db)
+):
+    principal = _principal(request)
+    if principal is None or not _perms(request).get("plan"):
+        return RedirectResponse(
+            url=f"/runbook-runs/{run_id}?notice=forbidden_role", status_code=303
+        )
+    form = await _read_form(request) or {}
+    try:
+        run = request_approval(
+            db,
+            run_id=run_id,
+            actor=principal.actor,
+            note=normalize_note(form.get("note")),
+            break_glass_reason=_clean_reason(form.get("break_glass_reason")),
+            ip=_client_ip(request),
+        )
+    except RunbookError as exc:
+        return _run_error_redirect(run_id, exc)
+    notice = "break_glass" if run.break_glass else "approval_requested"
+    return RedirectResponse(
+        url=f"/runbook-runs/{run.id}?notice={notice}", status_code=303
+    )
+
+
+@app.post("/runbook-runs/{run_id}/approve")
+async def runbook_approve_submit(
+    run_id: int, request: Request, db: Session = Depends(get_db)
+):
+    principal = _principal(request)
+    if principal is None or not _perms(request).get("approve"):
+        return RedirectResponse(
+            url=f"/runbook-runs/{run_id}?notice=forbidden_role", status_code=303
+        )
+    form = await _read_form(request) or {}
+    try:
+        run = approve_run(
+            db,
+            run_id=run_id,
+            actor=principal.actor,
+            note=normalize_note(form.get("note")),
+            ip=_client_ip(request),
+        )
+    except RunbookError as exc:
+        return _run_error_redirect(run_id, exc)
+    notice = "runbook_approved" if run.status == STATUS_APPROVED else "approval_recorded"
+    return RedirectResponse(
+        url=f"/runbook-runs/{run.id}?notice={notice}", status_code=303
+    )
+
+
+@app.post("/runbook-runs/{run_id}/reject")
+async def runbook_reject_submit(
+    run_id: int, request: Request, db: Session = Depends(get_db)
+):
+    principal = _principal(request)
+    if principal is None or not _perms(request).get("approve"):
+        return RedirectResponse(
+            url=f"/runbook-runs/{run_id}?notice=forbidden_role", status_code=303
+        )
+    form = await _read_form(request) or {}
+    try:
+        run = reject_run(
+            db,
+            run_id=run_id,
+            actor=principal.actor,
+            note=normalize_note(form.get("note")),
+            ip=_client_ip(request),
+        )
+    except RunbookError as exc:
+        return _run_error_redirect(run_id, exc)
+    return RedirectResponse(
+        url=f"/runbook-runs/{run.id}?notice=runbook_rejected", status_code=303
+    )
+
+
+@app.post("/runbook-runs/{run_id}/execute")
+async def runbook_execute_submit(
+    run_id: int, request: Request, db: Session = Depends(get_db)
+):
+    principal = _principal(request)
+    if principal is None or not _perms(request).get("operate"):
+        return RedirectResponse(
+            url=f"/runbook-runs/{run_id}?notice=forbidden_role", status_code=303
+        )
+    form = await _read_form(request) or {}
+    try:
+        run = execute_run(
+            db,
+            run_id=run_id,
+            actor=principal.actor,
+            note=normalize_note(form.get("note")),
+            ip=_client_ip(request),
+        )
+    except RunbookError as exc:
+        return _run_error_redirect(run_id, exc)
+    return RedirectResponse(
+        url=f"/runbook-runs/{run.id}?notice=execution_requested", status_code=303
+    )
+
+
+@app.post("/runbooks/change-window/override")
+async def change_window_override_submit(request: Request, db: Session = Depends(get_db)):
+    principal = _principal(request)
+    if principal is None or not _perms(request).get("override"):
+        return RedirectResponse(url="/approvals?notice=forbidden_role", status_code=303)
+    form = await _read_form(request) or {}
+    try:
+        set_override(
+            db,
+            effective_date=(form.get("effective_date") or "").strip(),
+            mode=(form.get("mode") or "").strip(),
+            note=form.get("note"),
+            actor=principal.actor,
+            ip=_client_ip(request),
+        )
+    except ChangeWindowError as exc:
+        logger.warning("change window override rejected: %s", exc)
+        return RedirectResponse(url="/approvals?notice=override_invalid", status_code=303)
+    except Exception:
+        db.rollback()
+        logger.exception("change window override failed")
+        return RedirectResponse(url="/approvals?notice=override_invalid", status_code=303)
+    return RedirectResponse(url="/approvals?notice=override_saved", status_code=303)
+
+
+@app.post("/runbooks/change-window/clear")
+async def change_window_clear_submit(request: Request, db: Session = Depends(get_db)):
+    principal = _principal(request)
+    if principal is None or not _perms(request).get("override"):
+        return RedirectResponse(url="/approvals?notice=forbidden_role", status_code=303)
+    form = await _read_form(request) or {}
+    try:
+        cleared = clear_override(
+            db,
+            effective_date=(form.get("effective_date") or "").strip(),
+            actor=principal.actor,
+            ip=_client_ip(request),
+        )
+    except ChangeWindowError as exc:
+        logger.warning("change window clear rejected: %s", exc)
+        return RedirectResponse(url="/approvals?notice=override_invalid", status_code=303)
+    except Exception:
+        db.rollback()
+        logger.exception("change window clear failed")
+        return RedirectResponse(url="/approvals?notice=override_invalid", status_code=303)
+    notice = "override_cleared" if cleared else "override_missing"
+    return RedirectResponse(url=f"/approvals?notice={notice}", status_code=303)
 
 
 @app.exception_handler(StarletteHTTPException)

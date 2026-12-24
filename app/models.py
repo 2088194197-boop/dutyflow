@@ -1,7 +1,17 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
-from sqlalchemy import JSON, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from .db import Base
@@ -94,3 +104,87 @@ class AuditLog(Base):
     prev_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     entry_hash: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class User(Base):
+    """控制台账号（M3）：requester / approver / admin；环境管理员 opsadmin 不走本表。"""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    username: Mapped[str] = mapped_column(String(64), nullable=False, unique=True)
+    display_name: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    role: Mapped[str] = mapped_column(String(16), nullable=False, default="requester")
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class RunbookRun(Base):
+    """一次 Runbook 处置申请：快照、dry-run 计划、审批与执行请求状态机。"""
+
+    __tablename__ = "runbook_runs"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_no: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    incident_id: Mapped[int] = mapped_column(
+        ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    incident_no: Mapped[str] = mapped_column(String(32), nullable=False)
+    runbook_name: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    runbook_title: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    runbook_version: Mapped[str] = mapped_column(String(16), nullable=False, default="1.0")
+    risk: Mapped[str] = mapped_column(String(16), nullable=False, default="medium")
+    destructive: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    break_glass: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    break_glass_reason: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="planned", index=True)
+    snapshot_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    snapshot_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
+    plan_json: Mapped[dict] = mapped_column(JSON, nullable=False)
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    requested_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    requested_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    approval_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    approved_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    execution_expires_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    rejected_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    rejected_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    reject_reason: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    execution_requested_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    execution_requested_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    execution_note: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    expired_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+
+
+class RunbookApproval(Base):
+    """四眼审批票据：同一 run 每个审批人只能投一票。"""
+
+    __tablename__ = "runbook_approvals"
+    __table_args__ = (
+        UniqueConstraint("run_id", "approver", name="uk_runbook_approvals_run_approver"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("runbook_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    approver: Mapped[str] = mapped_column(String(64), nullable=False)
+    decision: Mapped[str] = mapped_column(String(16), nullable=False, default="approved")
+    note: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class FreezeOverride(Base):
+    """交易时段冻结的人工覆盖：force_frozen 全天冻结 / force_open 不冻结（节假日/调休）。"""
+
+    __tablename__ = "freeze_overrides"
+
+    effective_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    mode: Mapped[str] = mapped_column(String(16), nullable=False)
+    note: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)

@@ -74,12 +74,15 @@ services:
       DEDUPE_BACKEND: redis
       # 事件发布（M2）：rabbitmq（默认）或 memory（仅测试用）
       MESSAGING_BACKEND: ${MESSAGING_BACKEND:-rabbitmq}
-      # 单用户登录（M1.5）：账号与 PBKDF2 哈希来自 .env；不要在这里写明文密码。
+      # 登录与角色（M1.5/M3）：内置管理员账号与 PBKDF2 哈希来自 .env；业务账号由 scripts/seed_users.py 写入数据库。
       ADMIN_USERNAME: ${ADMIN_USERNAME:-}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       SESSION_BACKEND: ${SESSION_BACKEND:-redis}
       SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-43200}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      # 四眼审批（M3）：审批窗口/执行窗口秒数，以及至少需要多少名审批人通过
+      APPROVAL_TTL_SECONDS: ${APPROVAL_TTL_SECONDS:-1800}
+      APPROVAL_QUORUM: ${APPROVAL_QUORUM:-2}
     expose:
       - "8000"
     depends_on:

@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}值班员登录 · DutyFlow{% endblock %}
+{% block title %}值班控制台登录 · DutyFlow{% endblock %}
 {% block body_class %}login-body{% endblock %}
 {% block body %}
 <div class="login-shell">
@@ -23,7 +23,7 @@
       <div class="login-art-copy">
         <p class="eyebrow eyebrow--onink"><span class="eyebrow-line" aria-hidden="true"></span>OPS LEDGER <span class="eyebrow-slash">/</span> 值班控制台</p>
         <h2 class="login-art-title">告警会重复，<br><em>证据不会。</em></h2>
-        <p class="login-art-lede">DutyFlow 把告警、处置与复盘钉在同一条哈希链上。值班员每一次确认、每一次止损，都留下可以复算的记录。</p>
+        <p class="login-art-lede">DutyFlow 把告警、处置、审批与复盘钉在同一条哈希链上。值班员每一次确认、每一次止损、每一次放行，都留下可以复算的记录。</p>
       </div>
 
       <div class="login-proof" aria-hidden="true">
@@ -48,6 +48,13 @@
           <span class="proof-desc">审计 · 可验证</span>
           <span class="proof-ok mono">03</span>
         </div>
+        <div class="proof-row">
+          <span class="proof-dot"></span>
+          <span class="proof-stage mono">RUNBOOK</span>
+          <span class="proof-line"></span>
+          <span class="proof-desc">四眼审批 · 冻结窗口</span>
+          <span class="proof-ok mono">04</span>
+        </div>
         <div class="proof-foot mono">
           <span>SHA-256 CHAIN</span>
           <span>GENESIS 0000…0000</span>
@@ -55,8 +62,8 @@
       </div>
 
       <div class="login-art-foot">
-        <span class="login-art-tag mono">M1.5</span>
-        <span>单用户值班入口 · 无自助注册 · 无找回密码</span>
+        <span class="login-art-tag mono">M3</span>
+        <span>值班员 / 审批人 / 管理员 · 无自助注册 · 无找回密码</span>
       </div>
     </div>
     <div class="login-art-rings" aria-hidden="true"></div>
@@ -81,8 +88,8 @@
       <div class="login-card">
         <div class="login-card-head">
           <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>OPERATOR SIGN-IN</p>
-          <h1 class="login-title">值班员登录</h1>
-          <p class="login-sub">输入值班账号，继续处理事故、查看告警载荷与审计存证。</p>
+          <h1 class="login-title">值班控制台登录</h1>
+          <p class="login-sub">输入你的控制台账号，继续处理事故、提交处置计划与审批放行。</p>
         </div>
 
         {% if next_path != "/" %}
@@ -94,7 +101,7 @@
           {{ icon("alert", 16) }}
           <div>
             <strong>登录尚未就绪</strong>
-            <span>管理员凭据尚未配置（{{ config_error }}）。请部署者运行 <span class="mono">python3 scripts/set_admin_password.py --write-env</span> 并重建 app 容器。</span>
+            <span>尚未创建任何可登录账号（{{ config_error }}）。请部署者先执行 <span class="mono">python3 scripts/seed_users.py</span> 创建角色账号（或配置 ADMIN 凭据后重建 app 容器）。</span>
           </div>
         </div>
         {% endif %}
@@ -113,8 +120,8 @@
           <input type="hidden" name="next" value="{{ next_path }}">
           <div class="field">
             <div class="field-label-row">
-              <label class="field-label" for="username">值班账号</label>
-              <span class="field-hint">单用户模式</span>
+              <label class="field-label" for="username">控制台账号</label>
+              <span class="field-hint">按角色授权</span>
             </div>
             <div class="field-control">
               <span class="field-icon" aria-hidden="true">{{ icon("user", 16) }}</span>
@@ -145,13 +152,13 @@
         <div class="login-divider"><span>安全说明</span></div>
         <ul class="login-notes">
           <li>{{ icon("shield", 14) }}<span>会话保存在服务端 Redis，登出即失效；默认 12 小时过期，需重新登录。</span></li>
-          <li>{{ icon("lock", 14) }}<span>仅开放单用户入口，不提供注册、找回密码或多用户切换。</span></li>
-          <li>{{ icon("hash", 14) }}<span>每次登录与退出都会写入审计链，记录时间、操作者与来源 IP。</span></li>
+          <li>{{ icon("lock", 14) }}<span>不提供自助注册、找回密码；账号由管理员通过 <span class="mono">scripts/seed_users.py</span> 创建，按值班员 / 审批人 / 管理员授权。</span></li>
+          <li>{{ icon("hash", 14) }}<span>登录、退出、生成计划、审批与执行请求都会写入审计链，记录时间、操作者角色与来源 IP。</span></li>
         </ul>
       </div>
 
       <footer class="login-foot">
-        <span>DutyFlow <span class="mono">M1.5</span> · 单用户值班控制台</span>
+        <span>DutyFlow <span class="mono">M3</span> · 四眼审批与冻结窗口</span>
         <span class="login-foot-dot" aria-hidden="true"></span>
         <span class="mono">{{ year }} · UTC</span>
       </footer>

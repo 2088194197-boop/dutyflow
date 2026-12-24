@@ -126,6 +126,110 @@
   {% endif %}
 </section>
 
+<section class="panel runbook-panel" aria-labelledby="runbooks-heading">
+  <div class="panel-head">
+    <div class="panel-heading">
+      <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>RUNBOOKS <span class="eyebrow-slash">/</span> 处置预案</p>
+      <h2 class="panel-title" id="runbooks-heading">可执行预案</h2>
+    </div>
+    <div class="runbook-head-meta">
+      {% if change_window %}
+      <span class="runbook-window{% if change_window.frozen %} is-frozen{% else %} is-open{% endif %}" title="{{ change_window.detail }} · {{ change_window.next_change_text }}">
+        {{ icon("lock", 12) }}<span>{{ change_window.label }}</span>
+      </span>
+      {% endif %}
+      <span class="count-pill"><span class="mono">{{ runbooks|length }}</span> 份</span>
+    </div>
+  </div>
+  {% if runbook_error %}
+  <div class="inline-alert is-bad" role="alert">
+    {{ icon("alert", 15) }}
+    <div>
+      <strong>Runbook 加载失败</strong>
+      <span>{{ runbook_error }}</span>
+    </div>
+  </div>
+  {% elif runbooks %}
+  <div class="runbook-grid">
+    {% for item in runbooks %}
+    <article class="runbook-card{% if not item.all_passed %} is-blocked{% endif %}">
+      <div class="runbook-card-head">
+        <div class="runbook-ident">
+          <h3 class="runbook-title">{{ item.runbook.title }}</h3>
+          <p class="runbook-sub mono">{{ item.runbook.name }} · v{{ item.runbook.version }} · {{ item.runbook.service }}</p>
+        </div>
+        <div class="runbook-tags">
+          <span class="tag tag--tone-{{ item.risk_tone }}">{{ item.risk_label }}</span>
+          {% if item.runbook.destructive %}
+          <span class="tag tag--plain"><span class="tag-dot" aria-hidden="true"></span>破坏性</span>
+          {% else %}
+          <span class="tag tag--plain"><span class="tag-dot" aria-hidden="true"></span>只读</span>
+          {% endif %}
+        </div>
+      </div>
+      <p class="runbook-desc">{{ item.runbook.description }}</p>
+      <div class="runbook-facts">
+        <div>
+          <span class="rb-fact-label">爆炸半径</span>
+          <span class="rb-fact-value">{{ item.runbook.blast_radius.user_impact }}</span>
+        </div>
+        <div>
+          <span class="rb-fact-label">步骤 / 回滚</span>
+          <span class="rb-fact-value"><span class="mono">{{ item.runbook.steps|length }}</span> 步 · {% if item.runbook.rollback %}<span class="mono">{{ item.runbook.rollback|length }}</span> 步回滚{% else %}无回滚步骤{% endif %}</span>
+        </div>
+      </div>
+      <ul class="precond-list" aria-label="前置条件">
+        {% for pc in item.preconditions %}
+        <li class="precond{% if pc.passed %} is-pass{% else %} is-fail{% endif %}">
+          <span class="precond-mark" aria-hidden="true">{{ icon("check", 11) if pc.passed else icon("alert", 11) }}</span>
+          <span class="precond-text">{{ pc.description or pc.kind }}{% if not pc.passed %} <em>{{ pc.detail }}</em>{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      <div class="runbook-card-foot">
+        {% if not item.all_passed %}
+        <span class="runbook-blocked-note">{{ icon("alert", 13) }}前置条件未满足，暂不能生成计划</span>
+        {% elif not can_plan %}
+        <span class="runbook-blocked-note">{{ icon("lock", 13) }}当前角色（{{ role_label }}）无生成计划权限</span>
+        {% else %}
+        <form method="post" action="/incidents/{{ incident.id }}/runbooks/{{ item.runbook.name }}/plan">
+          <button class="btn-quiet runbook-plan-btn" type="submit"{% if item.runbook.destructive %} data-confirm="将生成 {{ item.runbook.title }} 的 dry-run 计划（不直接执行）。破坏性预案后续需 {{ quorum }} 名审批人通过，且避开交易时段冻结窗口。继续？"{% endif %}>{{ icon("book", 14) }}生成处置计划 <span class="mono">dry-run</span></button>
+        </form>
+        {% endif %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-inline">{{ icon("book", 16) }}<span>runbooks 目录下暂无可用预案。</span></div>
+  {% endif %}
+  {% if incident_runs %}
+  <div class="runbook-runs">
+    <div class="runbook-runs-head">
+      <span class="eyebrow">PLANS FOR THIS INCIDENT</span>
+      <span class="runbook-runs-count"><span class="mono">{{ incident_runs|length }}</span> 份计划</span>
+    </div>
+    <ul class="plan-list">
+      {% for run in incident_runs %}
+      <li class="plan-row">
+        <a class="plan-row-main" href="/runbook-runs/{{ run.id }}">
+          <span class="plan-row-no mono">{{ run.run_no }}</span>
+          <span class="plan-row-title">{{ run.runbook_title }}</span>
+          <span class="plan-row-meta mono">{{ run.created_by }} · {{ run.created_at|iso_dt }} UTC</span>
+        </a>
+        <span class="tag tag--tone-{{ run.status_tone }}">{{ run.status_label }}</span>
+        {% if run.status == "pending_approval" %}
+        <span class="plan-row-approvals mono">{{ run.approved_count }}/{{ run.quorum }} 已批</span>
+        {% endif %}
+        <a class="side-link plan-row-link" href="/runbook-runs/{{ run.id }}">查看 {{ icon("arrow-right", 13) }}</a>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endif %}
+  <div class="note-foot"><span class="mono">M3</span> 生成计划只做 dry-run 快照，不改变线上状态；破坏性预案需 {{ quorum }} 名审批人通过、且避开交易时段冻结窗口后才能请求执行，K8s / Nginx 执行器在 M4 接入。</div>
+</section>
+
 <div class="detail-grid">
   <div class="detail-main">
     <section class="panel" aria-labelledby="alerts-heading">
@@ -293,7 +397,7 @@
       {% else %}
       <p class="side-empty">暂无流转事件。</p>
       {% endif %}
-      <div class="note-foot"><span class="mono">M2</span> 值班员的确认、恢复与 Alertmanager 的告警恢复事件都会追加到本时间线。</div>
+      <div class="note-foot"><span class="mono">M3</span> 值班员的确认、恢复、处置计划与审批流转，以及 Alertmanager 的告警恢复事件都会追加到本时间线。</div>
     </section>
 
     <section class="panel side-panel" aria-labelledby="profile-heading">
@@ -312,7 +416,7 @@
         <div><dt>首次响应</dt><dd class="mono">{{ incident.acknowledged_at|dt if incident.acknowledged_at else "尚未确认" }}{% if incident.acknowledged_at %} UTC{% endif %}</dd></div>
         <div><dt>恢复时间</dt><dd class="mono">{{ incident.resolved_at|dt if incident.resolved_at else "尚未恢复" }}{% if incident.resolved_at %} UTC{% endif %}</dd></div>
       </dl>
-      <div class="note-foot"><span class="mono">M2</span> 确认接手与标记恢复由登录值班员发起，操作者取自登录会话，不接受请求头伪造。</div>
+      <div class="note-foot"><span class="mono">M3</span> 操作者取自登录会话，不接受请求头伪造；生成计划需值班员/管理员，审批需审批人/管理员，冻结覆盖仅管理员可改。</div>
     </section>
 
     <section class="panel side-panel side-panel--note" aria-labelledby="evidence-notes-heading">
@@ -330,7 +434,7 @@
         </li>
         <li>
           <span class="note-no mono">02</span>
-          <div><strong>一条事故一条链。</strong><p>建档、确认与恢复动作按发生顺序追加，哈希首尾相接。</p></div>
+          <div><strong>一条事故一条链。</strong><p>建档、确认、恢复、处置计划与审批动作按发生顺序追加，哈希首尾相接。</p></div>
         </li>
         <li>
           <span class="note-no mono">03</span>

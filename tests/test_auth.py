@@ -25,13 +25,13 @@ def test_anonymous_requests_are_blocked(client):
 
     login_page = client.get("/login")
     assert login_page.status_code == 200
-    assert "值班员登录" in login_page.text
+    assert "值班控制台登录" in login_page.text
     assert "事故值班台" not in login_page.text
 
     # 浏览器跟随跳转后落在登录页，看不到任何事故内容。
     followed = client.get("/", headers=HTML)
     assert followed.status_code == 200
-    assert "值班员登录" in followed.text
+    assert "值班控制台登录" in followed.text
 
 
 def test_wrong_credentials_are_rejected_without_a_session(client, credentials):

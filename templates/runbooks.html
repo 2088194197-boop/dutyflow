@@ -1,0 +1,210 @@
+{% extends "console_base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}处置预案 · DutyFlow{% endblock %}
+{% block crumb %}<span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-current">处置预案</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div class="page-head-main">
+    <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>RUNBOOK LIBRARY <span class="eyebrow-slash">/</span> 处置预案</p>
+    <h1 class="page-title">处置预案库</h1>
+    <p class="page-lede">把止损动作写成可审计的预案：前置条件 → dry-run 计划 → 四眼审批 → 执行请求。<span class="lede-rule" aria-hidden="true"></span><span class="lede-meta">K8s / Nginx 执行器在 M4 接入</span></p>
+  </div>
+  <div class="page-head-aside">
+    <div class="date-card">
+      <span class="date-card-label">当班日期</span>
+      <span class="date-card-value">{{ today_label }}</span>
+    </div>
+    <div class="head-chips">
+      {% if change_window %}
+      <a class="freeze-chip{% if change_window.frozen %} is-frozen{% else %} is-open{% endif %}" href="/approvals#change-window" title="{{ change_window.detail }} · {{ change_window.next_change_text }}">
+        {{ icon("lock", 12) }}<span>{{ change_window.label }}</span>
+      </a>
+      {% endif %}
+      <span class="shift-chip shift-chip--quiet">{{ icon("lock", 12) }}四眼审批 · {{ quorum }} 人</span>
+    </div>
+  </div>
+</div>
+
+{% if notice %}
+<div class="notice-banner inline-alert is-{{ notice.tone }}" role="status">
+  {{ icon("check" if notice.tone == "ok" else "alert", 15) }}
+  <div>
+    <strong>{{ notice.title }}</strong>
+    <span>{{ notice.text }}</span>
+  </div>
+</div>
+{% endif %}
+
+{% if runbook_error %}
+<div class="inline-alert is-bad" role="alert">
+  {{ icon("alert", 15) }}
+  <div>
+    <strong>Runbook 加载失败</strong>
+    <span>{{ runbook_error }}</span>
+  </div>
+</div>
+{% endif %}
+
+{% if change_window %}
+<section class="panel window-strip" aria-label="交易时段变更冻结">
+  <div class="window-strip-main">
+    <span class="window-icon{% if change_window.frozen %} is-frozen{% else %} is-open{% endif %}" aria-hidden="true">{{ icon("lock", 17) }}</span>
+    <div>
+      <div class="window-title-row">
+        <h2 class="window-title">变更冻结窗口</h2>
+        <span class="tag tag--tone-{{ 'danger' if change_window.frozen else 'ok' }}"><span class="tag-dot" aria-hidden="true"></span>{{ change_window.label }}</span>
+      </div>
+      <p class="window-text">{{ change_window.detail }}。{{ change_window.next_change_text }}。交易时段（CST 周一至周五 09:15–11:30、13:00–15:00）默认冻结，破坏性预案需管理员人工覆盖或走 break-glass 放行。</p>
+    </div>
+  </div>
+  <a class="side-link window-strip-link" href="/approvals#change-window">{{ icon("clock", 13) }}冻结覆盖管理 {{ icon("arrow-right", 13) }}</a>
+</section>
+{% endif %}
+
+<section class="panel" aria-labelledby="library-heading">
+  <div class="panel-head">
+    <div class="panel-heading">
+      <p class="eyebrow">RUNBOOK CATALOG</p>
+      <h2 class="panel-title" id="library-heading">预案清单</h2>
+    </div>
+    <span class="count-pill"><span class="mono">{{ runbooks|length }}</span> 份 · 只读加载</span>
+  </div>
+  {% if runbooks %}
+  <div class="rb-library">
+    {% for rb in runbooks %}
+    <article class="rb-card rb-card--{{ rb.risk_tone }}">
+      <header class="rb-card-head">
+        <div class="rb-ident">
+          <div class="rb-ident-row">
+            <h3 class="rb-name">{{ rb.title }}</h3>
+            <span class="tag tag--tone-{{ rb.risk_tone }}">{{ rb.risk_label }}</span>
+            {% if rb.destructive %}
+            <span class="tag tag--plain"><span class="tag-dot" aria-hidden="true"></span>破坏性</span>
+            {% else %}
+            <span class="tag tag--plain"><span class="tag-dot" aria-hidden="true"></span>只读</span>
+            {% endif %}
+          </div>
+          <p class="rb-sub mono">{{ rb.name }} · v{{ rb.version }} · {{ rb.service }}</p>
+        </div>
+        <span class="rb-sha mono" title="快照 SHA-256 {{ rb.sha256 }}">SHA {{ rb.sha256[:12] }}…</span>
+      </header>
+      <p class="rb-desc">{{ rb.description }}</p>
+      <div class="rb-cols">
+        <div class="rb-col">
+          <span class="rb-col-label">前置条件</span>
+          <ul class="rb-preconds">
+            {% for pc in rb.preconditions %}
+            <li>
+              <span class="rb-label mono">{{ pc.kind }}</span>
+              <span class="rb-value">{% if pc["values"] %}{{ pc["values"]|join(" / ") }}{% else %}—{% endif %}</span>
+              {% if pc.description %}<span class="rb-desc-inline">{{ pc.description }}</span>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        <div class="rb-col">
+          <span class="rb-col-label">爆炸半径</span>
+          <dl class="rb-facts">
+            <div><dt>影响服务</dt><dd class="mono">{{ rb.blast_radius.services|join(", ") }}</dd></div>
+            <div><dt>影响范围</dt><dd>{{ rb.blast_radius.scope }}</dd></div>
+            <div><dt>用户影响</dt><dd>{{ rb.blast_radius.user_impact }}</dd></div>
+            <div><dt>数据风险</dt><dd>{{ rb.blast_radius.data_risk }}</dd></div>
+            <div><dt>可回滚</dt><dd>{% if rb.blast_radius.reversible %}是 · 有回滚步骤{% else %}否{% endif %}</dd></div>
+          </dl>
+        </div>
+      </div>
+      <div class="rb-steps-wrap">
+        <span class="rb-col-label">步骤预览 <span class="rb-count mono">{{ rb.steps|length }}</span></span>
+        <ol class="rb-steps">
+          {% for step in rb.steps %}
+          <li>
+            <span class="rb-step-no mono">{{ "%02d"|format(loop.index) }}</span>
+            <span class="rb-step-title">{{ step.title }}</span>
+            <span class="rb-step-action mono">{{ step.action }}</span>
+          </li>
+          {% endfor %}
+        </ol>
+        <div class="rb-extra">
+          <span>{{ icon("shield", 12) }}验证 <span class="mono">{{ rb.verification|length }}</span> 步</span>
+          <span>{{ icon("refresh", 12) }}回滚 <span class="mono">{{ rb.rollback|length }}</span> 步</span>
+          {% if rb.rollback %}
+          <span>回滚动作：<span class="mono">{{ rb.rollback|map(attribute="action")|join(" · ") }}</span></span>
+          {% endif %}
+        </div>
+      </div>
+      <footer class="rb-card-foot">
+        <span class="rb-foot-hint">{{ icon("arrow-left", 13) }}在事故详情页对具体事故生成 dry-run 计划</span>
+        <a class="side-link" href="/">去值班台选择事故 {{ icon("arrow-right", 13) }}</a>
+      </footer>
+      <details class="rb-snapshot">
+        <summary>{{ icon("hash", 12) }}查看预案 YAML 快照（JSON）</summary>
+        <pre class="code-block mono">{{ rb.pretty_json }}</pre>
+      </details>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-inline">{{ icon("book", 16) }}<span>runbooks 目录下暂无可用预案。</span></div>
+  {% endif %}
+  <div class="note-foot"><span class="mono">M3</span> 预案只从 <span class="mono">runbooks/*.yaml</span> 只读加载，启动时做白名单校验；计划生成时把整份预案固化为快照并记录 SHA-256，后续审批与执行都校验快照未变。</div>
+</section>
+
+<section class="panel" aria-labelledby="recent-runs-heading">
+  <div class="panel-head">
+    <div class="panel-heading">
+      <p class="eyebrow">RECENT PLANS</p>
+      <h2 class="panel-title" id="recent-runs-heading">最近的处置计划</h2>
+    </div>
+    <span class="count-pill"><span class="mono">{{ recent_runs|length }}</span> 份</span>
+  </div>
+  {% if recent_runs %}
+        <div class="table-wrap run-table-wrap">
+    <table class="ledger-table run-table">
+      <thead>
+        <tr>
+          <th scope="col">计划编号</th>
+          <th scope="col">预案 / 事故</th>
+          <th scope="col">风险</th>
+          <th scope="col">状态</th>
+          <th scope="col">审批</th>
+          <th scope="col">生成时间 <span class="th-tz">UTC</span></th>
+          <th scope="col"><span class="sr-only">查看</span></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for run in recent_runs %}
+        <tr class="ledger-row" data-href="/runbook-runs/{{ run.id }}">
+          <td class="cell-id">
+            <a class="inc-link mono" href="/runbook-runs/{{ run.id }}">{{ run.run_no }}</a>
+            <span class="inc-id-sub mono">#{{ "%04d"|format(run.id) }}</span>
+          </td>
+          <td class="cell-main">
+            <a class="inc-title" href="/runbook-runs/{{ run.id }}">{{ run.runbook_title }}</a>
+            <span class="inc-meta">
+              <span class="meta-item">{{ icon("ledger", 12) }}<a class="inline-link mono" href="/incidents/{{ run.incident_id }}">{{ run.incident_no }}</a></span>
+              <span class="meta-dot" aria-hidden="true"></span>
+              <span class="meta-item">生成人 {{ run.created_by }}</span>
+            </span>
+          </td>
+          <td class="cell-sev"><span class="tag tag--tone-{{ 'danger' if run.risk == 'high' else ('warn' if run.risk == 'medium' else 'ok') }}">{{ run.risk_label }}</span></td>
+          <td class="cell-status"><span class="tag tag--tone-{{ run.status_tone }}"><span class="tag-dot" aria-hidden="true"></span>{{ run.status_label }}</span></td>
+          <td class="cell-approvals"><span class="mono">{{ run.approved_count }}/{{ run.quorum }}</span></td>
+          <td class="cell-time">
+            <time datetime="{{ run.created_at }}" class="mono">{{ run.created_at|iso_dt }}</time>
+            <span class="cell-time-sub mono">UTC</span>
+          </td>
+          <td class="cell-go"><span class="row-go" aria-hidden="true">{{ icon("arrow-right", 16) }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="panel-foot">
+    <span><span class="mono">{{ recent_runs|length }}</span> 份最近计划，按生成时间倒序</span>
+    <span class="foot-note">待审批 {{ pending_approvals_count }} 份 · <a class="inline-link" href="/approvals">进入审批队列 {{ icon("arrow-right", 12) }}</a></span>
+  </div>
+  {% else %}
+  <div class="empty-inline">{{ icon("book", 16) }}<span>还没有生成过处置计划。打开一条未恢复的事故，在「处置预案」面板生成 dry-run 计划。</span></div>
+  {% endif %}
+</section>
+{% endblock %}

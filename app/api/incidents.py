@@ -20,7 +20,8 @@ from ..services.incident_actions import (
     acknowledge_incident,
     resolve_incident,
 )
-from ..webmeta import actor_for, client_ip
+from ..services.users import ROLE_ADMIN, ROLE_REQUESTER
+from ..webmeta import actor_for, client_ip, require_role
 
 router = APIRouter(prefix="/api/v1/incidents", tags=["incidents"])
 
@@ -94,6 +95,7 @@ def _run_action(
     note = payload.note if payload is not None else None
     actor = actor_for(request)
     ip = client_ip(request)
+    require_role(request, ROLE_REQUESTER, ROLE_ADMIN)
     fn = acknowledge_incident if action == "acknowledge" else resolve_incident
     try:
         incident = fn(db, incident_id, actor=actor, note=note, ip=ip)
@@ -124,4 +126,3 @@ def resolve(
 ) -> IncidentDetail:
     """值班员标记事故恢复：open/acknowledged -> resolved。"""
     return _run_action(db, incident_id, request, payload, "resolve")
-

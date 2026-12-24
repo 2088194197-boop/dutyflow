@@ -1,0 +1,49 @@
+name: inspect-market-query
+title: 只读排查行情查询服务
+version: "1.0"
+description: 读取 Deployment 发布状态并做健康检查，不修改任何生产配置；适合作为任何行情告警的只读排查步骤。
+risk: low
+destructive: false
+service: market-query-svc
+preconditions:
+  - kind: service_in
+    values: [market-query-svc]
+    description: 仅用于 market-query-svc 的事故
+  - kind: incident_not_resolved
+    description: 事故尚未恢复时才能创建排查任务
+blast_radius:
+  services: [market-query-svc]
+  scope: 只读查询 K8s 状态与 HTTP 健康检查，不产生任何变更
+  user_impact: 无
+  data_risk: 无
+  reversible: true
+steps:
+  - id: s1
+    title: 读取当前发布状态
+    action: k8s.get_rollout
+    description: 只读查看 Deployment 当前 revision 与可用副本
+    params:
+      namespace: dutyflow
+      deployment: market-query-svc
+  - id: s2
+    title: 检查服务健康端点
+    action: http.check
+    description: 访问 /healthz 确认进程存活
+    params:
+      url: http://market-query-svc:9102/healthz
+      expect_status: 200
+  - id: s3
+    title: 检查行情接口
+    action: http.check
+    description: 访问 /quote 确认行情查询接口可返回
+    params:
+      url: http://market-query-svc:9102/quote?symbol=600519.SH
+      expect_status: 200
+verification:
+  - id: v1
+    title: 复核 /healthz
+    action: http.check
+    description: 排查结束后再次确认服务存活
+    params:
+      url: http://market-query-svc:9102/healthz
+      expect_status: 200

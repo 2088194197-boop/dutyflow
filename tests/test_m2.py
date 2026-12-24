@@ -516,5 +516,9 @@ def test_observability_configs_and_migration_assets():
     spec.loader.exec_module(migrate)
     statements = migrate._split_statements("-- comment\nSET NAMES utf8mb4;\nCREATE TABLE t (id INT);\n")
     assert statements == ["SET NAMES utf8mb4", "CREATE TABLE t (id INT)"]
-    assert [p.name for p in migrate._iter_sql_files()] == ["001_init.sql", "002_m2_notifications.sql"]
+    assert [p.name for p in migrate._iter_sql_files()] == [
+        "001_init.sql",
+        "002_m2_notifications.sql",
+        "003_m3_runbooks.sql",
+    ]
     assert migrate.main(["--status"]) == 0

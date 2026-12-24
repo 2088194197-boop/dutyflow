@@ -1,0 +1,562 @@
+{% extends "console_base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ run.run_no }} · 处置计划 · DutyFlow{% endblock %}
+{% block crumb %}<span class="crumb-sep" aria-hidden="true">/</span><a class="crumb-link" href="/runbooks">处置预案</a><span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-current mono">{{ run.run_no }}</span>{% endblock %}
+{% block content %}
+{% set st = run.status %}
+{% set approval_phase_done = st in ["pending_approval", "approved", "execution_requested", "rejected"] or (st == "expired" and run.requested_at) %}
+{% set quorum_done = st in ["approved", "execution_requested"] or (st == "expired" and run.approved_at) %}
+{% set quorum_failed = st == "rejected" or (st == "expired" and run.requested_at and not run.approved_at) %}
+<div class="detail-top">
+  <div class="detail-top-left">
+    <a class="back-link" href="/incidents/{{ run.incident_id }}">{{ icon("arrow-left", 14) }}返回事故 {{ run.incident_no }}</a>
+    <a class="back-link back-link--soft" href="/runbooks">{{ icon("book", 14) }}处置预案库</a>
+  </div>
+  <div class="detail-actions">
+    <a class="ghost-btn" href="/approvals">{{ icon("lock", 13) }}审批队列</a>
+    <button class="ghost-btn" type="button" data-refresh>{{ icon("refresh", 14) }}刷新本页</button>
+    <a class="ghost-btn" href="/api/v1/runbook-runs/{{ run.id }}" target="_blank" rel="noopener">{{ icon("external", 13) }}原始 JSON</a>
+  </div>
+</div>
+
+{% if notice %}
+<div class="notice-banner inline-alert is-{{ notice.tone }}" role="status">
+  {{ icon("check" if notice.tone == "ok" else "alert", 15) }}
+  <div>
+    <strong>{{ notice.title }}</strong>
+    <span>{{ notice.text }}</span>
+  </div>
+</div>
+{% endif %}
+
+<header class="detail-head">
+  <div class="detail-head-main">
+    <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>RUNBOOK PLAN <span class="eyebrow-slash">/</span> 处置计划</p>
+    <div class="ident-row">
+      <span class="incident-no mono">{{ run.run_no }}</span>
+      <span class="tag tag--tone-{{ 'danger' if run.risk == 'high' else ('warn' if run.risk == 'medium' else 'ok') }}">{{ run.risk_label }}</span>
+      <span class="tag tag--tone-{{ run.status_tone }}"><span class="tag-dot" aria-hidden="true"></span>{{ run.status_label }}</span>
+      {% if run.destructive %}<span class="tag tag--plain"><span class="tag-dot" aria-hidden="true"></span>破坏性</span>{% else %}<span class="tag tag--plain"><span class="tag-dot" aria-hidden="true"></span>只读</span>{% endif %}
+      {% if run.break_glass %}<span class="tag tag--tone-warn">{{ icon("alert", 11) }}BREAK-GLASS</span>{% endif %}
+    </div>
+    <h1 class="detail-title">{{ run.runbook_title }}</h1>
+    <p class="detail-lede">关联事故：<a class="inline-link" href="/incidents/{{ run.incident_id }}"><span class="mono">{{ run.incident_no }}</span> · {{ run.incident_title }}</a></p>
+    <div class="meta-strip">
+      <div class="meta-cell">
+        <span class="meta-label">预案</span>
+        <span class="meta-value mono">{{ run.runbook_name }} · v{{ run.runbook_version }}</span>
+      </div>
+      <div class="meta-cell">
+        <span class="meta-label">生成</span>
+        <span class="meta-value mono">{{ run.created_by }} · {{ run.created_at|iso_dt }} UTC</span>
+      </div>
+      <div class="meta-cell">
+        <span class="meta-label">审批进度</span>
+        <span class="meta-value mono">{{ run.approved_count }} / {{ run.quorum }} 通过</span>
+      </div>
+      <div class="meta-cell">
+        <span class="meta-label">关键时点</span>
+        <span class="meta-value mono">{% if run.approval_expires_at and st == 'pending_approval' %}审批截止 {{ run.approval_expires_at|iso_dt }} UTC{% elif run.execution_expires_at and st == 'approved' %}执行截止 {{ run.execution_expires_at|iso_dt }} UTC{% elif run.execution_requested_at %}请求执行 {{ run.execution_requested_at|iso_dt }} UTC{% else %}—{% endif %}</span>
+      </div>
+    </div>
+  </div>
+  <aside class="detail-aside" aria-label="计划状态">
+    <div class="lifecycle-card plan-state plan-state--{{ run.status_tone }}{% if st in ['rejected', 'expired'] %} is-closed{% endif %}">
+      <div class="lifecycle-top">
+        <span class="eyebrow">PLAN STATE</span>
+        <span class="lifecycle-state plan-state-pill plan-state-pill--{{ run.status_tone }}">{{ run.status_label }}</span>
+      </div>
+      {% if st == "planned" %}
+      <span class="lifecycle-time">待提交</span>
+      <span class="lifecycle-note">计划只做了 dry-run 快照，尚未进入审批。</span>
+      {% elif st == "pending_approval" %}
+      <span class="lifecycle-time">审批中</span>
+      <span class="lifecycle-note">已通过 {{ run.approved_count }} / {{ run.quorum }}，还需 {{ run.pending_approvals }} 名审批人。</span>
+      {% elif st == "approved" %}
+      <span class="lifecycle-time">已获准</span>
+      <span class="lifecycle-note">四眼审批通过，等待值班员发起执行请求。</span>
+      {% elif st == "execution_requested" %}
+      <span class="lifecycle-time">待执行</span>
+      <span class="lifecycle-note">执行请求已记录；K8s / Nginx 执行器在 M4 接入。</span>
+      {% elif st == "rejected" %}
+      <span class="lifecycle-time">已驳回</span>
+      <span class="lifecycle-note">计划未获通过，如需处置请重新生成计划。</span>
+      {% elif st == "expired" %}
+      <span class="lifecycle-time">已过期</span>
+      <span class="lifecycle-note">超过审批或执行窗口，计划自动失效。</span>
+      {% endif %}
+      <div class="lifecycle-foot">
+        {% if run.expires_at and st in ["pending_approval", "approved"] %}
+        {{ icon("clock", 13) }}<span>窗口截止 <span class="mono">{{ run.expires_at|iso_dt }} UTC</span></span>
+        {% elif run.approved_at %}
+        {{ icon("check", 13) }}<span>通过于 <span class="mono">{{ run.approved_at|iso_dt }} UTC</span></span>
+        {% else %}
+        {{ icon("clock", 13) }}<span>生成于 <span class="mono">{{ run.created_at|iso_dt }} UTC</span></span>
+        {% endif %}
+      </div>
+    </div>
+  </aside>
+</header>
+
+<section class="panel run-pipeline-panel" aria-label="审批与执行流程">
+  <ol class="run-pipeline">
+    <li class="pipe-step is-done">
+      <span class="pipe-mark" aria-hidden="true">{{ icon("check", 12) }}</span>
+      <div><strong>生成 dry-run 计划</strong><span class="mono">{{ run.created_at|iso_dt }} UTC · {{ run.created_by }}</span></div>
+    </li>
+    <li class="pipe-step{% if st == 'planned' %} is-current{% elif approval_phase_done %} is-done{% else %} is-todo{% endif %}">
+      <span class="pipe-mark" aria-hidden="true">{% if approval_phase_done %}{{ icon("check", 12) }}{% elif st == 'planned' %}2{% else %}2{% endif %}</span>
+      <div><strong>提交审批</strong><span>{% if run.requested_at %}<span class="mono">{{ run.requested_at|iso_dt }} UTC</span> · {{ run.requested_by }}{% else %}等待发起人提交{% endif %}</span></div>
+    </li>
+    <li class="pipe-step{% if quorum_done %} is-done{% elif st == 'pending_approval' %} is-current{% elif quorum_failed %} is-fail{% else %} is-todo{% endif %}">
+      <span class="pipe-mark" aria-hidden="true">{% if quorum_done %}{{ icon("check", 12) }}{% elif quorum_failed %}{{ icon("alert", 12) }}{% else %}3{% endif %}</span>
+      <div><strong>四眼审批（{{ run.quorum }} 人）</strong><span>{% if quorum_done %}已通过 <span class="mono">{{ run.approved_count }}/{{ run.quorum }}</span>{% elif quorum_failed %}{% if st == 'rejected' %}被 {{ run.rejected_by }} 驳回{% else %}审批窗口超时{% endif %}{% elif st == 'pending_approval' %}已通过 <span class="mono">{{ run.approved_count }}/{{ run.quorum }}</span>，待其余审批人{% else %}需审批人角色投票{% endif %}</span></div>
+    </li>
+    <li class="pipe-step{% if st == 'execution_requested' %} is-done{% elif st == 'approved' and not run.is_expired %} is-current{% elif st == 'expired' and run.approved_at %} is-fail{% elif st in ['approved'] and run.is_expired %} is-fail{% else %} is-todo{% endif %}">
+      <span class="pipe-mark" aria-hidden="true">{% if st == 'execution_requested' %}{{ icon("check", 12) }}{% elif st == 'expired' and run.approved_at %}{{ icon("alert", 12) }}{% else %}4{% endif %}</span>
+      <div><strong>请求执行</strong><span>{% if run.execution_requested_at %}<span class="mono">{{ run.execution_requested_at|iso_dt }} UTC</span> · {{ run.execution_requested_by }}{% elif st == 'approved' %}已获准，等待值班员发起执行请求{% elif st == 'expired' and run.approved_at %}执行窗口超时{% else %}审批通过后开放{% endif %}</span></div>
+    </li>
+    <li class="pipe-step{% if st == 'execution_requested' %} is-current{% else %} is-todo{% endif %}">
+      <span class="pipe-mark" aria-hidden="true">{{ icon("stack", 12) }}</span>
+      <div><strong>K8s / Nginx 执行与验证回写</strong><span>{% if st == 'execution_requested' %}等待 M4 执行器消费执行请求{% else %}M4 接入执行器{% endif %}</span></div>
+    </li>
+  </ol>
+</section>
+
+<section class="panel action-panel plan-action-panel" aria-labelledby="run-action-heading">
+  <div class="action-copy">
+    <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>NEXT ACTION <span class="eyebrow-slash">/</span> 当前可执行动作</p>
+    <h2 class="action-title" id="run-action-heading">
+      {% if st == "planned" %}提交四眼审批
+      {% elif st == "pending_approval" %}等待审批人投票
+      {% elif st == "approved" %}{% if run.destructive and change_window and change_window.frozen and not run.break_glass %}审批已通过，等待解冻后执行{% else %}审批已通过，发起执行请求{% endif %}
+      {% elif st == "execution_requested" %}执行请求已记录
+      {% elif st == "rejected" %}计划已被驳回
+      {% else %}计划已过期{% endif %}
+    </h2>
+    <p class="action-text">
+      {% if st == "planned" %}提交后进入审批队列，需 {{ run.quorum }} 名审批人通过；审批窗口 {{ ttl_minutes }} 分钟。{% if run.destructive %}本预案为破坏性操作，交易时段默认冻结，冻结时提交必须写明 break-glass 原因。{% endif %}
+      {% elif st == "pending_approval" %}已通过 {{ run.approved_count }}/{{ run.quorum }}。四眼原则：发起人不能审批自己的计划；同一审批人只能投一票。
+      {% elif st == "approved" %}{% if run.destructive and change_window and change_window.frozen and not run.break_glass %}四眼审批已通过，但当前处于「{{ change_window.label }}」，破坏性变更默认冻结；解冻后即可回到本页请求执行。{% else %}四眼审批已通过。请求执行只记录执行意图并写审计，真正的 K8s / Nginx 操作在 M4 接入。{% endif %}
+      {% elif st == "execution_requested" %}执行请求已写入审计链与时间线，M4 执行器接入后会回写执行结果与验证结论。
+      {% elif st == "rejected" %}驳回原因：{{ run.reject_reason or "未填写原因" }}。可回到事故页重新生成计划。
+      {% else %}超过审批/执行窗口，计划已自动过期并写入审计。可回到事故页重新生成计划。{% endif %}
+    </p>
+    <div class="action-meta">
+      <span>当前操作者 <span class="mono">user:{{ user }}</span></span>
+      <span class="meta-dot" aria-hidden="true"></span>
+      <span>角色 <span class="action-state">{{ role_label }}</span></span>
+      {% if change_window %}
+      <span class="meta-dot" aria-hidden="true"></span>
+      <span>冻结窗口 <span class="mono">{{ change_window.label }}</span></span>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="action-zone">
+    {% if st == "planned" %}
+      {% if can.request_approval %}
+      <form class="action-form" method="post" action="/runbook-runs/{{ run.id }}/request-approval">
+        <label class="action-label" for="request-note">提交说明 <span class="action-label-hint">可选 · 最多 300 字 · 写入审计</span></label>
+        <textarea class="action-note" id="request-note" name="note" rows="2" maxlength="300" placeholder="例如：P99 持续超过 800ms，先回滚到上一版本观察。"></textarea>
+        {% if run.destructive %}
+        <label class="action-label" for="break-glass-reason">BREAK-GLASS 原因 <span class="action-label-hint">{% if change_window and change_window.frozen %}当前冻结窗口生效，必填{% else %}仅冻结时必填，当前窗口未冻结{% endif %}</span></label>
+        <textarea class="action-note action-note--glass" id="break-glass-reason" name="break_glass_reason" rows="2" maxlength="300" placeholder="仅当交易时段冻结时需要：说明为何不能等待解冻，例如：行情延迟持续扩大，已获值班负责人口头授权。"{% if change_window and change_window.frozen %} required{% endif %}></textarea>
+        {% endif %}
+        <div class="action-buttons">
+          <button class="btn-primary action-btn" type="submit">{{ icon("lock", 15) }}提交审批{% if run.destructive and change_window and change_window.frozen %}（break-glass）{% endif %}</button>
+        </div>
+      </form>
+      {% else %}
+      <div class="action-closed"><span class="action-closed-mark" aria-hidden="true">{{ icon("lock", 18) }}</span><div><strong>当前角色无提交权限</strong><span>{{ role_label }} 不能提交审批；需要值班员或管理员账号。</span></div></div>
+      {% endif %}
+
+    {% elif st == "pending_approval" %}
+      {% if run.break_glass %}
+      <div class="inline-alert is-warn glass-banner" role="status">
+        {{ icon("alert", 15) }}
+        <div><strong>BREAK-GLASS 放行申请</strong><span>{{ run.break_glass_reason or "未填写原因" }}</span></div>
+      </div>
+      {% endif %}
+      {% if can.approve %}
+      <form class="action-form" method="post" action="/runbook-runs/{{ run.id }}/approve">
+        <label class="action-label" for="approve-note">审批意见 <span class="action-label-hint">可选 · 通过时写入审计</span></label>
+        <textarea class="action-note" id="approve-note" name="note" rows="2" maxlength="300" placeholder="例如：已核对回滚版本与影响范围，同意执行。"></textarea>
+        <div class="action-buttons">
+          <button class="btn-primary action-btn" type="submit">{{ icon("check", 15) }}通过审批</button>
+        </div>
+      </form>
+      <form class="action-form action-form--reject" method="post" action="/runbook-runs/{{ run.id }}/reject" data-confirm="确认驳回该处置计划？驳回后计划终止，需重新生成并提交审批。">
+        <label class="action-label" for="reject-note">驳回原因 <span class="action-label-hint">建议填写 · 写入审计与时间线</span></label>
+        <textarea class="action-note" id="reject-note" name="note" rows="2" maxlength="300" placeholder="例如：影响范围超出当前事故等级，改为只读排查。"></textarea>
+        <div class="action-buttons">
+          <button class="btn-quiet action-btn" type="submit">{{ icon("alert", 14) }}驳回计划</button>
+        </div>
+      </form>
+      {% elif is_owner %}
+      <div class="action-closed"><span class="action-closed-mark action-closed-mark--warn" aria-hidden="true">{{ icon("lock", 18) }}</span><div><strong>四眼原则：发起人不能自审</strong><span>你已提交或生成该计划，请由其他审批人账号投票。</span></div></div>
+      {% elif voted %}
+      <div class="action-closed"><span class="action-closed-mark" aria-hidden="true">{{ icon("check", 18) }}</span><div><strong>你已完成投票</strong><span>等待其他审批人；当前 {{ run.approved_count }}/{{ run.quorum }}。</span></div></div>
+      {% else %}
+      <div class="action-closed"><span class="action-closed-mark" aria-hidden="true">{{ icon("lock", 18) }}</span><div><strong>当前角色无审批权限</strong><span>{{ role_label }} 不能审批；需要审批人或管理员账号。</span></div></div>
+      {% endif %}
+
+    {% elif st == "approved" %}
+      {% set freeze_blocked = run.destructive and change_window and change_window.frozen and not run.break_glass %}
+      {% if freeze_blocked %}
+      <div class="inline-alert is-warn glass-banner" role="alert">
+        {{ icon("alert", 15) }}
+        <div><strong>冻结窗口生效，不能请求执行</strong><span>当前为「{{ change_window.label }}」，且本计划未携带 break-glass 放行。请等待解冻，或在审批队列由管理员覆盖冻结窗口后重新提交带 break-glass 原因的计划。</span></div>
+      </div>
+      <div class="action-closed"><span class="action-closed-mark action-closed-mark--warn" aria-hidden="true">{{ icon("lock", 18) }}</span><div><strong>等待解冻或 break-glass 放行</strong><span>审批已通过，无需重新投票；解冻后回到本页即可请求执行。</span></div></div>
+      {% elif can.execute %}
+      <form class="action-form" method="post" action="/runbook-runs/{{ run.id }}/execute">
+        <label class="action-label" for="execute-note">执行说明 <span class="action-label-hint">可选 · 最多 300 字 · 写入审计</span></label>
+        <textarea class="action-note" id="execute-note" name="note" rows="2" maxlength="300" placeholder="例如：审批已完成，按计划发起执行请求，等待 M4 执行器处理。"></textarea>
+        <div class="action-buttons">
+          <button class="btn-primary action-btn" type="submit">{{ icon("check", 15) }}请求执行</button>
+        </div>
+      </form>
+      {% else %}
+      <div class="action-closed"><span class="action-closed-mark" aria-hidden="true">{{ icon("lock", 18) }}</span><div><strong>当前角色无执行请求权限</strong><span>{{ role_label }} 不能发起执行请求；需要值班员或管理员账号。</span></div></div>
+      {% endif %}
+
+    {% elif st == "execution_requested" %}
+      <div class="action-closed">
+        <span class="action-closed-mark" aria-hidden="true">{{ icon("check", 18) }}</span>
+        <div>
+          <strong>执行请求已记录 · 等待 M4 执行器</strong>
+          <span>请求人 <span class="mono">{{ run.execution_requested_by }}</span> · <span class="mono">{{ run.execution_requested_at|iso_dt }} UTC</span>{% if run.execution_note %} · 说明：{{ run.execution_note }}{% endif %}</span>
+        </div>
+      </div>
+    {% elif st == "rejected" %}
+      <div class="action-closed">
+        <span class="action-closed-mark action-closed-mark--bad" aria-hidden="true">{{ icon("alert", 18) }}</span>
+        <div>
+          <strong>审批驳回</strong>
+          <span>{{ run.rejected_by }} · <span class="mono">{{ run.rejected_at|iso_dt }} UTC</span> · 原因：{{ run.reject_reason or "未填写原因" }}</span>
+        </div>
+      </div>
+    {% else %}
+      <div class="action-closed">
+        <span class="action-closed-mark action-closed-mark--muted" aria-hidden="true">{{ icon("clock", 18) }}</span>
+        <div>
+          <strong>计划已过期</strong>
+          <span>过期于 <span class="mono">{{ run.expired_at|iso_dt if run.expired_at else run.expires_at|iso_dt }} UTC</span>{% if run.approved_at %}（执行窗口超时）{% else %}（审批窗口超时）{% endif %}。请重新生成计划。</span>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+</section>
+
+<div class="detail-grid">
+  <div class="detail-main">
+    <section class="panel" aria-labelledby="plan-heading">
+      <div class="panel-head">
+        <div class="panel-heading">
+          <p class="eyebrow">DRY-RUN PLAN <span class="eyebrow-slash">/</span> 固化快照</p>
+          <h2 class="panel-title" id="plan-heading">执行计划（未执行）</h2>
+        </div>
+        <span class="count-pill"><span class="mono">{{ run.plan.steps|length if run.plan else 0 }}</span> 步</span>
+      </div>
+      {% if run.plan %}
+      <div class="plan-meta">
+        <span class="plan-mode mono">MODE {{ run.plan.mode or "dry-run" }}</span>
+        <span>生成于 <span class="mono">{{ run.plan.generated_at or run.created_at }}</span></span>
+        <span class="meta-dot" aria-hidden="true"></span>
+        <span>快照 SHA-256 <span class="mono" title="{{ run.snapshot_sha256 }}">{{ run.snapshot_sha256[:16] }}…</span></span>
+      </div>
+      {% if run.snapshot and run.snapshot.blast_radius %}
+      {% set blast = run.snapshot.blast_radius %}
+      <div class="plan-blast">
+        <span class="rb-col-label">爆炸半径 / 影响评估</span>
+        <dl class="rb-facts">
+          <div><dt>影响服务</dt><dd class="mono">{{ blast.services|join(", ") }}</dd></div>
+          <div><dt>影响范围</dt><dd>{{ blast.scope }}</dd></div>
+          <div><dt>用户影响</dt><dd>{{ blast.user_impact }}</dd></div>
+          <div><dt>数据风险</dt><dd>{{ blast.data_risk }}</dd></div>
+          <div><dt>可回滚</dt><dd>{% if blast.reversible %}是 · 有回滚步骤{% else %}否{% endif %}</dd></div>
+        </dl>
+      </div>
+      {% endif %}
+      {% if run.plan.preconditions_checked %}
+      <div class="plan-preconds">
+        <span class="rb-col-label">前置条件核对</span>
+        <ul class="precond-list">
+          {% for pc in run.plan.preconditions_checked %}
+          <li class="precond{% if pc.passed %} is-pass{% else %} is-fail{% endif %}">
+            <span class="precond-mark" aria-hidden="true">{{ icon("check", 11) if pc.passed else icon("alert", 11) }}</span>
+            <span class="precond-text">{{ pc.description or pc.kind }}{% if pc.detail %} <em>{{ pc.detail }}</em>{% endif %}</span>
+          </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% endif %}
+      <ol class="plan-steps">
+        {% for step in run.plan.steps %}
+        <li class="plan-step">
+          <div class="plan-step-rail" aria-hidden="true">
+            <span class="plan-step-no mono">{{ "%02d"|format(loop.index) }}</span>
+            <span class="plan-step-line"></span>
+          </div>
+          <div class="plan-step-body">
+            <div class="plan-step-head">
+              <h3 class="plan-step-title">{{ step.title }}</h3>
+              <span class="plan-action-tag mono">{{ step.action_label or step.action }}</span>
+              {% if step.dry_run and step.dry_run.would_change %}
+              <span class="tag tag--tone-warn"><span class="tag-dot" aria-hidden="true"></span>会改变状态</span>
+              {% else %}
+              <span class="tag tag--tone-neutral"><span class="tag-dot" aria-hidden="true"></span>只读</span>
+              {% endif %}
+            </div>
+            {% if step.description %}<p class="plan-step-desc">{{ step.description }}</p>{% endif %}
+            <div class="plan-step-facts">
+              <span class="plan-fact"><span class="plan-fact-key mono">action</span><span class="mono">{{ step.action }}</span></span>
+              {% if step.dry_run and step.dry_run.target %}<span class="plan-fact"><span class="plan-fact-key mono">target</span><span class="mono">{{ step.dry_run.target }}</span></span>{% endif %}
+              {% if step.dry_run and step.dry_run.summary %}<span class="plan-fact plan-fact--wide"><span class="plan-fact-key mono">dry-run</span><span>{{ step.dry_run.summary }}</span></span>{% endif %}
+            </div>
+            {% if step.params %}
+            <div class="label-chips" aria-label="步骤参数">
+              {% for key, value in step.params.items() %}
+              <span class="chip mono"><span class="chip-key">{{ key }}</span>{{ value }}</span>
+              {% endfor %}
+            </div>
+            {% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+      <div class="plan-lists">
+        <div class="plan-list-block">
+          <div class="plan-list-head">{{ icon("shield", 13) }}验证步骤 <span class="rb-count mono">{{ run.plan.verification|length }}</span></div>
+          {% if run.plan.verification %}
+          <ul class="plan-substeps">
+            {% for step in run.plan.verification %}
+            <li>
+              <span class="mono plan-sub-id">{{ step.id }}</span>
+              <span class="plan-sub-title">{{ step.title }}</span>
+              <span class="plan-sub-action mono">{{ step.action_label or step.action }}</span>
+              {% if step.dry_run and step.dry_run.target %}<span class="plan-sub-target mono">{{ step.dry_run.target }}</span>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="side-empty">该预案没有额外验证步骤。</p>
+          {% endif %}
+        </div>
+        <div class="plan-list-block">
+          <div class="plan-list-head">{{ icon("refresh", 13) }}回滚步骤 <span class="rb-count mono">{{ run.plan.rollback|length }}</span></div>
+          {% if run.plan.rollback %}
+          <ul class="plan-substeps">
+            {% for step in run.plan.rollback %}
+            <li>
+              <span class="mono plan-sub-id">{{ step.id }}</span>
+              <span class="plan-sub-title">{{ step.title }}</span>
+              <span class="plan-sub-action mono">{{ step.action_label or step.action }}</span>
+              {% if step.dry_run and step.dry_run.target %}<span class="plan-sub-target mono">{{ step.dry_run.target }}</span>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <p class="side-empty">该预案没有回滚步骤（只读预案）。</p>
+          {% endif %}
+        </div>
+      </div>
+      {% else %}
+      <div class="empty-inline">{{ icon("alert", 16) }}<span>该计划没有可展示的 dry-run 快照。</span></div>
+      {% endif %}
+      <details class="rb-snapshot plan-snapshot">
+        <summary>{{ icon("hash", 12) }}查看完整预案快照（生成时的不可变副本）</summary>
+        <pre class="code-block mono">{{ run.snapshot_pretty }}</pre>
+      </details>
+      <div class="note-foot"><span class="mono">M3</span> 本页所有步骤均为 dry-run 计划，不会触碰 K8s 或 Nginx；实际执行由 M4 执行器消费「已请求执行」的计划后回写验证结果。</div>
+    </section>
+
+    <section class="panel" aria-labelledby="run-audit-heading">
+      <div class="panel-head">
+        <div class="panel-heading">
+          <p class="eyebrow">EVIDENCE CHAIN</p>
+          <h2 class="panel-title" id="run-audit-heading">计划审计存证</h2>
+        </div>
+        {% if audit_valid %}
+        <span class="verify-badge is-ok">{{ icon("shield", 13) }}整链校验通过</span>
+        {% else %}
+        <span class="verify-badge is-bad">{{ icon("alert", 13) }}整链校验失败</span>
+        {% endif %}
+      </div>
+      {% if not audit_valid %}
+      <div class="inline-alert is-bad" role="alert">
+        {{ icon("alert", 15) }}
+        <div>
+          <strong>整链校验失败</strong>
+          <span>{{ broken_reason or "存在无法复算的记录" }}{% if broken_at %}（记录 #{{ broken_at }}）{% endif %}。请勿据此对外出具证据。</span>
+        </div>
+      </div>
+      {% endif %}
+      {% if related_audit %}
+      <div class="table-wrap">
+        <table class="ledger-table audit-table">
+          <thead>
+            <tr>
+              <th scope="col">#</th>
+              <th scope="col">动作</th>
+              <th scope="col">操作者</th>
+              <th scope="col">时间 <span class="th-tz">UTC</span></th>
+              <th scope="col">prev_hash</th>
+              <th scope="col">entry_hash</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in related_audit %}
+            <tr class="audit-row">
+              <td class="mono cell-audit-id" data-label="记录">#{{ "%04d"|format(row.id) }}</td>
+              <td data-label="动作">
+                <span class="audit-action">{{ audit_action_labels.get(row.action, row.action) }}</span>
+                <span class="cell-sub mono">{{ row.action }}</span>
+              </td>
+              <td class="mono cell-actor" data-label="操作者">{{ row.actor }}</td>
+              <td class="mono cell-nowrap" data-label="时间">{{ row.created_at|dt }}</td>
+              <td class="mono hash-cell" data-label="prev_hash" title="{{ row.prev_hash }}">{{ row.prev_hash[:18] }}…</td>
+              <td class="mono hash-cell" data-label="entry_hash" title="{{ row.entry_hash }}">{{ row.entry_hash[:18] }}…</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="panel-foot">
+        <span>共 <span class="mono">{{ related_audit|length }}</span> 条与本计划绑定的存证（全链 <span class="mono">{{ audit_entries }}</span> 条）</span>
+        <span class="foot-note">SHA-256(prev_hash | action | actor | incident | payload | created_at)</span>
+      </div>
+      {% else %}
+      <div class="empty-inline">{{ icon("shield", 16) }}<span>暂无与本计划绑定的审计记录。</span></div>
+      {% endif %}
+      <div class="chain-strip">
+        <div class="chain-tip">
+          <span class="chain-tip-label mono">CHAIN TIP</span>
+          {% if related_audit %}
+          <span class="chain-hash mono" title="{{ related_audit[-1].entry_hash }}">{{ related_audit[-1].entry_hash[:24] }}…</span>
+          <span class="chain-id mono">#{{ "%04d"|format(related_audit[-1].id) }}</span>
+          {% else %}
+          <span class="chain-hash mono">—</span>
+          {% endif %}
+        </div>
+        <a class="side-link" href="/api/v1/audit/verify" target="_blank" rel="noopener">{{ icon("hash", 13) }}查看整链校验 JSON {{ icon("external", 12) }}</a>
+      </div>
+    </section>
+  </div>
+
+  <aside class="detail-side" aria-label="审批、时间线与档案">
+    <section class="panel side-panel" aria-labelledby="votes-heading">
+      <div class="side-head">
+        <div class="panel-heading">
+          <p class="eyebrow">FOUR-EYES</p>
+          <h2 class="panel-title" id="votes-heading">四眼审批</h2>
+        </div>
+        <span class="side-count mono">{{ run.approved_count }}/{{ run.quorum }}</span>
+      </div>
+      <div class="quorum">
+        <div class="quorum-bar" role="img" aria-label="已通过 {{ run.approved_count }} / {{ run.quorum }}">
+          {% for i in range(run.quorum) %}
+          <span class="quorum-seg{% if i < run.approved_count %} is-filled{% endif %}"></span>
+          {% endfor %}
+        </div>
+        <div class="quorum-meta">
+          <span>需 <span class="mono">{{ run.quorum }}</span> 名审批人通过</span>
+          <span>{% if run.pending_approvals > 0 %}还差 <span class="mono">{{ run.pending_approvals }}</span> 票{% elif run.approved_count >= run.quorum and run.approved_at %}已达成{% endif %}</span>
+        </div>
+      </div>
+      {% if run.approvals %}
+      <ol class="vote-list">
+        {% for vote in run.approvals %}
+        <li class="vote-item vote-item--{{ 'ok' if vote.decision == 'approved' else 'bad' }}">
+          <span class="vote-mark" aria-hidden="true">{{ icon("check", 11) if vote.decision == "approved" else icon("alert", 11) }}</span>
+          <div class="vote-body">
+            <div class="vote-top">
+              <span class="vote-who mono">{{ vote.approver }}</span>
+              <span class="vote-decision">{{ vote.decision_label }}</span>
+              <time class="mono vote-time">{{ vote.created_at|iso_dt }}</time>
+            </div>
+            {% if vote.note %}<p class="vote-note">{{ vote.note }}</p>{% endif %}
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="side-empty">还没有审批人投票。{% if run.destructive %}破坏性预案需 {{ run.quorum }} 名审批人通过。{% endif %}</p>
+      {% endif %}
+      {% if run.requested_by %}
+      <div class="vote-meta">
+        <span>发起人 <span class="mono">{{ run.requested_by }}</span></span>
+        <span class="meta-dot" aria-hidden="true"></span>
+        <span>提交于 <span class="mono">{{ run.requested_at|iso_dt }} UTC</span></span>
+      </div>
+      {% endif %}
+      {% if run.approval_expires_at and st == "pending_approval" %}
+      <div class="deadline-row{% if run.is_expired %} is-expired{% endif %}">{{ icon("clock", 13) }}<span>审批窗口截止 <span class="mono">{{ run.approval_expires_at|iso_dt }} UTC</span></span></div>
+      {% elif run.execution_expires_at and st == "approved" %}
+      <div class="deadline-row{% if run.is_expired %} is-expired{% endif %}">{{ icon("clock", 13) }}<span>执行窗口截止 <span class="mono">{{ run.execution_expires_at|iso_dt }} UTC</span></span></div>
+      {% endif %}
+      <div class="note-foot"><span class="mono">M3</span> 自审拦截在服务端执行：发起人与生成人不能审批；同一审批人重复投票返回 409。</div>
+    </section>
+
+    <section class="panel side-panel" aria-labelledby="run-timeline-heading">
+      <div class="side-head">
+        <div class="panel-heading">
+          <p class="eyebrow">TIMELINE</p>
+          <h2 class="panel-title" id="run-timeline-heading">本计划时间线</h2>
+        </div>
+        <span class="side-count mono">{{ related_events|length }}</span>
+      </div>
+      {% if related_events %}
+      <ol class="timeline">
+        {% for event in related_events %}
+        <li class="timeline-item{% if loop.first %} is-first{% endif %}{% if loop.last %} is-last{% endif %}">
+          <span class="timeline-marker" aria-hidden="true"></span>
+          <div class="timeline-body">
+            <div class="timeline-top">
+              <span class="timeline-type">{{ event_type_labels.get(event.event_type, event.event_type) }}</span>
+              <time class="mono" datetime="{{ event.created_at|dt_iso }}">{{ event.created_at|dt_time }}</time>
+            </div>
+            <p class="timeline-msg">{{ event.message or event.event_type }}</p>
+            <div class="timeline-meta">
+              <span class="mono">{{ event.event_type }}</span>
+              <span class="meta-dot" aria-hidden="true"></span>
+              <span class="mono">{{ event.actor }}</span>
+              <span class="meta-dot" aria-hidden="true"></span>
+              <span class="mono">{{ event.created_at|dt_short }} UTC</span>
+            </div>
+          </div>
+        </li>
+        {% endfor %}
+      </ol>
+      {% else %}
+      <p class="side-empty">暂无与本计划绑定的流转事件。</p>
+      {% endif %}
+      <div class="note-foot"><span class="mono">M3</span> 计划生成、提交、审批、驳回、过期与执行请求都会同时写入事故时间线与审计链；通知消费者在 M3 暂不投递计划事件。</div>
+    </section>
+
+    <section class="panel side-panel" aria-labelledby="run-profile-heading">
+      <div class="side-head">
+        <div class="panel-heading">
+          <p class="eyebrow">PLAN PROFILE</p>
+          <h2 class="panel-title" id="run-profile-heading">计划档案</h2>
+        </div>
+        {{ icon("hash", 17, "side-head-icon") }}
+      </div>
+      <dl class="profile-list">
+        <div><dt>内部 ID</dt><dd class="mono">#{{ "%04d"|format(run.id) }}</dd></div>
+        <div><dt>计划编号</dt><dd class="mono">{{ run.run_no }}</dd></div>
+        <div><dt>关联事故</dt><dd class="mono"><a class="inline-link" href="/incidents/{{ run.incident_id }}">{{ run.incident_no }}</a></dd></div>
+        <div><dt>预案</dt><dd class="mono profile-wrap">{{ run.runbook_name }} · v{{ run.runbook_version }}</dd></div>
+        <div><dt>快照指纹</dt><dd class="mono profile-wrap">{{ run.snapshot_sha256 }}</dd></div>
+        <div><dt>生成人</dt><dd class="mono">{{ run.created_by }}</dd></div>
+        <div><dt>发起人</dt><dd class="mono">{{ run.requested_by or "尚未提交" }}</dd></div>
+        <div><dt>通过时间</dt><dd class="mono">{{ run.approved_at|iso_dt if run.approved_at else "尚未通过" }}{% if run.approved_at %} UTC{% endif %}</dd></div>
+        <div><dt>请求执行</dt><dd class="mono">{{ run.execution_requested_at|iso_dt if run.execution_requested_at else "尚未请求" }}{% if run.execution_requested_at %} UTC{% endif %}</dd></div>
+        <div><dt>Break-glass</dt><dd>{% if run.break_glass %}是 · {{ run.break_glass_reason or "未填写原因" }}{% else %}否{% endif %}</dd></div>
+      </dl>
+      <div class="note-foot"><span class="mono">M3</span> 计划一旦生成，快照与 SHA-256 固化；审批与执行前都会重新校验磁盘上的 Runbook 未改动。</div>
+    </section>
+  </aside>
+</div>
+{% endblock %}

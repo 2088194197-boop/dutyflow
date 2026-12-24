@@ -29,10 +29,13 @@ class SessionStoreError(RuntimeError):
 
 
 class SessionStore(Protocol):
+    """会话存储只负责「sid -> (username, password_fp)」；M3 起由调用方按
+    当前用户（数据库账号或环境管理员）校验指纹与启用状态，以支持多角色。"""
+
     def create(self, username: str, password_fp: str, ttl_seconds: int) -> str:
         ...
 
-    def resolve(self, sid: str, expected_username: str, expected_fp: str) -> Optional[str]:
+    def resolve(self, sid: str) -> Optional[Tuple[str, str]]:
         ...
 
     def revoke(self, sid: str) -> None:
@@ -86,7 +89,7 @@ class RedisSessionStore:
             raise SessionStoreError("session store unavailable") from exc
         return sid
 
-    def resolve(self, sid: str, expected_username: str, expected_fp: str) -> Optional[str]:
+    def resolve(self, sid: str) -> Optional[Tuple[str, str]]:
         if not sid or len(sid) > 256:
             return None
         try:
@@ -94,13 +97,7 @@ class RedisSessionStore:
         except Exception as exc:
             logger.warning("session store read failed; treating request as anonymous: %s", exc)
             return None
-        value = _decode(raw)
-        if value is None:
-            return None
-        username, password_fp = value
-        if username != expected_username or password_fp != expected_fp:
-            return None
-        return username
+        return _decode(raw)
 
     def revoke(self, sid: str) -> None:
         if not sid or len(sid) > 256:
@@ -129,7 +126,7 @@ class MemorySessionStore:
             self._items[sid] = (_encode(username, password_fp), time.monotonic() + ttl_seconds)
         return sid
 
-    def resolve(self, sid: str, expected_username: str, expected_fp: str) -> Optional[str]:
+    def resolve(self, sid: str) -> Optional[Tuple[str, str]]:
         if not sid or len(sid) > 256:
             return None
         with self._lock:
@@ -137,13 +134,7 @@ class MemorySessionStore:
             item = self._items.get(sid)
         if item is None:
             return None
-        value = _decode(item[0])
-        if value is None:
-            return None
-        username, password_fp = value
-        if username != expected_username or password_fp != expected_fp:
-            return None
-        return username
+        return _decode(item[0])
 
     def revoke(self, sid: str) -> None:
         with self._lock:
