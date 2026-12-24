@@ -193,7 +193,7 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
   5. 交易时段变更冻结：默认 `Asia/Shanghai` 周一至周五 09:15–11:30、13:00–15:00；冻结时段内 destructive 动作必须 `break_glass=true` + 理由 + 2 名审批人；节假日/调休先用配置表覆盖（不接外部日历）；`/api/v1/config/change-window` 可查当前是否冻结；UI 明显提示。
   6. 审计：`runbook.planned`、`approval.requested`、`approval.approved`、`approval.rejected`、`runbook.execution_requested` 等；审批快照写入 run 记录，防事后改 Runbook 抵赖。
   7. 测试：自审批 403/400；同一审批人两次只算一票；冻结时段无 break-glass 拒绝；有 break-glass + 2 票通过；过期审批不可用；并发审批/重复请求只有一个结果。
-- 验收：演示账号登录；生成 rollback 计划；`oncall` 申请，`approver1` 批准后仍不可执行，`approver2` 批准后才 `approved`；`oncall` 试图自批被拒；交易时段不勾 break-glass 被拒；审计链可校验；无审批直接调用执行接口返回 409/403。
+- 验收：演示账号登录；生成 rollback 计划；`oncall` 申请，`approver1` 批准后仍不可执行，`approver2` 批准后才 `approved`；`oncall` 试图自批被拒；交易时段不填 break-glass 原因被拒；审计链可校验；无审批直接调用执行接口返回 409/403。
 - 风险：认证/会话安全细节；时间被登录/模板拖慢；**不要做 OAuth/短信/复杂 RBAC**，本地账号 + 三种角色足够；Runbook DSL 先只支持 2 个动作（rollout undo、Nginx 维护页）。
 - 砍单顺序：先砍 break-glass 的 UI（保留 API/配置）→ 再砍审批过期自动失效（保留手动过期）；四眼、自审批禁止、冻结硬门禁不能砍。
 

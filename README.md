@@ -64,7 +64,7 @@ DutyFlow 把**验证结果当作发布与处置的闸门**，把**Runbook 当作
 - Runbook DSL：`runbooks/*.yaml`（前置条件、爆炸半径、步骤、验证、回滚）；动作白名单 `k8s.get_rollout`、`k8s.rollout_undo`、`nginx.enable_maintenance`、`nginx.disable_maintenance`、`http.check`，参数限定 `namespace=dutyflow`、`deployment/upstream=market-query-svc` 与固定内部 URL；加载时校验并计算 `sha256`；内置 3 个预案（只读排查 / Nginx 维护页 / 回滚上一版本）；
 - 处置计划（dry-run）：事故页「可执行预案」→ 生成计划（保存预案快照 + 摘要，不产生副作用）→ `/runbook-runs/{id}` 展示爆炸半径、步骤、验证、回滚、原始快照；预案文件变化后拒绝执行（`runbook_changed`）；
 - 四眼审批：提交审批后需 2 名不同审批人通过（`APPROVAL_QUORUM`，默认 2）；发起人/生成人不能审批自己的计划；同一审批人只能投一票（`(run_id, approver)` 唯一）；审批与执行窗口默认 30 分钟（`APPROVAL_TTL_SECONDS`），超时惰性标记 `expired`；
-- 交易时段冻结：CST 周一至周五 `09:15–11:30`、`13:00–15:00` 对破坏性预案默认冻结（提交审批与请求执行均被 `freeze_blocked` 拦下）；管理员可按日期覆盖为「全天冻结 / 不冻结」并写审计；紧急放行须填写 break-glass 原因，仍须 2 名审批人且全程留痕；
+- 交易时段冻结：CST 周一至周五 `09:15–11:30`、`13:00–15:00` 对破坏性预案默认冻结——冻结窗口内**提交审批必须填写 break-glass 原因**（否则 `break_glass_reason_required`）；已通过但未带 break-glass 的计划，解冻前**请求执行会被 `freeze_blocked` 拦下**；管理员可按日期覆盖为「全天冻结 / 不冻结」并写审计；break-glass 仍须 2 名审批人且全程留痕；
 - 审批队列 `/approvals`：待审批 / 已通过待执行 / 已请求执行 / 驳回或过期、历史计划、变更冻结窗口与覆盖管理；导航显示待审批数量徽标；
 - 计划状态 `planned → pending_approval → approved | rejected | expired`，通过后可 `execution_requested`（本阶段只请求执行，真实 K8s/Nginx 操作与验证回写在 M4）；
 - 审计链新增 `runbook.planned`、`approval.requested`、`approval.approved`、`approval.rejected`、`runbook.execution_requested`、`runbook.expired`、`config.change_window_override`、`config.change_window_clear`；时间线新增 `runbook_*` 事件；本阶段不发 MQ 通知；

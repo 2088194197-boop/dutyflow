@@ -13,7 +13,7 @@ M3 把 DutyFlow 从「告警 → 事故 → 确认/恢复」推进到「事故 �
 | Runbook DSL | YAML 声明式预案：前置条件、爆炸半径、步骤、验证、回滚；动作白名单 + 参数约束；加载时校验并计算 `sha256` |
 | 处置计划（dry-run） | 从事故页对某个预案生成计划：保存预案快照与摘要，**只计算、不执行**；进入审批/执行前校验预案是否漂移 |
 | 四眼审批 | 2 名审批人同意才能通过；发起人/生成人不能审批自己的计划；同一审批人只能投一票；审批窗口与执行窗口默认 30 分钟 |
-| 交易时段冻结 | 周一至周五 CST 09:15–11:30、13:00–15:00，破坏性预案默认禁止提交审批与执行；管理员可按日期覆盖（全天冻结/不冻结）；紧急放行须写明 break-glass 原因并留痕 |
+| 交易时段冻结 | 周一至周五 CST 09:15–11:30、13:00–15:00，破坏性预案默认冻结：提交审批须填写 break-glass 原因，未获 break-glass 的执行请求被拒绝；管理员可按日期覆盖（全天冻结/不冻结）；紧急放行须写明 break-glass 原因并留痕 |
 | 审批队列 | `/approvals`：待审批、已通过待执行、已请求执行、驳回/过期；管理员可设置/清除冻结覆盖 |
 | 审计与时间线 | 计划、审批、驳回、执行请求、过期、冻结覆盖全部进审计链（SHA-256 链）与事故/计划时间线；本阶段**不**发 MQ 通知 |
 
@@ -119,8 +119,8 @@ planned ──提交审批──▶ pending_approval ──达到 quorum──�
 | `duplicate_approval` | 409 | 同一审批人重复投票 |
 | `approval_required` | 409 | 未通过审批就请求执行 |
 | `approval_expired` | 409 | 审批/执行窗口已过期 |
-| `freeze_blocked` | 409 | 交易时段冻结（或人工全天冻结）阻止破坏性计划提交/执行，且未走 break-glass |
-| `break_glass_reason_required` | 409 | 破坏性计划声称 break-glass 但未填写原因 |
+| `freeze_blocked` | 409 | 执行阶段复核：已通过审批的破坏性计划仍处冻结窗口（交易时段或人工冻结）且未携带 break-glass |
+| `break_glass_reason_required` | 409 | 冻结窗口内提交破坏性计划，但未填写 break-glass 原因 |
 | `run_no_generation_failed` | 500 | 计划编号生成冲突（重试） |
 
 ## 5. 交易时段冻结与 break-glass
@@ -131,7 +131,7 @@ planned ──提交审批──▶ pending_approval ──达到 quorum──�
 
 - 时区固定为 **CST（UTC+8）**，不做夏令时/节假日日历；
 - 周一至周五：`09:15–11:30`、`13:00–15:00` 两个交易时段；区间为 `[start, end)`（含起点不含终点）；
-- 交易时段内，`destructive: true` 的计划：生成计划仍允许（dry-run 不改变状态），但**提交四眼审批**与**请求执行**会被 `freeze_blocked` 拒绝；
+- 交易时段内，`destructive: true` 的计划：生成计划仍允许（dry-run 不改变状态），但**提交四眼审批**必须填写 break-glass 原因（否则 `break_glass_reason_required`）；**请求执行**阶段若仍处冻结窗口且未携带 break-glass，则被 `freeze_blocked` 拒绝；
 - 非破坏性预案（如只读排查）不受冻结影响；
 - 非交易时段（含周末）默认不冻结。
 
@@ -151,9 +151,9 @@ planned ──提交审批──▶ pending_approval ──达到 quorum──�
 
 ### 5.3 紧急放行（break-glass）
 
-- 提交审批时可勾选 break-glass 并填写原因（≤300 字），原因必须非空（否则 `break_glass_reason_required`）；
+- 冻结窗口内提交破坏性计划时，必须在「BREAK-GLASS 原因」中填写原因（≤300 字，非空，否则 `break_glass_reason_required`）；提交后计划带 `break_glass=true` 标记，审批与执行阶段均可见；
 - break-glass 计划在冻结窗口内仍可提交/执行，但计划页、审批卡、档案与审计中会持续标记「Break-glass 是 + 原因」；
-- 审批仍需 2 名审批人（发起人不能审批）；执行前若 break-glass 原因缺失则 `freeze_blocked`；
+- 审批仍需 2 名审批人（发起人不能审批）；执行前复核冻结窗口：若已解冻或携带 break-glass 则放行，否则 `freeze_blocked`；
 - 设计取舍：break-glass 仍是「一人发起、双人审批、全程留痕」，不是绕过审批的后门。
 
 ## 6. 数据模型（`sql/003_m3_runbooks.sql`）
@@ -265,14 +265,17 @@ python3 scripts/smoke_m3.py
 
 准备：`cat deploy/demo_users.txt` 拿三个演示账号；管理员 `opsadmin` 用既有密码。建议按下面顺序截 4–6 张图存 `docs/evidence/ui/cloud-m3/`：
 
-1. **值班员 `oncall` 登录**：值班台可见冻结 chip、待审批横幅（若已有计划）、导航徽标；点开一条 `open` 事故 → 「可执行预案」3 张卡 → 对「回滚行情查询服务到上一版本」点「生成处置计划 dry-run」→ 计划页（爆炸半径、步骤、验证、回滚）→ 点「提交四眼审批」；
-2. **审批人 `approver1` 登录**：`/approvals` 看到等待审批卡片（进度 0/2）→ 进入审批 → 填写意见 → 通过；
-3. **审批人 `approver2` 登录**：同一计划 1/2 → 通过 → 状态变为「已通过 2/2」；
-4. **值班员 `oncall` 登录**：打开该计划，若当前为交易时段应显示「审批已通过，等待解冻后执行」与冻结关闭说明（不出现请求执行表单）；
-5. **管理员 `opsadmin` 登录**：`/approvals` → 变更冻结窗口 → 选择「不冻结」→ 写入覆盖；再切回 `oncall` 打开计划 → 出现「请求执行」→ 执行请求后状态「已请求执行」；随后管理员清除该覆盖，回到自动冻结；
-6. 手机宽度（约 390px）打开 `/approvals` 与任一计划页，确认无横向溢出、按钮整行、历史表卡片化。
+1. **管理员 `opsadmin` 登录**：`/approvals` → 变更冻结窗口 → 日期保持今天 → 模式选「不冻结」→ 填备注（如「M3 验收：临时放开执行窗口」）→ 写入覆盖；顶部 chip 变为「不冻结」；
+2. **值班员 `oncall` 登录**：值班台可见冻结 chip、待审批横幅（若已有计划）、导航徽标；点开一条 `open` 事故 → 「可执行预案」3 张卡 → 对「回滚行情查询服务到上一版本」点「生成处置计划 dry-run」→ 计划页（爆炸半径、步骤、验证、回滚）→ 点「提交四眼审批」→ 状态「待审批 0/2」；
+3. **审批人 `approver1` 登录**：`/approvals` 看到等待审批卡片（进度 0/2）→ 进入审批 → 填写意见 → 通过；
+4. **审批人 `approver2` 登录**：同一计划 1/2 → 通过 → 状态变为「已通过 2/2」；
+5. **管理员 `opsadmin` 登录**：`/approvals` → 把今日覆盖改为「全天冻结」→ 写入覆盖；
+6. **值班员 `oncall` 登录**：打开该计划，应显示「审批已通过，等待解冻后执行」「冻结窗口生效，不能请求执行」「等待解冻或 break-glass 放行」，且不出现「请求执行」表单 → 截图；计划状态仍是「已通过 2/2」；
+7. **管理员 `opsadmin` 登录**：`/approvals` → 今日覆盖改为「不冻结」→ 写入；切回 `oncall` 刷新计划页 → 出现「请求执行」表单 → 填写执行说明 → 请求执行 → 状态「已请求执行」→ 截图；
+8. **管理员 `opsadmin` 登录**：`/approvals` → 人工覆盖列表对今天点「清除覆盖」→ 回到自动判定（工作日上午 → 交易时段冻结中，非交易时段 → 不冻结）；截图审批队列与冻结窗口；
+9. 手机宽度（约 390px）打开 `/approvals` 与任一计划页，确认无横向溢出、按钮整行、历史表卡片化。
 
-可选的额外演示：`oncall` 重新生成一份破坏性计划，勾选「break-glass 紧急放行」并写原因 → 审批人通过 → 观察计划页/审批卡/审计中的 break-glass 标记；或管理员设「全天冻结」后再生成，验证提交被 `freeze_blocked` 拦截。
+说明：破坏性预案在冻结窗口内「提交审批」会被要求填写 break-glass 理由（`break_glass_reason_required`），所以步骤 1 先用「不冻结」打开窗口，再演示审批与执行；步骤 5–7 展示「已通过但冻结 → 不能请求执行」的硬门禁。可选额外演示：在冻结窗口下 `oncall` 重新生成一份破坏性计划 → 在计划页的「BREAK-GLASS 原因」中填写理由 → 提交审批（按钮显示「提交审批（break-glass）」）→ 审批人通过 → 即使仍处冻结窗口也可直接请求执行（`break_glass=true` 留痕）；或管理员设「全天冻结」后 `oncall` 提交审批不填原因，观察被 `break_glass_reason_required` 拦截。
 
 ### 10.5 证据归档
 
@@ -309,7 +312,7 @@ git checkout d7b29cc -- . 2>/dev/null || true   # 或 git reset --hard d7b29cc �
 | `m3_prepare.sh` 报 `No module named app` | 在仓库根 `/opt/dutyflow` 外执行；脚本自身会 `cd` 到仓库根，确认 `.env` 存在 |
 | 页面 502 | app 重建后未重启 nginx；`docker compose restart nginx` |
 | 登录演示账号 401 | `m3_prepare.sh` 每次轮换密码；重新 `cat deploy/demo_users.txt`；确认 `seed_users.py --list` 中账号 `ACTIVE=yes` |
-| 提交审批/执行返回 409 `freeze_blocked` | 当前处于交易时段（或人工全天冻结）；管理员在 `/approvals` 设「不冻结」或提交时勾选 break-glass 并写原因 |
+| 提交审批返回 409 `break_glass_reason_required` / 执行返回 409 `freeze_blocked` | 当前处于交易时段（或人工全天冻结）：提交审批时填写「BREAK-GLASS 原因」，或管理员在 `/approvals` 设「不冻结」；执行时等待解冻 / 由管理员放开覆盖，或重新提交带 break-glass 原因的计划 |
 | 审批按钮不可见/403 `self_approval_forbidden` | 发起人/生成人不能审批自己的计划；换另一名审批人（或管理员） |
 | 409 `duplicate_approval` | 同一审批人只能投一票 |
 | 409 `approval_expired` | 审批/执行窗口（默认 30 分钟）已过；重新生成计划并提交 |
