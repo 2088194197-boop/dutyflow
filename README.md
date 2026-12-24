@@ -313,6 +313,7 @@ dutyflow/
 ## 11. 文档
 
 - [docs/DAY1.md](docs/DAY1.md)：Day 1（2026-12-23）云主机采购、启动、验收、排障与回传清单；
+- [docs/QA-M1.md](docs/QA-M1.md)：M1/M1.5 复盘问答——昨天真实踩过的坑与处理（采购、安全组、镜像源、GitHub、Nginx 502、登录/界面返工、本地验证）；
 - [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md)：单用户登录、鉴权设计、界面重做、本地验收记录、云主机更新与回滚步骤；
 - [docs/M2-ALERT-ACTION.md](docs/M2-ALERT-ACTION.md)：真实告警链路、演示服务与规则、状态机、事件总线与通知幂等、迁移、配置、本地验证、云主机部署验收、排障与回滚；
 - [docs/ROADMAP.md](docs/ROADMAP.md)：完整目标架构、M1–M6 阶段拆分、验收、风险、技能与展示方式；
