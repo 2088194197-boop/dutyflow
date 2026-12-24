@@ -3,7 +3,7 @@
 > **面向金融值班的可执行 Runbook 与应急审计平台**
 > 告警不是终点：从「告警 → 建单 → 定级 → 双人审批 → K8s/Nginx 止损 → 验证 → 证据链 → 回放复盘」，把值班处置变成可审计、可回滚、可演练的工程流程。
 
-当前状态（2026-12-23）：**M1「告警 → 事故 → 去重 → 审计链」与 M1.5「单用户登录 + 界面重做」已在阿里云主机完成验收**（记录见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)，步骤见 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md)）；**M2「真实 Prometheus/Alertmanager 告警 + 值班状态机（ack/resolve）+ RabbitMQ 通知」代码、测试、脚本、本地验证与界面截图已完成**，云主机部署与验收进行中（步骤见 [docs/M2-ALERT-ACTION.md](docs/M2-ALERT-ACTION.md) 第 9 节）。完整目标架构、M2–M6 里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+当前状态（2026-12-24）：**M1「告警 → 事故 → 去重 → 审计链」、M1.5「单用户登录 + 界面重做」与 M2「真实 Prometheus/Alertmanager 告警 + 值班状态机（ack/resolve）+ RabbitMQ 通知」均已在阿里云主机完成验收**（M1.5 记录见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)，M2 记录见 [docs/evidence/M2-cloud-acceptance.md](docs/evidence/M2-cloud-acceptance.md)，步骤见 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md) 与 [docs/M2-ALERT-ACTION.md](docs/M2-ALERT-ACTION.md)；云上版本 `main` @ `442ba72`，`smoke_m2.py` 12/12 `M2 SMOKE PASSED`）。完整目标架构、M2–M6 里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ---
 
@@ -325,7 +325,7 @@ dutyflow/
 | --- | --- | --- | --- |
 | M1 | 12/23–12/24 | 告警→事故→Redis 去重→审计链（已完成云端验收） | `smoke_m1.py` 通过；控制台可见；审计链可验 |
 | M1.5 | 12/23 | 单用户登录 + Redis 会话 + 登录/登出审计 + 值班台界面重做（已完成云端验收） | 未登录被拦；登录后可用；旧 Cookie 重放失效；`smoke_m1.py` 10 步通过；15 个测试通过 |
-| M2 | 12/23–12/24 | 真实 Alertmanager + 演示服务 + ack/resolve + MQ 通知（代码/本地验证完成，云端验收中） | 真实告警自动建单；状态流转；告警恢复不自动关单；重复通知只落一条；`smoke_m2.py` 通过；39 个测试通过 |
+| M2 | 12/23–12/24 | 真实 Alertmanager + 演示服务 + ack/resolve + MQ 通知（已完成云端验收） | 真实告警自动建单；状态流转；告警恢复不自动关单；重复通知只落一条；`smoke_m2.py` 12/12 通过；39 个测试通过 |
 | M3 | 1/1–1/12 | Runbook DSL + dry-run + 多角色 RBAC + 四眼审批 + 交易时段冻结 | 无审批不能执行；自审批被拒；冻结时段被拒；全程审计 |
 | M4 | 1/13–1/27 | K8s/Nginx 执行器 + RBAC + 回滚 + 审计并发安全 | 一键回滚/维护页；执行后验证；失败回滚；审计链不分叉 |
 | M5 | 1/28–2/7 | 事故回放 + 复盘生成 + 证据导出 | 从事件/审计还原时间线；导出复盘包；篡改可发现 |
@@ -342,4 +342,4 @@ dutyflow/
 - 告警恢复不自动关单（有意设计），事故 resolved 后不可重开；无「误报/忽略」分支；
 - 未实现 K8s 执行（M4）；未做 Grafana/Loki 看板与日志聚合（M6 可选）；
 - 无域名/HTTPS，先用 `http://<公网IP>:8080`（`COOKIE_SECURE=false`，上 HTTPS 后改 `true`）；
-- Docker Compose 已在云主机实际运行并通过 M1、M1.5 验收（M1.5 于 2026-12-23 更新到 `be53fa0`，见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)）；M2 云端验收记录待归档。
+- Docker Compose 已在云主机实际运行并通过 M1、M1.5、M2 验收（M1.5 于 2026-12-23 更新到 `be53fa0`，见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)；M2 于 2026-12-24 更新到 `442ba72` 并通过 12 步 smoke，见 [docs/evidence/M2-cloud-acceptance.md](docs/evidence/M2-cloud-acceptance.md)）。

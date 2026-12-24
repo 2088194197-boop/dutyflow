@@ -1,0 +1,19 @@
+DutyFlow M2 smoke test -> http://127.0.0.1:8080 (run=20261224015339)
+[1/12] healthz/readyz ok (dedupe_backend=redis)
+[2/12] anonymous gate ok (M2 APIs 401, form action 303 -> /login)
+[3/12] login ok (session cookie issued)
+[4/12] webhook incident created -> INC-20261224-6FA3CF (id=4)
+[5/12] API acknowledge ok (actor=user:opsadmin, duplicate -> 409)
+[6/12] API resolve ok -> resolved (id=4); duplicate -> 409; closed page ok
+[7/12] notifications ok for #4 (types=['incident.resolved', 'incident.acknowledged', 'incident.created'])
+[8/12] audit chain valid (entries=20)
+    -> 运行 m2_trigger_latency.py --seconds 45（注入 900ms 延迟）...
+[9/12] real alert chain ok -> INC-20261224-CB249B (id=5) in 27.1s
+[10/12] form actions ok on real incident -> acknowledged -> resolved (id=5)
+    --- m2_trigger_latency.py output ---
+    [m2_trigger_latency] 已注入延迟 900ms -> http://127.0.0.1:9102（持续 45s，并发 4）
+    [m2_trigger_latency] 摘要: 配置延迟=900ms 持续=45s 实际=45.2s 并发=4 成功=200 失败=0 已复位=是
+[11/12] alert recovery ok (alert_resolved; incident stays resolved; audit entries=24)
+    -> real incident notifications: ['incident.resolved', 'incident.acknowledged', 'incident.created']
+[12/12] logout revoked session; old cookie replay blocked
+M2 SMOKE PASSED

@@ -160,7 +160,7 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 
 ### M2｜真实告警与值班状态机（12/25–12/31，约 18h）
 
-**状态（2026-12-23）**：M2 代码、测试、脚本、本地验证与界面截图已完成（`pytest` 39 passed；本地 `smoke_m2.py --skip-alert --skip-queue-check` 9/9；浏览器走通 open→ack→resolved 并留 8 张截图）；云主机部署与验收步骤见 [M2-ALERT-ACTION.md](M2-ALERT-ACTION.md) 第 9 节，验收记录待归档。
+**状态（2026-12-24）**：M2 已完成并**云端验收通过**（`pytest` 39 passed；本地 `smoke_m2.py --skip-alert --skip-queue-check` 9/9；浏览器走通 open→ack→resolved 并留 8 张截图；云上 `442ba72`：9 服务 Up、迁移 001+002 applied、`smoke_m2.py` 12/12 `M2 SMOKE PASSED`，真实告警 27.1s 建单、告警恢复、通知幂等、审计 entries=26，公网独立复核通过；记录见 [evidence/M2-cloud-acceptance.md](evidence/M2-cloud-acceptance.md)，部署步骤见 [M2-ALERT-ACTION.md](M2-ALERT-ACTION.md) 第 9 节）。云端浏览器人工截图待回传 `docs/evidence/ui/cloud-m2/`。
 
 **目标**：不再只靠 curl 模拟，让 Prometheus/Alertmanager 真正触发事故；事故可确认/解决；RabbitMQ 进入主链路。
 
@@ -374,5 +374,6 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 1. ~~把 M1.5 更新到云主机并验收~~ **已完成（2026-12-23）**：云上 `be53fa0`，`smoke_m1.py` 10/10，公网匿名拦截/登录/登出/旧 Cookie 重放/云上浏览器与手机版均通过，记录见 [evidence/M1.5-cloud-acceptance.md](evidence/M1.5-cloud-acceptance.md)；
 2. ~~归档 M1.5 证据并 push GitHub~~ **已完成**：`docs/evidence/M1.5-*` 5 个文件、`docs/evidence/ui/cloud/` 7 张截图、`M1.5-cloud-acceptance.md`；`main` 已推到 `https://github.com/2088194197-boop/dutyflow`（`cb9e9b1`）；**待用户确认：安全组删除 RDP(3389)、合并 SSH(22) 并限制来源 IP**；
 3. ~~M2 代码与本地验证~~ **已完成（2026-12-23）**：`market-query-svc` + Prometheus `HighLatency` + Alertmanager webhook + 事故 `open→acknowledged→resolved` 状态机 + `alert.resolved` 处理 + RabbitMQ `dutyflow.events`/notifier + `notifications` 迁移 + `smoke_m2.py` + 测试（39 passed）+ 8 张 UI 截图；本地 `smoke_m2.py --skip-alert --skip-queue-check` 9/9；
-4. **进行中：M2 云主机部署与验收**——按 [M2-ALERT-ACTION.md](M2-ALERT-ACTION.md) 第 9 节：拉代码 → `m2_prepare.sh` → `up -d --build` → `migrate.py` → `smoke_m2.py`（真实告警链路，12 步）→ 浏览器截图 → 证据归档到 `docs/evidence/M2-*` 与 `docs/evidence/ui/cloud-m2/`；
-5. 之后进入 M3：Runbook DSL + dry-run + 多角色 RBAC + 四眼审批 + 交易时段冻结（先读 ROADMAP M3 与 M2 文档第 13 节）。
+4. ~~M2 云主机部署与验收~~ **已完成（2026-12-24）**：云上 `442ba72`；`m2_prepare.sh` → `up -d --build`（9 服务）→ `migrate.py`（001+002 applied）→ `restart nginx` → `smoke_m2.py` 12/12 `M2 SMOKE PASSED`；证据 `docs/evidence/M2-*` 9 个文件已回传，公网独立复核通过，记录见 [evidence/M2-cloud-acceptance.md](evidence/M2-cloud-acceptance.md)；
+5. **待用户完成：云端浏览器人工验收与截图回传**（`docs/evidence/ui/cloud-m2/`，按 [M2-ALERT-ACTION.md](M2-ALERT-ACTION.md) 第 9.6 节；截图回传后补入验收记录第 3.2 节并提交）；
+6. 之后进入 M3：Runbook DSL + dry-run + 多角色 RBAC + 四眼审批 + 交易时段冻结（先读 ROADMAP M3 与 M2 文档第 13 节）。

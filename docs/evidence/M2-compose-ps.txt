@@ -1,0 +1,10 @@
+NAME                        IMAGE                             COMMAND                  SERVICE            CREATED         STATUS                    PORTS
+dutyflow-alertmanager       prom/alertmanager:v0.27.0         "/bin/alertmanager -…"   alertmanager       5 minutes ago   Up 5 minutes              127.0.0.1:9093->9093/tcp
+dutyflow-app                dutyflow-app                      "uvicorn app.main:ap…"   app                5 minutes ago   Up 5 minutes              8000/tcp
+dutyflow-market-query-svc   dutyflow-market-query-svc         "uvicorn app:app --h…"   market-query-svc   5 minutes ago   Up 5 minutes (healthy)    127.0.0.1:9102->9102/tcp
+dutyflow-mysql              mysql:8.0                         "docker-entrypoint.s…"   mysql              23 hours ago    Up 34 minutes (healthy)   127.0.0.1:3306->3306/tcp, 33060/tcp
+dutyflow-nginx              nginx:1.27-alpine                 "/docker-entrypoint.…"   nginx              23 hours ago    Up 4 minutes (healthy)    0.0.0.0:8080->80/tcp, [::]:8080->80/tcp
+dutyflow-notifier           dutyflow-notifier                 "python -m app.worke…"   notifier           5 minutes ago   Up 5 minutes              8000/tcp
+dutyflow-prometheus         prom/prometheus:v2.55.1           "/bin/prometheus --c…"   prometheus         5 minutes ago   Up 5 minutes              127.0.0.1:9090->9090/tcp
+dutyflow-rabbitmq           rabbitmq:3.13-management-alpine   "docker-entrypoint.s…"   rabbitmq           23 hours ago    Up 34 minutes (healthy)   4369/tcp, 5671/tcp, 127.0.0.1:5672->5672/tcp, 15671/tcp, 15691-15692/tcp, 25672/tcp, 127.0.0.1:15672->15672/tcp
+dutyflow-redis              redis:7-alpine                    "docker-entrypoint.s…"   redis              23 hours ago    Up 34 minutes (healthy)   127.0.0.1:6379->6379/tcp

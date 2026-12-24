@@ -1,0 +1,21 @@
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.836Z caller=main.go:671 level=info msg="Starting Prometheus Server" mode=server version="(version=2.55.1, branch=HEAD, revision=6d7569113f1ca814f1e149f74176656540043b8d)"
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.836Z caller=main.go:676 level=info build_context="(go=go1.23.2, platform=linux/amd64, user=root@194e0f5dd5e8, date=20241106-10:08:33, tags=netgo,builtinassets,stringlabels)"
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.836Z caller=main.go:677 level=info host_details="(Linux 5.14.0-687.57.1.el9_8.x86_64 #1 SMP PREEMPT_DYNAMIC Tue Oct 13 12:29:42 UTC 2026 x86_64 f179454b2a87 (none))"
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.836Z caller=main.go:678 level=info fd_limits="(soft=524288, hard=524288)"
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.836Z caller=main.go:679 level=info vm_limits="(soft=unlimited, hard=unlimited)"
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.840Z caller=web.go:585 level=info component=web msg="Start listening for connections" address=0.0.0.0:9090
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.841Z caller=main.go:1197 level=info msg="Starting TSDB ..."
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.842Z caller=tls_config.go:348 level=info component=web msg="Listening on" address=[::]:9090
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.842Z caller=tls_config.go:351 level=info component=web msg="TLS is disabled." http2=false address=[::]:9090
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.848Z caller=head.go:627 level=info component=tsdb msg="Replaying on-disk memory mappable chunks if any"
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.848Z caller=head.go:714 level=info component=tsdb msg="On-disk memory mappable chunks replay completed" duration=1.201µs
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.848Z caller=head.go:722 level=info component=tsdb msg="Replaying WAL, this may take a while"
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.849Z caller=head.go:794 level=info component=tsdb msg="WAL segment loaded" segment=0 maxSegment=0
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.849Z caller=head.go:831 level=info component=tsdb msg="WAL replay completed" checkpoint_replay_duration=18.447µs wal_replay_duration=237.133µs wbl_replay_duration=136ns chunk_snapshot_load_duration=0s mmap_chunk_replay_duration=1.201µs total_replay_duration=276.715µs
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.851Z caller=main.go:1218 level=info fs_type=XFS_SUPER_MAGIC
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.851Z caller=main.go:1221 level=info msg="TSDB started"
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.851Z caller=main.go:1404 level=info msg="Loading configuration file" filename=/etc/prometheus/prometheus.yml
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.852Z caller=main.go:1441 level=info msg="updated GOGC" old=100 new=75
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.852Z caller=main.go:1452 level=info msg="Completed loading of configuration file" filename=/etc/prometheus/prometheus.yml totalDuration=975.466µs db_storage=786ns remote_storage=11.136µs web_handler=405ns query_engine=1.267µs scrape=169.945µs scrape_sd=21.812µs notify=21.343µs notify_sd=7.893µs rules=461.6µs tracing=5.881µs
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.852Z caller=main.go:1182 level=info msg="Server is ready to receive web requests."
+dutyflow-prometheus  | ts=2026-12-24T01:52:25.852Z caller=manager.go:164 level=info component="rule manager" msg="Starting rule manager..."

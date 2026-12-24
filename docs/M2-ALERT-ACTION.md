@@ -1,6 +1,6 @@
 # M2：真实告警与值班状态机（Alertmanager → 事故 → ack/resolve → MQ 通知）
 
-> 状态：**代码、测试、脚本、本地验证与界面截图已完成（2026-12-23）**；云主机部署与验收步骤见第 9 节，验收记录将归档到 `docs/evidence/M2-cloud-acceptance.md`。
+ > 状态：**代码、测试、脚本、本地验证、界面截图与云端验收均已完成（2026-12-24）**；云主机部署与验收步骤见第 9 节，验收记录见 [docs/evidence/M2-cloud-acceptance.md](evidence/M2-cloud-acceptance.md)。
 > 对应路线图：[ROADMAP.md](ROADMAP.md) M2；前置阶段：[M1.5-AUTH-UI.md](M1.5-AUTH-UI.md)。
 
 ## 1. 这一阶段做了什么
@@ -283,15 +283,16 @@ python3 scripts/smoke_m2.py
 cd /opt/dutyflow && mkdir -p docs/evidence
 python3 scripts/smoke_m2.py | tee docs/evidence/M2-smoke.txt
 docker compose ps > docs/evidence/M2-compose-ps.txt
-docker compose logs --tail=120 notifier > docs/evidence/M2-notifier.log
-docker compose logs --tail=80 prometheus > docs/evidence/M2-prometheus.log
-docker compose logs --tail=80 alertmanager > docs/evidence/M2-alertmanager.log
+docker compose logs --tail=40 notifier > docs/evidence/M2-notifier.log
+docker compose logs --tail=60 prometheus > docs/evidence/M2-prometheus.log
+docker compose logs --tail=60 alertmanager > docs/evidence/M2-alertmanager.log
 curl -sS http://127.0.0.1:9090/api/v1/rules > docs/evidence/M2-prometheus-rules.json
+curl -sS http://127.0.0.1:9090/api/v1/targets > docs/evidence/M2-prometheus-targets.json
 curl -sS http://127.0.0.1:8080/healthz > docs/evidence/M2-healthz.json
 curl -sS http://127.0.0.1:8080/readyz > docs/evidence/M2-readyz.json
 ```
 
-回传：`scp 'root@47.106.37.90:/opt/dutyflow/docs/evidence/M2-*' 'D:\dsh\dutyflow\docs\evidence\'`；截图存 `docs/evidence/ui/cloud-m2/`。
+回传：`scp "root@47.106.37.90:/opt/dutyflow/docs/evidence/M2-*" "D:\dsh\dutyflow\docs\evidence\"`；截图存 `docs/evidence/ui/cloud-m2/`。注意 `.gitignore` 忽略 `*.log`，证据日志需 `git add -f` 入库。
 
 ### 9.8 回滚
 
@@ -303,6 +304,17 @@ docker compose restart nginx
 # 说明：notifications 表与 schema_migrations 保留无副作用；agent/alertmanager 卷可保留。
 # 彻底回滚：docker compose down（不要加 -v，除非确认丢弃数据）。
 ```
+
+### 9.9 云端验收结果（2026-12-24）
+
+**已通过**：云上 `main` @ `442ba72`；`m2_prepare.sh`、`migrate.py`（001 `applied` + 002 `applied`）、`docker compose restart nginx`、`smoke_m2.py` 12/12（`run=20261224015339`，`M2 SMOKE PASSED`）均成功；9 个服务全部 Up；证据 9 个文件已回传 `docs/evidence/M2-*`。
+
+- 真实告警链：注入 900ms 延迟 45s（成功 200 / 失败 0 / 已复位）→ `INC-20261224-CB249B`（`id=5`）27.1s 内自动建单 → 表单 ack/resolve → 告警恢复事件 `alert_resolved` + 审计 `alert.resolved`（事故保持 resolved）；
+- 通知：`#4`、`#5` 各三类事件落库，`event_key` 无重复；`M2-notifier.log` 可见「【模拟值班群】…」与 `notification stored`；
+- 公网独立复核（2026-12-24 09:59–10:02 CST）：匿名 `/` → `303 /login`、M2 API → `401`；登录后 5 条事故（`id=5/4` resolved、`id=1/2/3` open）、6 条通知、审计链 `valid entries=26`；`id=5` 详情闭环卡片 + 「告警已恢复」；`id=3` 详情处置表单可用；登出后旧 Cookie 重放被拦；
+- 界面：本地 8 张 `m2-*.png` 已审阅通过；云端浏览器人工截图待回传 `docs/evidence/ui/cloud-m2/`（见 [evidence/M2-cloud-acceptance.md](evidence/M2-cloud-acceptance.md) 第 3.2 节）。
+
+完整记录、经验与遗留见 [evidence/M2-cloud-acceptance.md](evidence/M2-cloud-acceptance.md)。
 
 ## 10. 排障表
 
