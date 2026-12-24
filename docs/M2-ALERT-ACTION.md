@@ -312,7 +312,7 @@ docker compose restart nginx
 - 真实告警链：注入 900ms 延迟 45s（成功 200 / 失败 0 / 已复位）→ `INC-20261224-CB249B`（`id=5`）27.1s 内自动建单 → 表单 ack/resolve → 告警恢复事件 `alert_resolved` + 审计 `alert.resolved`（事故保持 resolved）；
 - 通知：`#4`、`#5` 各三类事件落库，`event_key` 无重复；`M2-notifier.log` 可见「【模拟值班群】…」与 `notification stored`；
 - 公网独立复核（2026-12-24 09:59–10:02 CST）：匿名 `/` → `303 /login`、M2 API → `401`；登录后 5 条事故（`id=5/4` resolved、`id=1/2/3` open）、6 条通知、审计链 `valid entries=26`；`id=5` 详情闭环卡片 + 「告警已恢复」；`id=3` 详情处置表单可用；登出后旧 Cookie 重放被拦；
-- 界面：本地 8 张 `m2-*.png` 已审阅通过；云端浏览器人工截图待回传 `docs/evidence/ui/cloud-m2/`（见 [evidence/M2-cloud-acceptance.md](evidence/M2-cloud-acceptance.md) 第 3.2 节）。
+- 界面：本地 8 张 `m2-*.png` 已审阅通过；云端浏览器人工验收 4 张截图（`cloud-m2-console.png`、`cloud-m2-incident-resolved.png`、`cloud-m2-incident-open.png`、`cloud-m2-incident-acked.png`）已回传 `docs/evidence/ui/cloud-m2/`：控制台 5 条事故（全部 5 / 待处置 2 / 处理中 1 / 已恢复 2）、`#5` 闭环含「告警恢复」时间线与 4 条审计存证、`#3` 待处置→确认接手「处理中」；公网复核 `#3 acknowledged_at=2026-12-24T02:05:33Z`、通知 7 条、审计 valid entries=31。详见 [evidence/M2-cloud-acceptance.md](evidence/M2-cloud-acceptance.md) 第 3.2 节。
 
 完整记录、经验与遗留见 [evidence/M2-cloud-acceptance.md](evidence/M2-cloud-acceptance.md)。
 

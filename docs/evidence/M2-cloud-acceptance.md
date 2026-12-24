@@ -101,10 +101,20 @@ mysql/redis/rabbitmq 已运行约 23 小时（M1.5 时的数据卷保留）；ap
 - 控制台无 JS 异常 / 无 CSP 拦截 / 无失败请求；
 - 截图（本地）：`docs/evidence/ui/m2-console-desktop.png`、`m2-incident-open-desktop.png`、`m2-incident-acked-desktop.png`、`m2-incident-resolved-desktop.png`、`m2-console-after-desktop.png`、`m2-console-mobile.png`、`m2-incident-open-mobile.png`、`m2-incident-resolved-mobile.png`。
 
-### 3.2 云端浏览器人工验收
+### 3.2 云端浏览器人工验收（2026-12-24 10:05 CST，用户 Edge 实测，已回传）
 
-- 待用户按 `docs/M2-ALERT-ACTION.md` 第 9.6 节在公网控制台完成操作并回传截图（计划存 `docs/evidence/ui/cloud-m2/`）；
-- 验收要点：登录后控制台 5 条事故（全部 5 / 待处置 3 / 处理中 0 / 已恢复 2）；打开 `INC-20261224-CB249B` 见闭环卡片与「告警恢复」时间线；打开旧 open 事故可看到处置面板并完成 确认接手 → 标记恢复；刷新后登录态保持；审计链始终「校验通过」。
+在公网 `http://47.106.37.90:8080` 以 `opsadmin` 登录后操作，截图存 `docs/evidence/ui/cloud-m2/`：
+
+| 截图 | 实测看到的内容 |
+| --- | --- |
+| `cloud-m2-console.png` | 值班台 5 条事故：`INC-20261224-CB249B`（#5，已恢复）、`INC-20261224-6FA3CF`（#4，已恢复）、`INC-20261223-519F61`（#3，处理中）、`INC-20261223-735330`（#2，待处置）、`INC-20261223-68FFB7`（#1，待处置）；统计 全部 5 / 待处置 2 / 处理中 1 / 已恢复 2；已存证 30 条、整链「校验通过」；审计流最新为「确认接手」（#0030） |
+| `cloud-m2-incident-resolved.png` | `INC-20261224-CB249B`：HighLatency 告警「严重 · resolved」，开始 01:54:29 / 结束 01:55:24 UTC；时间线 5 条：事故建档 01:54:34、收到告警 01:54:34、确认接手 01:54:36（值班员确认接手：M2 验收：值班员已接手）、事故恢复 01:54:36（值班员标记事故已恢复：M2 验收：告警已恢复）、告警恢复 01:55:24（告警已恢复：HighLatency（critical））；审计存证 4 条（`#0021` 事故建档、`#0022` 确认接手、`#0023` 标记恢复、`#0024` 告警恢复），整链校验通过 |
+| `cloud-m2-incident-open.png` | `INC-20261223-519F61`（#3）待处置：处置面板「先止损失，再定位」+ 备注框 + 「确认接手 / 直接标记恢复」；时间线 2 条；审计存证 1 条（`#0007` 事故建档） |
+| `cloud-m2-incident-acked.png` | 在 #3 填备注并点「确认接手」后：顶部绿色「已确认接手」提示；状态「处理中」；生命周期「持续中 · 已 19 小时 51 分钟」；首次响应 2026-12-24 02:05:33 UTC；操作者 `user:opsadmin`；处置按钮变为「标记恢复」；时间线 3 条 |
+
+复核（2026-12-24 10:08 CST，本地公网 curl，Cookie 不落盘）：`#3` 状态 `acknowledged`、`acknowledged_at=2026-12-24T02:05:33Z`；通知 7 条（`#3` 新增 1 条 `incident.acknowledged`）；审计链 `valid entries=31`（截图时 30 + 本次复核登录 1）；`/incidents/3` 出现 `POST /incidents/3/resolve` 表单、审计 2 条、时间线 3 条；控制台 5 行、处理中 1 / 已恢复 2、审计「校验通过」；登出 `303`。
+
+> 说明：用户本轮在浏览器中只对 `#3` 做了「确认接手」（未点标记恢复），因此最终统计为 全部 5 / 待处置 2 / 处理中 1 / 已恢复 2，且 `#3` 留在「处理中」便于 M3 继续演示；表单「确认接手 → 标记恢复」的完整闭环已由 `smoke_m2.py` 第 10 步在真实告警事故 `#5` 上走通（`cloud-m2-incident-resolved.png` 即其结果）。
 
 ## 4. 遗留与经验
 
@@ -114,4 +124,4 @@ mysql/redis/rabbitmq 已运行约 23 小时（M1.5 时的数据卷保留）；ap
 4. **Alertmanager 读 token**：官方镜像默认 `nobody` 读不了 `600` 的 `webhook_token`，compose 中显式 `user: "0:0"`；Prometheus 同理避免 TSDB 卷权限问题。
 5. **通知投递**：`M2-notifier.log` 只保留末尾 40 行；后续归档可把 `--tail` 调到 120，或同时导出 `GET /api/v1/notifications` 作为完整证据。
 6. **pika**：`BlockingConnection` 在 pika 2.0 将移除，当前锁定 pika 1.x；后续升级时切换到 `pika.Connection` 线程安全 API。
-7. **待办**：GitHub 已推送（`origin/main = 442ba72`）；安全组清理（删除 RDP 3389、SSH 限源）仍待确认；下一步 M3（Runbook DSL + 四眼审批 + 交易时段冻结）。
+7. **待办**：GitHub 已推送（`origin/main = cc3b282`，含云端验收证据与 4 张云端截图）；安全组清理（删除 RDP 3389、SSH 限源）仍待确认；下一步 M3（Runbook DSL + 四眼审批 + 交易时段冻结）。
