@@ -181,7 +181,7 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 
 ### M3｜Runbook DSL、登录/RBAC、四眼审批与交易时段冻结（12/24，本地已完成；原计划 1/1–1/12）
 
-**状态（2026-12-24）**：本地完成——`pytest` 48 passed；`scripts/validate_runbooks.py` 校验 3 个预案通过；本地 `smoke_m3.py` 14/14 `M3 SMOKE PASSED`（run=20261224024117）；11 张界面截图（`docs/evidence/ui/m3-*.png`）审阅通过；**待云主机部署验收**（步骤见 [M3-RUNBOOK-APPROVAL.md](M3-RUNBOOK-APPROVAL.md) 第 10 节）。实际落地：多角色 RBAC（requester/approver/admin）、3 个内置预案与动作白名单、dry-run 计划（快照+sha256）、四眼审批（自审禁止/一人一票/30 分钟窗口/过期惰性判定/驳回）、交易时段冻结（CST 09:15–11:30、13:00–15:00 + 人工按日覆盖）、break-glass（须写原因且仍双人审批）、`/runbooks` `/runbook-runs/{id}` `/approvals` 页面与移动端适配；**执行请求只落库（`execution_requested`），真实 K8s/Nginx 动作留给 M4；本阶段计划/审批不发 MQ**；未做 CSRF token/登录限速（保留到 M6 安全收尾）。
+**状态（2026-12-24）**：本地完成——`pytest` 48 passed（2026-12-25 增加 3 个演示凭据固定性用例后为 51 passed）；`scripts/validate_runbooks.py` 校验 3 个预案通过；本地 `smoke_m3.py` 14/14 `M3 SMOKE PASSED`（run=20261224024117）；11 张界面截图（`docs/evidence/ui/m3-*.png`）审阅通过；**待云主机部署验收**（步骤见 [M3-RUNBOOK-APPROVAL.md](M3-RUNBOOK-APPROVAL.md) 第 10 节）。实际落地：多角色 RBAC（requester/approver/admin）、3 个内置预案与动作白名单、dry-run 计划（快照+sha256）、四眼审批（自审禁止/一人一票/30 分钟窗口/过期惰性判定/驳回）、交易时段冻结（CST 09:15–11:30、13:00–15:00 + 人工按日覆盖）、break-glass（须写原因且仍双人审批）、`/runbooks` `/runbook-runs/{id}` `/approvals` 页面与移动端适配；**执行请求只落库（`execution_requested`），真实 K8s/Nginx 动作留给 M4；本阶段计划/审批不发 MQ**；未做 CSRF token/登录限速（保留到 M6 安全收尾）。
 
 **目标**：把「人肉操作」变成「可审阅计划 + 硬门禁审批」；这是项目最核心的差异化。
 

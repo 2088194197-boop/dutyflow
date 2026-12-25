@@ -249,7 +249,7 @@ def main(argv=None) -> int:
     parser.add_argument(
         "--demo-users",
         default=DEMO_USERS_ENV or str(ROOT / "deploy" / "demo_users.txt"),
-        help="seed_users.py --demo 生成的账号密码文件（默认 deploy/demo_users.txt）",
+        help="固定演示凭据文件（默认 deploy/demo_users.txt；由 seed_users.py --demo 生成/复用，--rotate 才轮换）",
     )
     parser.add_argument("--base-url", default=BASE_URL, help="控制台地址，默认 %s" % BASE_URL)
     args = parser.parse_args(argv)

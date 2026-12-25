@@ -1,6 +1,6 @@
 # M3：Runbook DSL、四眼审批与交易时段冻结
 
-> 状态：2026-12-24 本地完成（`pytest` 48 passed；14 步 `scripts/smoke_m3.py` 通过；11 张界面截图审阅通过）。云主机验收见第 10 节。
+> 状态：2026-12-24 本地完成（`pytest` 48 passed；14 步 `scripts/smoke_m3.py` 通过；11 张界面截图审阅通过）；2026-12-25 演示账号改为固定密码并新增 3 个用例（`pytest` 51 passed）。云主机验收见第 10 节。
 > 关联文档：[M1.5 登录与界面](M1.5-AUTH-UI.md) · [M2 告警与状态机](M2-ALERT-ACTION.md) · [路线图](ROADMAP.md)
 
 ## 1. 这一阶段做了什么
@@ -186,6 +186,7 @@ planned ──提交审批──▶ pending_approval ──达到 quorum──�
 ```text
 .\.venv\Scripts\python.exe -m pytest -q
 48 passed, 1 warning in 24.36s
+# 2026-12-25（固定演示凭据后）：51 passed, 1 warning in 25.87s
 .\.venv\Scripts\python.exe scripts\validate_runbooks.py
 3 个预案校验通过（inspect-market-query / open-maintenance-page / rollback-market-query）
 .\.venv\Scripts\python.exe -m pip ...  # 无需新依赖；PyYAML 已在 requirements.txt
@@ -220,7 +221,7 @@ APPROVAL_TTL_SECONDS=1800      # 审批/执行窗口，60–86400
 APPROVAL_QUORUM=2              # 通过所需审批人数，1–3
 ```
 
-- 演示/业务账号：`users` 表；明文只写入 `deploy/demo_users.txt`（600，已 gitignore）；每次 `seed_users.py --demo` 会轮换三个账号密码；
+- 演示/业务账号：`users` 表；明文只写入 `deploy/demo_users.txt`（600，已 gitignore）；默认**固定密码**：`seed_users.py --demo` 与 `m3_prepare.sh` 会复用该文件已有密码，只在文件不存在时随机生成一次；需要轮换时显式 `--rotate`（或先编辑文件自定义密码再重跑）；
 - 管理员：沿用 `.env` 的 `ADMIN_USERNAME` / `ADMIN_PASSWORD_HASH`（`opsadmin`）；不再写 `users` 表；
 - 新增依赖：无（`PyYAML` 此前已随 M2 加入 `requirements.txt`）；
 - `Dockerfile` 增加 `COPY runbooks ./runbooks`；`docker-compose.yml` 增加 `APPROVAL_TTL_SECONDS` / `APPROVAL_QUORUM` 两个环境变量；无需新增服务。
@@ -246,11 +247,13 @@ git log --oneline -1
 ```bash
 docker compose up -d --build      # 重建 app/notifier 镜像（带 sql/003、runbooks/、seed_users.py）
 docker compose restart nginx      # app 重建后 nginx 需要重新解析 upstream，否则 502
-bash scripts/m3_prepare.sh        # 迁移 003 + 生成演示账号 + 拷回 deploy/demo_users.txt
-cat deploy/demo_users.txt         # 查看 oncall / approver1 / approver2 的随机密码（勿外发）
+bash scripts/m3_prepare.sh        # 迁移 003 + 复用/生成演示账号（默认不轮换）+ 拷回 deploy/demo_users.txt
+cat deploy/demo_users.txt         # 查看 oncall / approver1 / approver2 的固定密码（勿外发）
 ```
 
 > 顺序很重要：`m3_prepare.sh` 在 **app 容器内** 执行 `migrate.py` 与 `seed_users.py`，旧镜像没有 003 与 seed 脚本，必须先 `up -d --build`。
+>
+> **固定演示密码**：`deploy/demo_users.txt` 是演示账号密码的唯一来源。想自定义一组固定密码：先把该文件改成 `oncall=...`、`approver1=...`、`approver2=...` 三行（每行 ≥12 位，避免空格/引号），再执行 `bash scripts/m3_prepare.sh`；之后无论重跑多少次都复用同一组、不会轮换。需要重新随机：`bash scripts/m3_prepare.sh --rotate`（会覆盖该文件，先备份旧值）。
 
 ### 10.3 端到端验收（约 1–2 分钟）
 
@@ -263,7 +266,7 @@ python3 scripts/smoke_m3.py
 
 ### 10.4 浏览器验收（人工 / 截图）
 
-准备：`cat deploy/demo_users.txt` 拿三个演示账号；管理员 `opsadmin` 用既有密码。建议按下面顺序截 4–6 张图存 `docs/evidence/ui/cloud-m3/`：
+准备：`cat deploy/demo_users.txt` 拿三个演示账号（固定密码；`m3_prepare.sh` 默认复用、不轮换）；管理员 `opsadmin` 用既有密码。建议按下面顺序截 4–6 张图存 `docs/evidence/ui/cloud-m3/`：
 
 1. **管理员 `opsadmin` 登录**：`/approvals` → 变更冻结窗口 → 日期保持今天 → 模式选「不冻结」→ 填备注（如「M3 验收：临时放开执行窗口」）→ 写入覆盖；顶部 chip 变为「不冻结」；
 2. **值班员 `oncall` 登录**：值班台可见冻结 chip、待审批横幅（若已有计划）、导航徽标；点开一条 `open` 事故 → 「可执行预案」3 张卡 → 对「回滚行情查询服务到上一版本」点「生成处置计划 dry-run」→ 计划页（爆炸半径、步骤、验证、回滚）→ 点「提交四眼审批」→ 状态「待审批 0/2」；
@@ -311,7 +314,7 @@ git checkout d7b29cc -- . 2>/dev/null || true   # 或 git reset --hard d7b29cc �
 | `m3_prepare.sh` 报 `No such file or directory: scripts/seed_users.py` 或迁移只显示 001/002 | 在旧镜像上执行了脚本；先 `docker compose up -d --build` 再重跑 |
 | `m3_prepare.sh` 报 `No module named app` | 在仓库根 `/opt/dutyflow` 外执行；脚本自身会 `cd` 到仓库根，确认 `.env` 存在 |
 | 页面 502 | app 重建后未重启 nginx；`docker compose restart nginx` |
-| 登录演示账号 401 | `m3_prepare.sh` 每次轮换密码；重新 `cat deploy/demo_users.txt`；确认 `seed_users.py --list` 中账号 `ACTIVE=yes` |
+| 登录演示账号 401 | 以当前 `deploy/demo_users.txt` 为准（`m3_prepare.sh` 默认复用、不轮换；若手动改密或执行过 `--rotate`，以最新文件为准）；确认 `seed_users.py --list` 中账号 `ACTIVE=yes` |
 | 提交审批返回 409 `break_glass_reason_required` / 执行返回 409 `freeze_blocked` | 当前处于交易时段（或人工全天冻结）：提交审批时填写「BREAK-GLASS 原因」，或管理员在 `/approvals` 设「不冻结」；执行时等待解冻 / 由管理员放开覆盖，或重新提交带 break-glass 原因的计划 |
 | 审批按钮不可见/403 `self_approval_forbidden` | 发起人/生成人不能审批自己的计划；换另一名审批人（或管理员） |
 | 409 `duplicate_approval` | 同一审批人只能投一票 |

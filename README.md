@@ -79,9 +79,9 @@ DutyFlow 把**验证结果当作发布与处置的闸门**，把**Runbook 当作
 
 - 健康检查：`/healthz`、`/readyz`（数据库 + 去重存储）；
 - `scripts/smoke_m1.py`：登录 + 建单/去重/审计链 10 步；`scripts/smoke_m2.py`：默认 12 步（真实延迟注入 → 告警 → 建单 → API/表单处置 → 告警恢复 → 通知落库 → 审计）；`scripts/smoke_m3.py`：14 步（角色登录、冻结窗口、生成 dry-run 计划、四眼审批、break-glass、角色边界、审计链、清除覆盖、登出重放拦截）；
-- `scripts/seed_users.py`：创建/重置演示角色账号（`--demo` 轮换密码写 `deploy/demo_users.txt`，600 权限、已 gitignore）；`scripts/validate_runbooks.py`：校验预案并输出 `sha256`；`scripts/m3_prepare.sh`：云端迁移 + 生成演示账号 + 拷回凭据文件；
+- `scripts/seed_users.py`：创建/重置演示角色账号（`--demo` 默认复用 `deploy/demo_users.txt` 中已有密码，保持固定；文件不存在才随机生成；`--rotate` 才轮换；600 权限、已 gitignore）；`scripts/validate_runbooks.py`：校验预案并输出 `sha256`；`scripts/m3_prepare.sh`：云端迁移 + 复用/生成演示账号 + 拷回凭据文件（默认不轮换）；
 - `scripts/set_admin_password.py`：生成/重置管理员密码；`scripts/m2_prepare.sh`：从 `.env` 派生 Alertmanager token 文件；`scripts/migrate.py`：迁移记账（001/002/003）；`scripts/m2_trigger_latency.py`：注入延迟并压测 `/quote`；`scripts/send_test_alert.sh`：手工模拟告警；
-- 自动化测试：`pytest` 48 passed（M1/M1.5 15 + M2 24 + M3 9）。
+- 自动化测试：`pytest` 51 passed（M1/M1.5 15 + M2 24 + M3 9 + 演示凭据固定性 3）。
 
 > 尚未实现（按路线图推进）：K8s/Nginx 真实执行器与执行结果回写（M4）、事故回放与复盘导出（M5）、K8s 部署、真实 IM 通知、Grafana/Loki（M6 可选）。
 
@@ -163,7 +163,7 @@ python3 scripts/set_admin_password.py --username opsadmin --write-env
 bash scripts/m2_prepare.sh                 # 从 .env 的 WEBHOOK_TOKEN 生成 Alertmanager token 文件（600）
 docker compose up -d --build               # 9 个服务；首次拉取 prometheus/alertmanager 可能较慢
 docker compose restart nginx               # app 重建后重新解析 upstream，避免 502
-bash scripts/m3_prepare.sh                 # 迁移 001/002/003 + 生成演示账号 + 拷回 deploy/demo_users.txt
+bash scripts/m3_prepare.sh                 # 迁移 001/002/003 + 复用/生成演示账号（默认不轮换）+ 拷回 deploy/demo_users.txt
 docker compose ps
 curl -sS http://127.0.0.1:8080/healthz
 curl -sS http://127.0.0.1:8080/readyz
@@ -172,7 +172,7 @@ python3 scripts/smoke_m2.py               # 交互输入登录密码；约 2–4
 python3 scripts/smoke_m3.py               # 交互输入管理员密码；约 1–2 分钟；输出 M3 SMOKE PASSED
 ```
 
-若主机没有 `python3`，可在 app 容器内执行同一脚本（镜像已包含 `scripts/`）：`docker compose exec -e BASE_URL=http://127.0.0.1:8000 app python scripts/smoke_m1.py`（`smoke_m2.py` 需要访问宿主机 9102 触发延迟，`smoke_m3.py` 需要读取宿主机 `deploy/demo_users.txt`，建议在宿主机运行）。演示账号 `oncall / approver1 / approver2` 的随机密码在 `deploy/demo_users.txt`（600 权限、已 gitignore，勿提交/外发）。
+若主机没有 `python3`，可在 app 容器内执行同一脚本（镜像已包含 `scripts/`）：`docker compose exec -e BASE_URL=http://127.0.0.1:8000 app python scripts/smoke_m1.py`（`smoke_m2.py` 需要访问宿主机 9102 触发延迟，`smoke_m3.py` 需要读取宿主机 `deploy/demo_users.txt`，建议在宿主机运行）。演示账号 `oncall / approver1 / approver2` 的密码在 `deploy/demo_users.txt`（600 权限、已 gitignore，勿提交/外发）；首次生成后默认**固定不变**，重跑 `m3_prepare.sh` / `seed_users.py --demo` 会复用已有密码，只有显式 `--rotate` 才轮换（想自定义固定密码：把该文件改成 `用户名=密码` 三行后再跑一次 `seed_users.py --demo`）。
 
 **从 M2 升级（已有 `/opt/dutyflow` 与 `.env`）**：
 
@@ -185,10 +185,12 @@ git merge --ff-only FETCH_HEAD
 docker compose up -d --build      # 重建 app/notifier 镜像（带 sql/003、runbooks/、seed_users.py）
 docker compose restart nginx      # app 重建后必须重启 nginx
 docker compose exec app python scripts/migrate.py   # 或直接 bash scripts/m3_prepare.sh（含迁移）
-bash scripts/m3_prepare.sh        # 迁移 003 + 生成演示账号 + 拷回 deploy/demo_users.txt
+bash scripts/m3_prepare.sh        # 迁移 003 + 复用/生成演示账号（默认不轮换）+ 拷回 deploy/demo_users.txt
 python3 scripts/smoke_m3.py
 ```
 
+> **演示账号密码**：默认复用 `/opt/dutyflow/deploy/demo_users.txt` 中已有值，重跑 `m3_prepare.sh` 不会轮换；想改成自己的固定密码，先把该文件写成 `oncall=...`、`approver1=...`、`approver2=...` 三行（每行 ≥12 位），再 `bash scripts/m3_prepare.sh` 即写入数据库并保持固定。
+>
 > **顺序很重要**：`m3_prepare.sh` 在 app 容器内执行 `migrate.py` 与 `seed_users.py`，旧镜像里没有 003 与 seed 脚本，必须先 `up -d --build`。若改了 `WEBHOOK_TOKEN`，或 alertmanager 启动早于 token 文件生成：`docker compose up -d --force-recreate app alertmanager && docker compose restart nginx`。完整步骤、排障、证据归档与回滚见 [docs/M3-RUNBOOK-APPROVAL.md](docs/M3-RUNBOOK-APPROVAL.md) 第 10–11 节与 [docs/M2-ALERT-ACTION.md](docs/M2-ALERT-ACTION.md) 第 9 节。
 
 **从 M1.5 及更早版本升级**：先按 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md) 第 6 节设置管理员凭据，再按 [docs/M2-ALERT-ACTION.md](docs/M2-ALERT-ACTION.md) 第 9 节升到 M2，最后按上面的 M2 → M3 步骤执行。
@@ -222,6 +224,7 @@ copy .env.example .env
 #           MESSAGING_BACKEND=memory、COOKIE_SECURE=false、WEBHOOK_TOKEN=dev-webhook-token-local
 .\.venv\Scripts\python.exe scripts\set_admin_password.py --username opsadmin --write-env
 .\.venv\Scripts\python.exe scripts\init_db.py
+# 默认复用 deploy\demo_users.txt 中已有密码（第一次随机生成；想自定义固定密码：先把该文件写成 用户名=密码 三行再运行；--rotate 才轮换）
 .\.venv\Scripts\python.exe scripts\seed_users.py --demo --out deploy\demo_users.txt
 .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
 # 另开一个终端：
@@ -232,16 +235,16 @@ $env:DUTYFLOW_ADMIN_PASSWORD='<你刚设置的登录密码>'
 .\.venv\Scripts\python.exe scripts\smoke_m3.py --demo-users deploy\demo_users.txt
 ```
 
-说明：SQLite + `memory` 去重/会话/事件总线只用于无 Docker 时跑通界面与状态机；**Redis 去重与会话、MySQL 建表与迁移、Nginx 入口、Prometheus/Alertmanager 真实告警链路、RabbitMQ 通知必须在 Docker Compose 环境验收**（`smoke_m2.py` 默认模式会调用真实 `m2_trigger_latency.py` 并等待真实告警）。`smoke_m3.py` 是纯状态机/HTTP 流程（不依赖真实告警），本地 SQLite 也能完整跑通 14 步；演示账号由 `seed_users.py --demo` 生成，密码在 `deploy/demo_users.txt`。`scripts/set_admin_password.py` 交互输入密码（不回显）；也可用 `--generate` 生成一个强密码。
+说明：SQLite + `memory` 去重/会话/事件总线只用于无 Docker 时跑通界面与状态机；**Redis 去重与会话、MySQL 建表与迁移、Nginx 入口、Prometheus/Alertmanager 真实告警链路、RabbitMQ 通知必须在 Docker Compose 环境验收**（`smoke_m2.py` 默认模式会调用真实 `m2_trigger_latency.py` 并等待真实告警）。`smoke_m3.py` 是纯状态机/HTTP 流程（不依赖真实告警），本地 SQLite 也能完整跑通 14 步；演示账号密码固定保存在 `deploy/demo_users.txt`（`seed_users.py --demo` / `m3_prepare.sh` 默认复用，不会每次轮换；`--rotate` 才轮换）。`scripts/set_admin_password.py` 交互输入密码（不回显）；也可用 `--generate` 生成一个强密码。
 
 ### 5.3 自动化测试
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
-# 2026-12-24（M3）：48 passed, 1 warning（StarletteDeprecationWarning: httpx → httpx2，可忽略）
+# 2026-12-25：51 passed, 1 warning（StarletteDeprecationWarning: httpx → httpx2，可忽略）
 ```
 
-测试环境：SQLite 临时库 + 内存去重/会话/事件总线 + 测试 token；覆盖建单/去重、webhook 401、resolved-only 忽略、不同告警组建两单、审计篡改检测、health/ready、登录/登出、匿名拦截与 401、`next` 站内校验、旧 Cookie 重放、登录登出审计、404 页、安全头与 CSP、静态资源缓存，M2 的状态机（ack/resolve/409/隐式确认/备注/actor 不可伪造/审计/事件）、告警恢复（更新告警、事件、审计、不自动关单、幂等）、通知消费幂等与坏消息处理、事件发布失败不影响业务、迁移脚本、演示服务接口与延迟注入，以及 M3 的 Runbook DSL 校验（非法动作/越界参数/必填验证与回滚/步骤 id 唯一）、冻结窗口（交易时段边界/周末/覆盖优先级）、计划生成与前置条件、四眼审批（自审禁止/重复投票/驳回/过期/break-glass）、角色 API 边界（403/409）、计划详情页与审批队列页面、审计与时间线事件。
+测试环境：SQLite 临时库 + 内存去重/会话/事件总线 + 测试 token；覆盖建单/去重、webhook 401、resolved-only 忽略、不同告警组建两单、审计篡改检测、health/ready、登录/登出、匿名拦截与 401、`next` 站内校验、旧 Cookie 重放、登录登出审计、404 页、安全头与 CSP、静态资源缓存，M2 的状态机（ack/resolve/409/隐式确认/备注/actor 不可伪造/审计/事件）、告警恢复（更新告警、事件、审计、不自动关单、幂等）、通知消费幂等与坏消息处理、事件发布失败不影响业务、迁移脚本、演示服务接口与延迟注入，以及 M3 的 Runbook DSL 校验（非法动作/越界参数/必填验证与回滚/步骤 id 唯一）、冻结窗口（交易时段边界/周末/覆盖优先级）、计划生成与前置条件、四眼审批（自审禁止/重复投票/驳回/过期/break-glass）、角色 API 边界（403/409）、计划详情页与审批队列页面、审计与时间线事件，以及演示凭据固定性（`--demo` 复用不轮换 / 自定义文件 / `--rotate` / 短密码拒绝）。
 
 ## 6. API 速览
 
@@ -306,7 +309,7 @@ DDL 见 [sql/001_init.sql](sql/001_init.sql)、[sql/002_m2_notifications.sql](sq
 - 本仓库只使用**合成/演示数据**，不接入真实交易、不接入实习单位网络，不使用实习单位任何数据或截图；`market-query-svc` 行情为随机合成；
 - `.env` 已被 `.gitignore` 忽略；公网部署前必须修改默认密码与 `WEBHOOK_TOKEN`；Alertmanager token 文件 `deploy/alertmanager/webhook_token` 由脚本派生、600 权限、已 gitignore；
 - 多角色登录（M1.5 / M3）：PBKDF2-HMAC-SHA256（600,000 迭代）密码哈希、Redis 服务端会话、`HttpOnly; SameSite=Lax` Cookie、登录/登出写审计链；会话解析时按 `users` 表核对角色与 `is_active`；明文密码不入库、不进 Git；
-- 演示/业务账号：明文只写入 `deploy/demo_users.txt`（600 权限、已 gitignore，`seed_users.py --demo` 每次轮换）；管理员 `opsadmin` 的密码哈希只放 `.env`；生产/公开演示前应改掉演示账号或删除该文件；
+- 演示/业务账号：明文只写入 `deploy/demo_users.txt`（600 权限、已 gitignore；`--demo` / `m3_prepare.sh` 默认复用固定密码、不轮换，`--rotate` 才轮换；公网演示的固定密码请自行换成不易猜的值，不要复用云主机/仓库/管理员密码）；管理员 `opsadmin` 的密码哈希只放 `.env`；生产/公开演示前应改掉演示账号或删除该文件；
 - 操作者身份只取自登录会话；`X-Actor` 请求头被忽略（`smoke_m2.py` 含伪造头测试）；
 - 当前公网为 `http://<IP>:8080`，`COOKIE_SECURE=false`；上 HTTPS 后改为 `true`；登录失败尚无速率限制/锁定，长期公网开放前建议在 Nginx 加 `limit_req` 或接入 WAF；
 - MySQL/Redis/RabbitMQ/Prometheus/Alertmanager/market-query-svc 端口只绑定 `127.0.0.1`（compose 内），公网只暴露 Nginx 的 8080；Prometheus/Alertmanager 无鉴权，故严禁直接暴露公网；
@@ -341,7 +344,7 @@ dutyflow/
 │   └── alertmanager/{alertmanager.yml,README.md}
 ├── sql/                      # 001_init.sql / 002_m2_notifications.sql / 003_m3_runbooks.sql
 ├── scripts/                  # smoke_m1.py / smoke_m2.py / smoke_m3.py / migrate.py / m2_prepare.sh / m3_prepare.sh / m2_trigger_latency.py / set_admin_password.py / seed_users.py / validate_runbooks.py / send_test_alert.sh / init_db.py
-├── tests/                    # pytest 测试（48 例）
+├── tests/                    # pytest 测试（51 例）
 ├── docs/                     # DAY1 / ROADMAP / M1.5-AUTH-UI / M2-ALERT-ACTION / M3-RUNBOOK-APPROVAL / 证据目录
 ├── docker-compose.yml        # 9 服务一键环境
 ├── Dockerfile
@@ -365,7 +368,7 @@ dutyflow/
 | M1 | 12/23–12/24 | 告警→事故→Redis 去重→审计链（已完成云端验收） | `smoke_m1.py` 通过；控制台可见；审计链可验 |
 | M1.5 | 12/23 | 单用户登录 + Redis 会话 + 登录/登出审计 + 值班台界面重做（已完成云端验收） | 未登录被拦；登录后可用；旧 Cookie 重放失效；`smoke_m1.py` 10 步通过；15 个测试通过 |
 | M2 | 12/23–12/24 | 真实 Alertmanager + 演示服务 + ack/resolve + MQ 通知（已完成云端验收） | 真实告警自动建单；状态流转；告警恢复不自动关单；重复通知只落一条；`smoke_m2.py` 12/12 通过；39 个测试通过 |
-| M3 | 12/24（提前完成） | Runbook DSL + dry-run + 多角色 RBAC + 四眼审批 + 交易时段冻结（本地已完成，待云上验收） | 无审批不能执行；自审批被拒；冻结时段被拒；全程审计；`smoke_m3.py` 14/14；48 个测试通过 |
+| M3 | 12/24（提前完成） | Runbook DSL + dry-run + 多角色 RBAC + 四眼审批 + 交易时段冻结（本地已完成，待云上验收） | 无审批不能执行；自审批被拒；冻结时段被拒；全程审计；`smoke_m3.py` 14/14；51 个测试通过 |
 | M4 | 12/25–1/10 | K8s/Nginx 真实执行器 + RBAC + 回滚 + 审计并发安全 | 一键回滚/维护页；执行后验证；失败回滚；审计链不分叉 |
 | M5 | 1/11–1/25 | 事故回放 + 复盘生成 + 证据导出 | 从事件/审计还原时间线；导出复盘包；篡改可发现 |
 | 缓冲 | 2/8–2/14 | 春节缓冲/收尾 | 只修不扩 |
