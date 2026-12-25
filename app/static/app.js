@@ -12,7 +12,9 @@
   var refreshBtn = document.querySelector("[data-refresh]");
   var lastSnapshot = null;
   var syncing = false;
-  var INTERVAL = 15000;
+  var INTERVAL = parseInt(body.getAttribute("data-watch-interval") || "", 10);
+  if (!INTERVAL || INTERVAL < 1000) INTERVAL = 15000;
+  var INTERVAL_LABEL = Math.round(INTERVAL / 1000) + "s";
 
   function pad2(n) {
     return n < 10 ? "0" + n : String(n);
@@ -73,7 +75,7 @@
       var key = JSON.stringify(data);
       if (lastSnapshot === null) {
         lastSnapshot = key;
-        setSyncState("", "已同步 " + clockLabel() + " · 15s");
+        setSyncState("", "已同步 " + clockLabel() + " · " + INTERVAL_LABEL);
         return;
       }
       if (key !== lastSnapshot) {
@@ -81,7 +83,7 @@
         window.location.reload();
         return;
       }
-      setSyncState("", "已同步 " + clockLabel() + " · 15s");
+      setSyncState("", "已同步 " + clockLabel() + " · " + INTERVAL_LABEL);
     }).catch(function (err) {
       if (err && err.message === "session expired") return;
       setSyncState("is-stale", "同步中断 · 点击刷新重试");
@@ -97,7 +99,7 @@
       if (syncText) syncText.textContent = "当前页 · 手动刷新";
       return;
     }
-    if (syncText) syncText.textContent = "自动同步 · 15s";
+    if (syncText) syncText.textContent = "自动同步 · " + INTERVAL_LABEL;
     checkForChanges(false);
     window.setInterval(function () {
       if (!document.hidden) checkForChanges(false);

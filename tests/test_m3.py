@@ -332,7 +332,12 @@ def test_runbook_library_and_four_eyes_api_flow(client, auth_client):
     assert data["approval_quorum"] == 2
     assert data["approval_ttl_seconds"] == 1800
     names = {item["name"] for item in data["runbooks"]}
-    assert names == {"rollback-market-query", "open-maintenance-page", "inspect-market-query"}
+    assert names == {
+        "rollback-market-query",
+        "open-maintenance-page",
+        "close-maintenance-page",
+        "inspect-market-query",
+    }
     rollback = next(item for item in data["runbooks"] if item["name"] == "rollback-market-query")
     assert rollback["risk"] == "high" and rollback["risk_label"] == "高风险"
     assert rollback["destructive"] is True and rollback["version"] == "1.0"
@@ -814,7 +819,7 @@ def test_pages_render_by_role_and_form_workflow(client, auth_client):
     assert execute.status_code == 303
     assert "notice=execution_requested" in execute.headers["location"]
     done_page = client.get(execute.headers["location"])
-    assert "执行请求已记录" in done_page.text and "等待 M4 执行器" in done_page.text
+    assert "执行请求已记录" in done_page.text and "等待执行器" in done_page.text
     with SessionLocal() as db:
         stored = db.get(RunbookRun, run_id)
         assert stored.status == "execution_requested"
@@ -902,6 +907,13 @@ def test_expiry_notice_on_page(client, auth_client):
     assert body["can"]["approve"] is False
     with SessionLocal() as db:
         assert db.get(RunbookRun, run_id).status == "expired"
-        assert db_actions(incident_id).count("runbook.expired") == 1
+        # 同一事务内查询：M4 起 SQLite 使用 BEGIN IMMEDIATE，持有写事务时不能再开第二个会话。
+        actions = [
+            row.action
+            for row in db.execute(
+                select(AuditLog).where(AuditLog.incident_id == incident_id).order_by(AuditLog.id.asc())
+            ).scalars()
+        ]
+    assert actions.count("runbook.expired") == 1
     stale_vote = client.post(f"/api/v1/runbook-runs/{run_id}/approve", json={})
     assert stale_vote.status_code == 409

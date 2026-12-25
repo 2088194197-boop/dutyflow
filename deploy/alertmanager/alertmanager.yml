@@ -1,4 +1,5 @@
-# DutyFlow M2：Alertmanager 将 HighLatency 告警经 compose 内的 Nginx 转发到 DutyFlow webhook。
+# DutyFlow M2/M4：Alertmanager 将 HighLatency 告警经 compose 内的 Nginx 转发到 DutyFlow webhook。
+# M4：group_by 增加 release，使 K8s 多版本/回滚产生的告警各自成组、各自建单（去重语义不变）。
 # webhook_token 由 scripts/m2_prepare.sh 从项目根 .env 的 WEBHOOK_TOKEN 生成，
 # 只读挂载于 /etc/alertmanager/webhook_token；本文件不包含任何真实 token。
 global:
@@ -9,6 +10,7 @@ route:
   group_by:
     - alertname
     - service
+    - release
   group_wait: 5s
   group_interval: 10s
   repeat_interval: 2m

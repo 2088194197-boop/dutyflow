@@ -482,7 +482,7 @@ def main(argv=None) -> int:
     location = _redirect_path(headers)
     check("notice=execution_requested" in location, "执行请求 notice 异常：%s" % location)
     _, done_page, _, _ = request("GET", location, cookie=oncall_cookie, accept="text/html")
-    for text in ("执行请求已记录", "等待 M4 执行器"):
+    for text in ("执行请求已记录", "等待执行器"):
         check(text in done_page, "执行请求页缺少：%s" % text)
     run = run_payload(oncall_cookie, run_id)
     check(run.get("status") == "execution_requested" and run.get("execution_requested_by") == "user:oncall",

@@ -38,6 +38,7 @@ ALLOWED_K8S_NAMESPACE = "dutyflow"
 ALLOWED_DEPLOYMENTS = ("market-query-svc",)
 ALLOWED_UPSTREAMS = ("market-query-svc",)
 ALLOWED_HTTP_PREFIXES = (
+    "http://market-entry/",
     "http://market-query-svc:9102/",
     "http://127.0.0.1:9102/",
     "http://app:8000/",
@@ -149,7 +150,13 @@ class RunbookStep(BaseModel):
                 raise ValueError(f"step {self.id}: unsupported deployment {deployment!r}")
             self.params = {"namespace": namespace, "deployment": deployment}
         elif action == "k8s.rollout_undo":
-            allowed = {"namespace", "deployment", "to_revision"}
+            allowed = {
+                "namespace",
+                "deployment",
+                "to_revision",
+                "wait_ready",
+                "wait_timeout_seconds",
+            }
             _reject_unknown(params, allowed, self.id)
             namespace = str(params.get("namespace", ALLOWED_K8S_NAMESPACE))
             deployment = str(params.get("deployment", "")).strip()
@@ -158,9 +165,21 @@ class RunbookStep(BaseModel):
             if deployment not in ALLOWED_DEPLOYMENTS:
                 raise ValueError(f"step {self.id}: unsupported deployment {deployment!r}")
             revision = str(params.get("to_revision", "previous")).strip()
-            if revision != "previous" and not revision.isdigit():
+            if revision != "previous" and not (revision.isascii() and revision.isdigit()):
                 raise ValueError(f"step {self.id}: to_revision must be 'previous' or a revision number")
-            self.params = {"namespace": namespace, "deployment": deployment, "to_revision": revision}
+            wait_ready = params.get("wait_ready", True)
+            if not isinstance(wait_ready, bool):
+                raise ValueError(f"step {self.id}: wait_ready must be a boolean")
+            wait_timeout = _int_param(
+                params, "wait_timeout_seconds", 30, 0, 120, self.id
+            )
+            self.params = {
+                "namespace": namespace,
+                "deployment": deployment,
+                "to_revision": revision,
+                "wait_ready": wait_ready,
+                "wait_timeout_seconds": wait_timeout,
+            }
         elif action == "nginx.enable_maintenance":
             allowed = {"upstream", "message"}
             _reject_unknown(params, allowed, self.id)
@@ -179,7 +198,7 @@ class RunbookStep(BaseModel):
                 raise ValueError(f"step {self.id}: unsupported nginx upstream {upstream!r}")
             self.params = {"upstream": upstream}
         elif action == "http.check":
-            allowed = {"url", "expect_status"}
+            allowed = {"url", "expect_status", "max_duration_ms", "attempts", "interval_ms"}
             _reject_unknown(params, allowed, self.id)
             url = str(params.get("url", "")).strip()
             if not url.startswith(ALLOWED_HTTP_PREFIXES):
@@ -189,7 +208,22 @@ class RunbookStep(BaseModel):
             raw_status = params.get("expect_status", 200)
             if isinstance(raw_status, bool) or not isinstance(raw_status, int) or not (100 <= raw_status <= 599):
                 raise ValueError(f"step {self.id}: expect_status must be an integer 100..599")
-            self.params = {"url": url, "expect_status": raw_status}
+            max_raw = params.get("max_duration_ms")
+            if max_raw is None:
+                max_duration_ms = None
+            elif isinstance(max_raw, bool) or not isinstance(max_raw, int) or not (50 <= max_raw <= 30000):
+                raise ValueError(f"step {self.id}: max_duration_ms must be an integer 50..30000 or omitted")
+            else:
+                max_duration_ms = max_raw
+            attempts = _int_param(params, "attempts", 1, 1, 10, self.id)
+            interval_ms = _int_param(params, "interval_ms", 500, 0, 5000, self.id)
+            self.params = {
+                "url": url,
+                "expect_status": raw_status,
+                "max_duration_ms": max_duration_ms,
+                "attempts": attempts,
+                "interval_ms": interval_ms,
+            }
         return self
 
 
@@ -240,11 +274,6 @@ class Runbook(BaseModel):
             if step.id in seen:
                 raise ValueError(f"duplicate step id: {step.id}")
             seen.append(step.id)
-        step_ids = {step.id for step in self.steps}
-        for step in self.rollback:
-            if step.action in MUTATING_ACTIONS and step.action == "k8s.rollout_undo" and "rollout_undo" not in step_ids:
-                # 回滚可以单独使用，但若引用 steps 则必须是已声明的步骤；这里只做 id 唯一性校验。
-                pass
         if self.destructive:
             if not self.verification:
                 raise ValueError("destructive runbooks must declare at least one verification step")
@@ -267,6 +296,20 @@ def _reject_unknown(params: Dict[str, Any], allowed: set, step_id: str) -> None:
     unknown = sorted(set(params) - allowed)
     if unknown:
         raise ValueError(f"step {step_id}: unknown params: {', '.join(unknown)}")
+
+
+def _int_param(
+    params: Dict[str, Any],
+    key: str,
+    default: int,
+    low: int,
+    high: int,
+    step_id: str,
+) -> int:
+    raw = params.get(key, default)
+    if isinstance(raw, bool) or not isinstance(raw, int) or not (low <= raw <= high):
+        raise ValueError(f"step {step_id}: {key} must be an integer {low}..{high}")
+    return raw
 
 
 @dataclass(frozen=True)

@@ -106,6 +106,18 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
 
 
+class AuditChainState(Base):
+    """审计链单行状态（M4 并发安全）：写入时锁这一行，保证链不分叉。"""
+
+    __tablename__ = "audit_chain_state"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    last_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    last_id: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    entries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
 class User(Base):
     """控制台账号（M3）：requester / approver / admin；环境管理员 opsadmin 不走本表。"""
 
@@ -158,6 +170,42 @@ class RunbookRun(Base):
     execution_requested_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     execution_note: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
     expired_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    # M4 执行器与验证回写
+    execution_started_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    execution_finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    execution_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    executed_by: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    execution_error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    verification_passed: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    rolled_back_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    rollback_reason: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+
+
+class RunbookRunStep(Base):
+    """执行器逐步落库：step / verify / rollback 三个阶段的每一步结果。"""
+
+    __tablename__ = "runbook_run_steps"
+    __table_args__ = (
+        UniqueConstraint("run_id", "phase", "seq", name="uk_runbook_run_steps_run_phase_seq"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("runbook_runs.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    phase: Mapped[str] = mapped_column(String(16), nullable=False, default="step")
+    step_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(128), nullable=False, default="")
+    action: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    target: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    params_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    result_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    duration_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    started_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
+    error: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
 
 class RunbookApproval(Base):

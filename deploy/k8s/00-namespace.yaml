@@ -1,0 +1,9 @@
+# DutyFlow M4 — K8s 命名空间
+# 所有 M4 资源都落在 dutyflow namespace；不触碰 kube-system / default。
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: dutyflow
+  labels:
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/managed-by: dutyflow-m4

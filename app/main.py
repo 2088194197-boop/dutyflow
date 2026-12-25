@@ -41,16 +41,22 @@ from .services.incident_actions import (
     resolve_incident,
 )
 from .services.runbook_workflow import (
+    HISTORY_STATUSES,
     RISK_LABELS,
     RISK_TONES,
     STATUS_APPROVED,
     STATUS_EXECUTION_REQUESTED,
+    STATUS_EXECUTING,
     STATUS_EXPIRED,
+    STATUS_FAILED,
     STATUS_LABELS,
     STATUS_PENDING_APPROVAL,
     STATUS_PLANNED,
     STATUS_REJECTED,
+    STATUS_ROLLED_BACK,
+    STATUS_SUCCEEDED,
     STATUS_TONES,
+    STATUS_VERIFYING,
     RunbookError,
     approve_run,
     evaluate_for_incident,
@@ -115,6 +121,11 @@ AUDIT_ACTION_LABELS = {
     "approval.approved": "审批通过",
     "approval.rejected": "审批驳回",
     "runbook.execution_requested": "请求执行",
+    "runbook.execution_started": "执行器开始执行",
+    "runbook.execution_succeeded": "执行完成并通过验证",
+    "runbook.execution_failed": "执行失败",
+    "runbook.rollback_started": "开始回滚止损",
+    "runbook.execution_rolled_back": "已自动回滚止损",
     "runbook.expired": "计划过期",
     "config.change_window_override": "设置冻结覆盖",
     "config.change_window_clear": "清除冻结覆盖",
@@ -131,6 +142,13 @@ EVENT_TYPE_LABELS = {
     "runbook_approved": "四眼审批通过",
     "runbook_rejected": "审批驳回",
     "runbook_execution_requested": "请求执行",
+    "runbook_execution_started": "开始执行",
+    "runbook_execution_succeeded": "执行完成",
+    "runbook_execution_failed": "执行失败",
+    "runbook_rollback_started": "开始回滚止损",
+    "runbook_rollback_succeeded": "回滚止损完成",
+    "runbook_rollback_failed": "回滚止损失败",
+    "runbook_execution_rolled_back": "已回滚止损",
     "runbook_expired": "计划过期",
 }
 NOTICE_MESSAGES = {
@@ -187,7 +205,7 @@ NOTICE_MESSAGES = {
     "execution_requested": {
         "tone": "ok",
         "title": "执行请求已记录",
-        "text": "计划进入待执行队列；M4 将接入 K8s / Nginx 执行器并回写验证结果。",
+        "text": "计划进入待执行队列；执行器将按已审批计划执行并回写验证结果，本页会自动刷新执行进度。",
     },
     "override_saved": {
         "tone": "ok",
@@ -297,7 +315,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="DutyFlow",
-    version="0.4.0",
+    version="0.5.0",
     description="面向金融值班的可执行 Runbook 与应急审计平台（M3：Runbook DSL、四眼审批、交易时段冻结）",
     lifespan=lifespan,
 )
@@ -1080,6 +1098,8 @@ def runbook_run_page(
             "audit_action_labels": AUDIT_ACTION_LABELS,
             "event_type_labels": EVENT_TYPE_LABELS,
             "notice": _notice(notice),
+            "watch_url": f"/api/v1/runbook-runs/{run.id}" if data.get("execution_active") else "",
+            "watch_interval": 3000,
         }
     )
     return templates.TemplateResponse(request=request, name="runbook_run.html", context=context)
@@ -1094,11 +1114,18 @@ def approvals_page(request: Request, notice: str = "", db: Session = Depends(get
     rows = [_run_view(db, principal, run) for run in all_runs]
     pending = [row for row in rows if row["status"] == STATUS_PENDING_APPROVAL]
     approved = [row for row in rows if row["status"] == STATUS_APPROVED]
-    history = [
+    queued = [
         row
         for row in rows
-        if row["status"] in (STATUS_REJECTED, STATUS_EXPIRED, STATUS_EXECUTION_REQUESTED)
-    ][:8]
+        if row["status"] in (STATUS_EXECUTION_REQUESTED, STATUS_EXECUTING, STATUS_VERIFYING)
+    ]
+    closed = [
+        row
+        for row in rows
+        if row["status"]
+        in (STATUS_REJECTED, STATUS_EXPIRED, STATUS_SUCCEEDED, STATUS_FAILED, STATUS_ROLLED_BACK)
+    ]
+    history = [row for row in rows if row["status"] in HISTORY_STATUSES][:12]
     overrides = list_overrides(db, days=14)
     context = _console_context(request, db)
     context.update(
@@ -1106,6 +1133,8 @@ def approvals_page(request: Request, notice: str = "", db: Session = Depends(get
             "active_nav": "approvals",
             "pending_runs": pending,
             "approved_runs": approved,
+            "queued_runs": queued,
+            "closed_runs": closed,
             "history_runs": history,
             "overrides": overrides,
             "override_modes": OVERRIDE_MODES,

@@ -21,7 +21,7 @@ steps:
   - id: s1
     title: 打开维护页
     action: nginx.enable_maintenance
-    description: 把行情查询入口切到维护页，立即止损
+    description: 把 Nginx 入口切到 503 维护页（由 ConfigMap + reloader 热加载），立即止损
     params:
       upstream: market-query-svc
       message: 行情服务临时维护中，请稍后重试
@@ -32,14 +32,18 @@ steps:
     params:
       url: http://market-query-svc:9102/healthz
       expect_status: 200
+      attempts: 3
+      interval_ms: 1000
 verification:
   - id: v1
-    title: 验证平台自身健康
+    title: 验证入口已切到 503 维护页
     action: http.check
-    description: 确认控制台与审计链不受维护页影响
+    description: 轮询 Nginx 入口，确认返回 503（reloader 生效最多约 2-5 秒）
     params:
-      url: http://app:8000/healthz
-      expect_status: 200
+      url: http://market-entry/
+      expect_status: 503
+      attempts: 5
+      interval_ms: 1000
   - id: v2
     title: 确认后端健康检查可访问
     action: http.check
@@ -47,6 +51,8 @@ verification:
     params:
       url: http://market-query-svc:9102/healthz
       expect_status: 200
+      attempts: 3
+      interval_ms: 1000
 rollback:
   - id: r1
     title: 关闭维护页恢复转发

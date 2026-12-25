@@ -455,6 +455,9 @@ def test_observability_configs_and_migration_assets():
     assert job["job_name"] == "market-query-svc"
     assert job["metrics_path"] == "/metrics"
     assert job["static_configs"][0]["targets"] == ["market-query-svc:9102"]
+    k8s_job = prometheus["scrape_configs"][1]
+    assert k8s_job["job_name"] == "market-query-k8s"
+    assert k8s_job["static_configs"][0]["targets"] == ["10.0.2.1:30002"]
 
     rules = yaml.safe_load((ROOT / "deploy/prometheus/alerts.yml").read_text(encoding="utf-8"))
     group = rules["groups"][0]
@@ -465,12 +468,13 @@ def test_observability_configs_and_migration_assets():
     assert alert["for"] == "15s"
     assert alert["expr"] == (
         'histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket'
-        '{job="market-query-svc"}[30s])) by (le)) > 0.8'
+        '{job=~"market-query-svc|market-query-k8s"}[30s])) by (le, release)) > 0.8'
     )
     assert alert["labels"] == {
         "severity": "critical",
         "service": "market-query-svc",
         "team": "dutyflow",
+        "release": "{{ $labels.release }}",
     }
     assert alert["annotations"]["summary"] == "行情查询接口 P99 延迟超过 800ms"
     assert "printf" in alert["annotations"]["description"]
@@ -479,7 +483,7 @@ def test_observability_configs_and_migration_assets():
     assert am["global"]["resolve_timeout"] == "1m"
     route = am["route"]
     assert route["receiver"] == "dutyflow-webhook"
-    assert route["group_by"] == ["alertname", "service"]
+    assert route["group_by"] == ["alertname", "service", "release"]
     assert route["group_wait"] == "5s"
     assert route["group_interval"] == "10s"
     assert route["repeat_interval"] == "2m"
@@ -520,5 +524,6 @@ def test_observability_configs_and_migration_assets():
         "001_init.sql",
         "002_m2_notifications.sql",
         "003_m3_runbooks.sql",
+        "004_m4_executor.sql",
     ]
     assert migrate.main(["--status"]) == 0

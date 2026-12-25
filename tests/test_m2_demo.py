@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parent.parent
 DEMO_APP = ROOT / "demo/market-query-svc/app.py"
-COUNT_RE = re.compile(r"^http_request_duration_seconds_count\s+([0-9.eE+-]+)$", re.MULTILINE)
+COUNT_RE = re.compile(r'^http_request_duration_seconds_count\{release="compose"\}\s+([0-9.eE+-]+)$', re.MULTILINE)
 
 
 def _load_demo():
@@ -40,18 +40,21 @@ def _count(client) -> int:
     metrics = client.get("/metrics")
     assert metrics.status_code == 200
     match = COUNT_RE.search(metrics.text)
-    assert match is not None, metrics.text[:500]
+    if match is None:
+        # Histogram 带 release 标签后，第一次 /quote 之前不会出现 count 序列。
+        return 0
     return int(float(match.group(1)))
 
 
 def test_healthz_and_quote_are_synthetic_and_decoupled(demo_client):
     health = demo_client.get("/healthz")
     assert health.status_code == 200
-    assert health.json() == {"status": "ok", "service": "market-query-svc"}
+    assert health.json() == {"status": "ok", "service": "market-query-svc", "version": "compose"}
 
     index = demo_client.get("/")
     assert index.status_code == 200
     assert index.json()["service"] == "market-query-svc"
+    assert index.json()["version"] == "compose"
 
     before = _count(demo_client)
     quote = demo_client.get("/quote?symbol=600519.SH")
@@ -127,6 +130,6 @@ def test_metrics_expose_histogram_buckets_for_alert_rule(demo_client):
     assert metrics.headers["content-type"].startswith("text/plain")
     text = metrics.text
     for le in ("0.05", "0.1", "0.25", "0.5", "0.75", "0.8", "0.9", "1.0", "1.5", "2.0", "3.0", "5.0", "+Inf"):
-        assert f'http_request_duration_seconds_bucket{{le="{le}"}}' in text, le
+        assert f'http_request_duration_seconds_bucket{{le="{le}",release="compose"}}' in text, le
     # /metrics 自身不 observe
     assert _count(demo_client) == before + 2

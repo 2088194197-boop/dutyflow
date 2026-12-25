@@ -17,6 +17,7 @@ os.environ["DEDUPE_BACKEND"] = "memory"
 os.environ["WEBHOOK_TOKEN"] = "test-token"
 os.environ["APP_ENV"] = "test"
 os.environ["MESSAGING_BACKEND"] = "memory"
+os.environ["LOCK_BACKEND"] = "memory"
 
 # 单用户登录：测试用 100k 次 PBKDF2（生产 600k）以缩短用例时间。
 from app.auth import hash_password  # noqa: E402
@@ -31,6 +32,8 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.db import Base, engine  # noqa: E402
 from app.dedupe import reset_dedupe_store  # noqa: E402
+from app.executors.base import reset_executors  # noqa: E402
+from app.executors.locks import reset_lock_store  # noqa: E402
 from app.main import app  # noqa: E402
 from app.messaging import get_event_publisher, reset_event_publisher  # noqa: E402
 from app.sessions import reset_session_store  # noqa: E402
@@ -43,6 +46,8 @@ def clean_database():
     reset_dedupe_store()
     reset_session_store()
     reset_event_publisher()
+    reset_lock_store()
+    reset_executors()
     yield
     # Windows 下 SQLAlchemy 连接池仍持有 SQLite 文件句柄，不能在 teardown 直接 unlink；
     # 下一个用例的 setup 会重新 drop_all/create_all，因此这里只清表、去重与会话 store。
@@ -50,6 +55,8 @@ def clean_database():
     reset_dedupe_store()
     reset_session_store()
     reset_event_publisher()
+    reset_lock_store()
+    reset_executors()
 
 
 @pytest.fixture

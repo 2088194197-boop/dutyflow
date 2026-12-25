@@ -1,0 +1,87 @@
+# DutyFlow M4 — 自动止损执行器 executor（runbook 执行引擎）
+# 说明：
+#   * 单副本 + Recreate：同一时刻只允许一个 executor 消费队列；跨副本互斥由 Redis 锁兜底，
+#     但 Recreate 能避免滚动更新期间新旧 pod 同时处理同一 run。
+#   * 以 SA dutyflow-executor 运行，权限见 10-rbac.yaml（仅 dutyflow ns 内 deployments get/patch、
+#     replicasets get/list、pods get/list、events list、configmaps get/patch 且仅 market-entry-conf）。
+#   * DATABASE_URL / REDIS_URL 由 Secret dutyflow-runtime 注入（不在 git 中；由 scripts/m4_k8s_prepare.sh
+#     从 /opt/dutyflow/.env 生成）。Secret 中的地址指向宿主机私网 IP 10.0.2.1（Compose 的 mysql/redis 绑定）。
+#   * hostAliases 把 app 解析到 10.0.2.1：契约预留（app 的 Compose nginx 在 10.0.2.1:8080，非 8000）；
+#     当前 runbook 的 http.check 只访问 market-query-svc:9102（集群 Service DNS）。
+#   * 不挂载任何 Secret 卷；不授予 secrets 读权限（RBAC 里没有 secrets）。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: executor
+  namespace: dutyflow
+  labels:
+    app: executor
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: dutyflow-executor
+    app.kubernetes.io/component: executor
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: executor
+  template:
+    metadata:
+      labels:
+        app: executor
+        app.kubernetes.io/part-of: dutyflow
+        app.kubernetes.io/name: dutyflow-executor
+        app.kubernetes.io/component: executor
+    spec:
+      serviceAccountName: dutyflow-executor
+      # 让 executor 内的 K8s client 能解析 app（契约要求；当前 runbook 不访问 app:8000）。
+      hostAliases:
+        - ip: 10.0.2.1
+          hostnames:
+            - app
+      containers:
+        - name: executor
+          image: dutyflow-app:local
+          imagePullPolicy: Never
+          command: ["python", "-m", "app.executors.worker", "--loop"]
+          env:
+            - name: APP_NAME
+              value: DutyFlow
+            - name: APP_ENV
+              value: prod
+            - name: LOG_LEVEL
+              value: INFO
+            - name: LOCK_BACKEND
+              value: redis
+            - name: EXECUTOR_POLL_SECONDS
+              value: "2"
+            - name: EXECUTOR_LOCK_TTL_SECONDS
+              value: "120"
+            - name: K8S_NAMESPACE
+              value: dutyflow
+            - name: NGINX_NAMESPACE
+              value: dutyflow
+            - name: NGINX_CONFIGMAP
+              value: market-entry-conf
+            - name: K8S_REQUEST_TIMEOUT_SECONDS
+              value: "10"
+            # Secret 由 scripts/m4_k8s_prepare.sh 生成（kubectl create secret），不进 git。
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dutyflow-runtime
+                  key: DATABASE_URL
+            - name: REDIS_URL
+              valueFrom:
+                secretKeyRef:
+                  name: dutyflow-runtime
+                  key: REDIS_URL
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi

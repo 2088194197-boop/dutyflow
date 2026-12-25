@@ -1,0 +1,73 @@
+name: close-maintenance-page
+title: 关闭维护页恢复行情查询入口
+version: "1.0"
+description: 在维护页已打开、后端恢复后，把 Nginx 入口切回正常转发，并验证入口与 /quote 均恢复；这是回滚失败自动止损后的恢复预案。
+risk: medium
+destructive: true
+service: market-query-svc
+preconditions:
+  - kind: service_in
+    values: [market-query-svc]
+    description: 仅对 market-query-svc 的入口生效
+  - kind: incident_not_resolved
+    description: 事故尚未恢复时才能关闭维护页恢复入口
+blast_radius:
+  services: [market-query-svc]
+  scope: 仅切换 Nginx 上游 market-query-svc 的转发开关，不改变后端 Deployment
+  user_impact: 维护页关闭后行情查询入口恢复转发；若后端仍异常，调用方会再次看到错误
+  data_risk: 无数据变更；不触碰数据库与 Redis
+  reversible: true
+steps:
+  - id: s1
+    title: 关闭维护页
+    action: nginx.disable_maintenance
+    description: 把 Nginx 入口切回正常转发（由 ConfigMap + reloader 热加载）
+    params:
+      upstream: market-query-svc
+  - id: s2
+    title: 确认入口恢复正常
+    action: http.check
+    description: 轮询 Nginx 入口，确认不再返回 503
+    params:
+      url: http://market-entry/
+      expect_status: 200
+      attempts: 5
+      interval_ms: 1000
+  - id: s3
+    title: 确认行情查询接口恢复
+    action: http.check
+    description: 确认 /quote 在 800ms 内返回 200
+    params:
+      url: http://market-query-svc:9102/quote?symbol=600519.SH
+      expect_status: 200
+      max_duration_ms: 800
+      attempts: 3
+      interval_ms: 1000
+verification:
+  - id: v1
+    title: 复核入口恢复正常
+    action: http.check
+    description: 再次确认 Nginx 入口返回 200
+    params:
+      url: http://market-entry/
+      expect_status: 200
+      attempts: 3
+      interval_ms: 1000
+  - id: v2
+    title: 复核 /quote 延迟恢复
+    action: http.check
+    description: 再次确认行情查询接口在 800ms 内返回 200
+    params:
+      url: http://market-query-svc:9102/quote?symbol=600519.SH
+      expect_status: 200
+      max_duration_ms: 800
+      attempts: 3
+      interval_ms: 1000
+rollback:
+  - id: r1
+    title: 恢复入口失败时重新打开维护页
+    action: nginx.enable_maintenance
+    description: 若入口或 /quote 验证失败，重新切回维护页止损
+    params:
+      upstream: market-query-svc
+      message: 行情服务维护中，请稍后重试

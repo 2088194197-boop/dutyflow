@@ -1,4 +1,4 @@
-# DutyFlow M2：Prometheus 抓取 market-query-svc，并加载 HighLatency 告警规则。
+# DutyFlow M2/M4：Prometheus 抓取 market-query-svc（Compose 演示面 + K8s 应用面），并加载 HighLatency 告警规则。
 # 预期挂载：/etc/prometheus/prometheus.yml、/etc/prometheus/alerts.yml。
 global:
   scrape_interval: 5s
@@ -19,3 +19,11 @@ scrape_configs:
     static_configs:
       - targets:
           - market-query-svc:9102
+  # M4：k3s 里真实运行的应用面（Service market-query-svc 的 NodePort 30002，绑在云主机私网 IP）。
+  # 仅云上存在；本地 Compose 无 k3s 时该 target 会显示 down，不影响 job market-query-svc 与 M2 回归。
+  # 30002 不对公网开放（安全组不放行），只给同机 Prometheus 抓取。
+  - job_name: market-query-k8s
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - 10.0.2.1:30002

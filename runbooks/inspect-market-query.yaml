@@ -39,6 +39,8 @@ steps:
     params:
       url: http://market-query-svc:9102/quote?symbol=600519.SH
       expect_status: 200
+      attempts: 3
+      interval_ms: 500
 verification:
   - id: v1
     title: 复核 /healthz

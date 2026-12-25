@@ -175,7 +175,7 @@
           <div><strong>四眼原则。</strong><p>高风险操作需 {{ quorum }} 名审批人通过；交易时段默认冻结，紧急放行必须写明 break-glass 原因。</p></div>
         </li>
       </ol>
-      <div class="note-foot"><span class="mono">M3</span> 四眼审批与交易时段冻结已接入：Runbook 计划 → 双人审批 → 执行请求；K8s / Nginx 执行器在 M4 接入。</div>
+        <div class="note-foot"><span class="mono">M4</span> 执行器与验证回滚已接入：计划 → 四眼审批 → 执行请求 → 执行器按快照执行并回写验证证据；验证失败会自动回滚止损，全过程写入审计链。</div>
     </section>
   </div>
 

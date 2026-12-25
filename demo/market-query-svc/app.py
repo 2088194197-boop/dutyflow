@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import os
 import random
 import time
 import urllib.parse
@@ -22,7 +23,24 @@ SERVICE_NAME = "market-query-svc"
 DEFAULT_SYMBOL = "600519.SH"
 LATENCY_MIN_MS = 0
 LATENCY_MAX_MS = 5000
-DEFAULT_LATENCY_MS = 0
+
+
+def _env_int(name: str, default: int, low: int, high: int) -> int:
+    """读取整数环境变量并夹到 [low, high]；缺失或非法时回退默认值。"""
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = int(raw, 10)
+    except ValueError:
+        return default
+    return max(low, min(high, value))
+
+
+# 发版标识：K8s 每次发布/回滚会改 Deployment env，Prometheus 按 release 区分告警组。
+APP_VERSION = (os.getenv("APP_VERSION") or "compose").strip() or "compose"
+# 启动时默认延迟（毫秒）：本地 Compose 默认 0；故障演练场景可在 K8s env 里设为 1200/1500。
+DEFAULT_LATENCY_MS = _env_int("DEFAULT_LATENCY_MS", 0, LATENCY_MIN_MS, LATENCY_MAX_MS)
 
 # 已知标的的合成基准价；未知标的用 crc32 派生稳定的合成基准价，绝不请求外部行情。
 _SYNTHETIC_BASE_PRICES: dict[str, float] = {
@@ -34,11 +52,13 @@ _SYNTHETIC_BASE_PRICES: dict[str, float] = {
 # 模块级全局延迟（毫秒）：POST /admin/latency 修改，/quote 每次读取快照后 await asyncio.sleep。
 latency_ms: int = DEFAULT_LATENCY_MS
 
-# 不带标签的直方图；只观测 /quote 的处理耗时（包含注入的 sleep）。
+# 带 release 标签的直方图；只观测 /quote 的处理耗时（包含注入的 sleep）。
 # /healthz、/metrics、/admin/* 不调用 observe，因此不计入。
+# release 用于在多版本/回滚场景下让 Prometheus 告警按版本分组。
 REQUEST_DURATION_SECONDS = Histogram(
     "http_request_duration_seconds",
     "Synthetic /quote request duration in seconds, including injected latency.",
+    labelnames=("release",),
     buckets=(0.05, 0.1, 0.25, 0.5, 0.75, 0.8, 0.9, 1.0, 1.5, 2.0, 3.0, 5.0),
 )
 
@@ -133,6 +153,7 @@ async def index() -> dict[str, Any]:
     """服务说明（不计入直方图）。"""
     return {
         "service": SERVICE_NAME,
+        "version": APP_VERSION,
         "description": "合成行情演示服务：数据纯合成，不接真实行情、不访问外部网络。",
         "endpoints": {
             "healthz": "GET /healthz",
@@ -147,7 +168,7 @@ async def index() -> dict[str, Any]:
 @app.get("/healthz")
 async def healthz() -> dict[str, str]:
     """健康检查：不受延迟注入影响，不计入直方图。"""
-    return {"status": "ok", "service": SERVICE_NAME}
+    return {"status": "ok", "service": SERVICE_NAME, "version": APP_VERSION}
 
 
 @app.get("/quote")
@@ -162,7 +183,7 @@ async def quote(symbol: str = Query(default=DEFAULT_SYMBOL)) -> dict[str, Any]:
     quote_payload["as_of"] = _utc_now_iso()
     quote_payload["latency_ms"] = delay_ms
     # 在请求处理内计时并 observe：耗时包含注入的 sleep；只有 /quote 计入直方图。
-    REQUEST_DURATION_SECONDS.observe(time.perf_counter() - started)
+    REQUEST_DURATION_SECONDS.labels(release=APP_VERSION).observe(time.perf_counter() - started)
     return quote_payload
 
 

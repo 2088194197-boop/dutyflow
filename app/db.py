@@ -1,6 +1,6 @@
 from typing import Generator
 
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import get_settings
@@ -12,7 +12,8 @@ class Base(DeclarativeBase):
 
 _settings = get_settings()
 _connect_args = {}
-if _settings.database_url.startswith("sqlite"):
+_is_sqlite = _settings.database_url.startswith("sqlite")
+if _is_sqlite:
     # 测试使用 SQLite 文件；TestClient 会在不同线程里访问同一个连接。
     _connect_args = {"check_same_thread": False}
 
@@ -22,6 +23,26 @@ engine = create_engine(
     pool_recycle=3600,
     connect_args=_connect_args,
 )
+
+if _is_sqlite:
+    # M4 并发安全（本地/测试）：写事务串行化，避免审计链与执行器 CAS 互相踩踏。
+    # MySQL 生产环境由 InnoDB 行锁 + SELECT ... FOR UPDATE 保证；SQLite 没有行锁，
+    # 因此用 BEGIN IMMEDIATE 在事务开始时就拿写锁，并用 busy_timeout 排队等待。
+    @event.listens_for(engine, "connect")
+    def _sqlite_on_connect(dbapi_connection, connection_record):  # pragma: no cover - 驱动回调
+        dbapi_connection.isolation_level = None
+        cursor = dbapi_connection.cursor()
+        try:
+            cursor.execute("PRAGMA busy_timeout=15000")
+            cursor.execute("PRAGMA journal_mode=WAL")
+            cursor.execute("PRAGMA synchronous=NORMAL")
+        finally:
+            cursor.close()
+
+    @event.listens_for(engine, "begin")
+    def _sqlite_on_begin(conn):  # pragma: no cover - 驱动回调
+        conn.exec_driver_sql("BEGIN IMMEDIATE")
+
 SessionLocal = sessionmaker(
     bind=engine,
     autoflush=False,

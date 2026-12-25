@@ -1,0 +1,284 @@
+# DutyFlow M4 — 行情入口 market-entry（nginx + reloader）
+# 作用：对公网暴露 NodePort 30080；normal 模式反代 market-query-svc:9102，
+#       maintenance 模式返回 503 维护页（与行情服务自身故障解耦）。
+# 运行机制：
+#   * reloader 轮询 ConfigMap market-entry-conf（mode: normal|maintenance），
+#     把 mode-normal.conf / mode-maintenance.conf 写成 /etc/nginx/conf.d/mode.conf，
+#     把 maintenance.html 写到 /usr/share/nginx/html/maintenance.html，再对 nginx master 发 SIGHUP。
+#   * nginx 启动前等待 mode.conf 出现（reloader 首轮同步即写入，最多 ~2s），
+#     因此首次启动不会因 conf.d 为空而访问默认页。
+#   * shareProcessNamespace: true 让 reloader 能看到 nginx master 的 /proc 条目；
+#     /run/nginx 与 entry-conf/entry-html 两个 emptyDir 由两容器共享。
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: market-entry-conf
+  namespace: dutyflow
+  labels:
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: market-entry
+    app.kubernetes.io/component: market-entry
+data:
+  # 默认 normal：与行情服务正常时行为一致；executor 回滚/止损时 patch 成 maintenance。
+  mode: normal
+  nginx.conf: |
+    pid /run/nginx/nginx.pid;
+    worker_processes auto;
+
+    events {
+        worker_connections 1024;
+    }
+
+    http {
+        include /etc/nginx/mime.types;
+        access_log /dev/stdout;
+        error_log /dev/stderr;
+        include /etc/nginx/conf.d/*.conf;
+    }
+  mode-normal.conf: |
+    server {
+        listen 80;
+        server_name _;
+
+        location = /nginx-health {
+            access_log off;
+            return 200 "ok\n";
+        }
+
+        location / {
+            proxy_pass http://market-query-svc:9102;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_connect_timeout 3s;
+            proxy_read_timeout 10s;
+        }
+    }
+  mode-maintenance.conf: |
+    server {
+        listen 80;
+        server_name _;
+        root /usr/share/nginx/html;
+
+        location = /nginx-health {
+            access_log off;
+            return 200 "ok\n";
+        }
+
+        location = /maintenance.html {
+            internal;
+        }
+
+        location / {
+            default_type text/html;
+            return 503;
+        }
+
+        error_page 503 /maintenance.html;
+    }
+  # 默认维护页（executor 打开维护时会被 patch 覆盖成带事件信息的版本；关闭维护时恢复为 normal，
+  # 本页作为初始/兜底内容，也是 reloader 读取不到 maintenance.html 时的 FALLBACK）。
+  maintenance.html: |
+    <!DOCTYPE html>
+    <html lang="zh-CN">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>行情服务维护中 · DutyFlow</title>
+    <style>
+      :root { color-scheme: dark; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; min-height: 100%; }
+      body {
+        display: flex; align-items: center; justify-content: center;
+        padding: 24px; min-height: 100vh;
+        background-color: #0c1915;
+        background-image:
+          radial-gradient(900px 520px at 85% 8%, rgba(180, 101, 47, 0.18), transparent 62%),
+          linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+        background-size: auto, 44px 44px, 44px 44px;
+        color: #f3efe6;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .card {
+        width: min(580px, 100%);
+        padding: 36px 38px 30px;
+        background: #fbf9f4;
+        color: #17251f;
+        border: 1px solid rgba(180, 101, 47, 0.38);
+        border-radius: 14px;
+        box-shadow: 0 32px 90px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(12, 25, 21, 0.6);
+      }
+      .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 30px; }
+      .brand { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; letter-spacing: 0.16em; color: #5d6b64; text-transform: uppercase; }
+      .brand-mark { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 7px; background: #0c1915; color: #fbf9f4; font-size: 13px; font-weight: 700; letter-spacing: 0; }
+      .badge { display: inline-flex; align-items: center; gap: 7px; padding: 5px 10px; border-radius: 999px; background: rgba(180, 101, 47, 0.12); color: #8f4a1e; font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; }
+      .dot { width: 7px; height: 7px; border-radius: 50%; background: #b4652f; box-shadow: 0 0 0 3px rgba(180, 101, 47, 0.18); animation: pulse 1.8s ease-in-out infinite; }
+      @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+      .code { margin: 0 0 10px; font-size: 13px; font-weight: 700; letter-spacing: 0.2em; color: #b4652f; }
+      h1 { margin: 0 0 14px; font-size: clamp(26px, 5vw, 34px); line-height: 1.25; letter-spacing: -0.01em; color: #0c1915; }
+      .desc { margin: 0 0 26px; font-size: 15px; line-height: 1.8; color: #43524b; }
+      .rule { height: 1px; margin: 0 0 18px; background: linear-gradient(90deg, rgba(180, 101, 47, 0.55), rgba(180, 101, 47, 0.05)); }
+      .meta { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0 0 22px; font-size: 13px; line-height: 1.6; }
+      .meta dt { color: #7a8781; letter-spacing: 0.06em; }
+      .meta dd { margin: 0; color: #17251f; }
+      .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 24px; padding: 0; list-style: none; }
+      .chips li { padding: 4px 9px; border: 1px solid #d9d2c3; border-radius: 999px; font-size: 11px; letter-spacing: 0.08em; color: #5d6b64; background: #f4f0e7; }
+      .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; font-size: 11px; letter-spacing: 0.1em; color: #7a8781; }
+      .foot strong { color: #8f4a1e; font-weight: 700; }
+      @media (max-width: 520px) { .card { padding: 28px 22px 24px; } }
+    </style>
+    </head>
+    <body>
+      <main class="card" role="main" aria-labelledby="mt-title">
+        <div class="top">
+          <span class="brand"><span class="brand-mark" aria-hidden="true">D</span>DutyFlow <span aria-hidden="true">/</span> OPS LEDGER</span>
+          <span class="badge"><span class="dot" aria-hidden="true"></span>Maintenance</span>
+        </div>
+        <p class="code">503 · SERVICE UNAVAILABLE</p>
+        <h1 id="mt-title">行情服务维护中</h1>
+        <p class="desc">行情服务维护中，请稍后重试。系统正在执行自动止损流程，维护完成后本页面会自动恢复为行情入口，无需手动刷新或重新登录。</p>
+        <div class="rule" aria-hidden="true"></div>
+        <dl class="meta">
+          <dt>影响范围</dt><dd>行情查询入口（market-query-svc）短暂不可用，其余运维功能不受影响</dd>
+          <dt>当前状态</dt><dd>已自动切入维护页，并持续探测上游健康状态</dd>
+          <dt>恢复方式</dt><dd>上游健康检查通过后自动关闭维护页；如长时间未恢复，请查看告警与执行记录</dd>
+        </dl>
+        <ul class="chips" aria-label="流程">
+          <li>ALERT</li><li>INCIDENT</li><li>RUNBOOK</li><li>EXECUTION</li><li>EVIDENCE</li>
+        </ul>
+        <div class="foot">
+          <span>DutyFlow M4 · 自动止损维护页</span>
+          <strong>自动恢复中，请稍候</strong>
+        </div>
+      </main>
+    </body>
+    </html>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: market-entry
+  namespace: dutyflow
+  labels:
+    app: market-entry
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: market-entry
+    app.kubernetes.io/component: market-entry
+spec:
+  replicas: 1
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+  selector:
+    matchLabels:
+      app: market-entry
+  template:
+    metadata:
+      labels:
+        app: market-entry
+        app.kubernetes.io/part-of: dutyflow
+        app.kubernetes.io/name: market-entry
+        app.kubernetes.io/component: market-entry
+    spec:
+      serviceAccountName: market-entry
+      # reloader 需要看到 nginx master 进程（/proc）才能发 SIGHUP。
+      shareProcessNamespace: true
+      containers:
+        - name: nginx
+          image: nginx:1.27-alpine
+          imagePullPolicy: Never
+          # 等 reloader 写出 mode.conf 再启动；此时 nginx 直接读入有效配置，无需 SIGHUP。
+          command: ["sh", "-c", "while [ ! -f /etc/nginx/conf.d/mode.conf ]; do sleep 0.2; done; exec nginx -g 'daemon off;'"]
+          ports:
+            - name: http
+              containerPort: 80
+              protocol: TCP
+          readinessProbe:
+            httpGet:
+              path: /nginx-health
+              port: 80
+            initialDelaySeconds: 2
+            periodSeconds: 3
+          livenessProbe:
+            httpGet:
+              path: /nginx-health
+              port: 80
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          volumeMounts:
+            # 静态主配置，subPath 单文件挂载（不会被更新，符合预期）。
+            - name: entry-config
+              mountPath: /etc/nginx/nginx.conf
+              subPath: nginx.conf
+              readOnly: true
+            - name: entry-conf
+              mountPath: /etc/nginx/conf.d
+            - name: entry-html
+              mountPath: /usr/share/nginx/html
+            - name: nginx-run
+              mountPath: /run/nginx
+        - name: reloader
+          image: dutyflow-app:local
+          imagePullPolicy: Never
+          command: ["python", "-m", "app.executors.nginx_reloader"]
+          env:
+            - name: NGINX_NAMESPACE
+              value: dutyflow
+            - name: NGINX_CONFIGMAP
+              value: market-entry-conf
+            - name: NGINX_CONF_DIR
+              value: /etc/nginx/conf.d
+            - name: NGINX_HTML_DIR
+              value: /usr/share/nginx/html
+            - name: NGINX_PID_FILE
+              value: /run/nginx/nginx.pid
+            - name: RELOAD_INTERVAL_SECONDS
+              value: "2"
+            - name: LOG_LEVEL
+              value: INFO
+          volumeMounts:
+            - name: entry-conf
+              mountPath: /etc/nginx/conf.d
+            - name: entry-html
+              mountPath: /usr/share/nginx/html
+            - name: nginx-run
+              mountPath: /run/nginx
+      volumes:
+        - name: entry-config
+          configMap:
+            name: market-entry-conf
+            items:
+              - key: nginx.conf
+                path: nginx.conf
+        - name: entry-conf
+          emptyDir: {}
+        - name: entry-html
+          emptyDir: {}
+        - name: nginx-run
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: market-entry
+  namespace: dutyflow
+  labels:
+    app: market-entry
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: market-entry
+    app.kubernetes.io/component: market-entry
+spec:
+  type: NodePort
+  selector:
+    app: market-entry
+  ports:
+    - name: http
+      protocol: TCP
+      port: 80
+      targetPort: 80
+      nodePort: 30080

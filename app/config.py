@@ -48,6 +48,13 @@ class Settings:
     messaging_backend: str
     approval_ttl_seconds: int
     approval_quorum: int
+    lock_backend: str
+    executor_poll_seconds: int
+    executor_lock_ttl_seconds: int
+    k8s_namespace: str
+    nginx_namespace: str
+    nginx_configmap: str
+    k8s_request_timeout_seconds: int
 
 
 @lru_cache(maxsize=1)
@@ -75,4 +82,11 @@ def get_settings() -> Settings:
         messaging_backend=os.getenv("MESSAGING_BACKEND", "rabbitmq").strip().lower() or "rabbitmq",
         approval_ttl_seconds=_clamp(_env_int("APPROVAL_TTL_SECONDS", 1800), 60, 86400),
         approval_quorum=_clamp(_env_int("APPROVAL_QUORUM", 2), 1, 3),
+        lock_backend=os.getenv("LOCK_BACKEND", "redis").strip().lower() or "redis",
+        executor_poll_seconds=_clamp(_env_int("EXECUTOR_POLL_SECONDS", 2), 1, 30),
+        executor_lock_ttl_seconds=_clamp(_env_int("EXECUTOR_LOCK_TTL_SECONDS", 120), 30, 600),
+        k8s_namespace=os.getenv("K8S_NAMESPACE", "dutyflow").strip() or "dutyflow",
+        nginx_namespace=os.getenv("NGINX_NAMESPACE", "dutyflow").strip() or "dutyflow",
+        nginx_configmap=os.getenv("NGINX_CONFIGMAP", "market-entry-conf").strip() or "market-entry-conf",
+        k8s_request_timeout_seconds=_clamp(_env_int("K8S_REQUEST_TIMEOUT_SECONDS", 10), 2, 60),
     )

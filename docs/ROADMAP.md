@@ -197,9 +197,11 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 - 风险：认证/会话安全细节；时间被登录/模板拖慢；**不要做 OAuth/短信/复杂 RBAC**，本地账号 + 三种角色足够；Runbook DSL 先只支持 2 个动作（rollout undo、Nginx 维护页）。
 - 砍单顺序：先砍 break-glass 的 UI（保留 API/配置）→ 再砍审批过期自动失效（保留手动过期）；四眼、自审批禁止、冻结硬门禁不能砍。
 
-### M4｜K8s/Nginx 真实执行器、RBAC 与并发安全（12/25–1/10，约 38h）
+### M4｜K8s/Nginx 真实执行器、RBAC 与并发安全（12/25–1/5，约 38h；本地已完成，云上待验收）
 
 **目标**：审批通过后真的能止损，并且**只能**在爆炸半径内、可验证、可回滚、审计不分叉。
+
+**状态（2026-12-25，本地）**：代码、测试（**129 passed**）、本地页面（14 张 `m4-*.png`）与云端脚本已完成并通过本地验证；**云上 k3s 安装、`smoke_m4.py` 10 步与云截图待验收**（记录将写入 `docs/evidence/M4-cloud-acceptance.md`）。**实际采用「回退路线 + 简化」**：Compose 控制面（app/nginx/notifier/MySQL/Redis/RabbitMQ/Prometheus/Alertmanager/演示版 market-query-svc）不动，云上单节点 k3s 只跑执行面（`market-query-svc` NodePort 30002、`market-entry`（Nginx + reloader）NodePort 30080、`executor` 单副本 Recreate）；MySQL/Redis 由 Compose 绑 `10.0.2.1` 私网供执行器访问；`runbook_run_steps` 已建；`audit_chain_state` 单行 + `SELECT ... FOR UPDATE`（20 并发压测）；`http.check` 增加 `max_duration_ms`/`attempts`/`interval_ms`；新增 `close-maintenance-page` 预案（共 4 个）；本地 kubeadm 多节点与 StatefulSet 未使用（按砍单顺序）；详见 [M4-EXECUTOR.md](M4-EXECUTOR.md) 与 [M4-K3S-INSTALL.md](M4-K3S-INSTALL.md)。
 
 - 部署路线：
   - **主路线（公网演示）**：阿里云主机装单节点 **k3s**（`--disable traefik`，用自带 Nginx）；MySQL/Redis/RabbitMQ 用 StatefulSet + k3s `local-path` PVC；DutyFlow、`market-query-svc`、Nginx 用 Deployment/Service；Nginx 用 NodePort 8080（或 hostPort）。
@@ -271,11 +273,11 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 | 证据 | 内容 | 阶段 |
 | --- | --- | --- |
 | 架构图 | M1 Compose 与 M4 K8s 各一张 | M1/M4 |
-| 截图 | 登录页、事故台、事故详情、404、移动端（M1.5 已存 `docs/evidence/ui/`）；M2 处置态（open/acked/resolved、移动端）已存 `docs/evidence/ui/m2-*.png`；M3 预案库、计划详情（待审批/已通过冻结）、审批队列（审批人/管理员/移动端）已存 `docs/evidence/ui/m3-*.png`；云端 M3 12 张验收截图与 `capture-report.json` 已存 `docs/evidence/ui/cloud-m3/`；回放页、Grafana（可选） | M1–M6 |
+| 截图 | 登录页、事故台、事故详情、404、移动端（M1.5 已存 `docs/evidence/ui/`）；M2 处置态已存 `docs/evidence/ui/m2-*.png`；M3 预案库/计划详情/审批队列已存 `docs/evidence/ui/m3-*.png`；云端 M3 12 张验收截图与 `capture-report.json` 已存 `docs/evidence/ui/cloud-m3/`；**M4 执行页（已完成/已自动回滚止损/执行失败/待执行/已通过但冻结/待审批）、审批队列（审批人/管理员/移动端）、控制台、预案库、事故详情、移动端共 14 张已存 `docs/evidence/ui/m4-*.png`**；云端 M4 截图（待验收后存 `docs/evidence/ui/cloud-m4/`）；回放页、Grafana（可选） | M1–M6 |
 | 终端输出 | `smoke_m1.py`、`pytest`、`docker compose ps`、`kubectl get pods`、`audit/verify` | 各阶段 |
 | 录屏 | 5–8 分钟完整演示 | M6 |
 | 复盘样例 | 一次演练事故的 Markdown/JSON 证据包 | M5 |
-| 文档 | README、ROADMAP、DAY1、M1.5-AUTH-UI、M2-ALERT-ACTION、M3-RUNBOOK-APPROVAL、POSTMORTEM_SAMPLE | 全程 |
+| 文档 | README、ROADMAP、DAY1、TECH-STACK、M1.5-AUTH-UI、M2-ALERT-ACTION、M3-RUNBOOK-APPROVAL、M4-EXECUTOR、M4-K3S-INSTALL、POSTMORTEM_SAMPLE | 全程 |
 | 简历 | 3–4 条 bullet + 项目一页纸 | M6 |
 
 ## 6. 主要难点与风险
@@ -383,4 +385,6 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 5. ~~云端浏览器人工验收与截图回传~~ **已完成（2026-12-24 10:05 CST）**：控制台 5 条事故（全部 5 / 待处置 2 / 处理中 1 / 已恢复 2）、`INC-20261224-CB249B` 闭环 + 「告警恢复」、旧事故 `#3` 走通「确认接手 → 处理中」；4 张截图存 `docs/evidence/ui/cloud-m2/` 并已补入验收记录第 3.2 节；
 6. ~~M3 本地实现与验证~~ **已完成（2026-12-24）**：多角色 RBAC、Runbook DSL + 3 个预案、dry-run 计划（快照+sha256）、四眼审批（自审禁止/一人一票/30 分钟窗口/驳回/过期）、交易时段冻结 + 人工覆盖 + break-glass、`/runbooks` `/approvals` `/runbook-runs/{id}` 页面与移动端适配；`pytest` 48 passed、本地 `smoke_m3.py` 14/14、11 张 `m3-*.png` 截图审阅通过；文档 `docs/M3-RUNBOOK-APPROVAL.md`；
 7. ~~M3 云主机部署与验收~~ **已完成（2026-12-25）**：云上 `931597f`（含固定演示凭据与双眼睛修复）；用户完成 9 步人工验收；助手自动重放 12 步并留存 12 张截图 `docs/evidence/ui/cloud-m3/`；审计链 entries=115、冻结覆盖已清、待审批 0；记录见 [evidence/M3-cloud-acceptance.md](evidence/M3-cloud-acceptance.md)；`M3-*` 终端证据 7 个文件（`M3-smoke.txt`、`M3-compose-ps.txt`、`M3-healthz.json`、`M3-readyz.json`、`M3-runbooks-validate.txt`、`M3-users.txt`、`M3-app-log.txt`）已回传归档；
-8. **M4（下一步）**：K8s/Nginx 真实执行器、RBAC、执行结果回写与审计并发安全（先读 ROADMAP M4 与 M3 文档第 13 节；消费 `runbook_runs` 中 `execution_requested` 的计划；云上 k3s 主路线 + 本地 3 节点 kubeadm 验证）；
+8. ~~M4 本地实现与验证~~ **已完成（2026-12-25）**：执行器（`app/executors/`：engine/worker/k8s/nginx/nginx_reloader/httpcheck/locks）、4 个预案（新增 `close-maintenance-page`）、K8s manifests 与 RBAC、`sql/004`、`audit_chain_state` 并发审计、`http.check` 门槛/重试、失败自动回滚演练；`pytest` **129 passed**、`smoke_m4.py` 已写（10 步，待云上真跑）、14 张 `m4-*.png` 审阅通过；文档 `docs/M4-EXECUTOR.md`、`docs/M4-K3S-INSTALL.md`；
+9. **M4 云上部署与验收（下一步）**：按 [M4-K3S-INSTALL.md](M4-K3S-INSTALL.md) 第 4 节：拉代码 → `.env` 加 `DUTYFLOW_DATA_BIND=10.0.2.1` → `docker compose up -d --build` + `restart nginx` + `up -d mysql redis` → `migrate.py`（含 004）→ 安全组放行 30080 → `m4_k3s_install.sh` → `m4_k8s_prepare.sh` → `smoke_m4.py 2>&1 | tee docs/evidence/M4-smoke.txt` → 浏览器 6 条验收/截图（`docs/evidence/ui/cloud-m4/`）→ 证据归档（`M4-*`）→ 写 `docs/evidence/M4-cloud-acceptance.md` 并更新 README/ROADMAP；
+10. **M5（之后）**：事故回放、复盘生成与证据导出（1/11–1/25）；

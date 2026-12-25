@@ -1,15 +1,18 @@
-# DutyFlow M2 告警规则：/quote 的 P99 延迟（含注入延迟）持续 15s 超过 0.8s 时触发 HighLatency。
+# DutyFlow M2/M4 告警规则：/quote 的 P99 延迟（含注入延迟）持续 15s 超过 0.8s 时触发 HighLatency。
+# M4：同时覆盖 Compose 演示面（market-query-svc）与 k3s 应用面（market-query-k8s）；
+# 按 release 分组——每次 K8s 发布/回滚改 APP_VERSION 后，Prometheus 会生成独立告警组与事故。
 groups:
   - name: dutyflow-alerts
     interval: 5s
     rules:
       - alert: HighLatency
-        expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{job="market-query-svc"}[30s])) by (le)) > 0.8
+        expr: histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket{job=~"market-query-svc|market-query-k8s"}[30s])) by (le, release)) > 0.8
         for: 15s
         labels:
           severity: critical
           service: market-query-svc
           team: dutyflow
+          release: '{{ $labels.release }}'
         annotations:
           summary: 行情查询接口 P99 延迟超过 800ms
           description: '行情查询接口 P99 延迟当前为 {{ printf "%.2f" $value }} 秒，已超过阈值 0.8 秒，请检查 market-query-svc。'

@@ -227,7 +227,7 @@
     </ul>
   </div>
   {% endif %}
-  <div class="note-foot"><span class="mono">M3</span> 生成计划只做 dry-run 快照，不改变线上状态；破坏性预案需 {{ quorum }} 名审批人通过、且避开交易时段冻结窗口后才能请求执行，K8s / Nginx 执行器在 M4 接入。</div>
+<div class="note-foot"><span class="mono">M4</span> 生成计划只做 dry-run 快照，不改变线上状态；破坏性预案需 {{ quorum }} 名审批人通过（四眼审批）、且避开交易时段冻结窗口后才能请求执行；执行由 M4 执行器按审批时固化的步骤完成并回写验证证据。</div>
 </section>
 
 <div class="detail-grid">

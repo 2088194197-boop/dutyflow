@@ -1,0 +1,118 @@
+# DutyFlow M4 — 最小权限 RBAC
+# 设计边界（契约）：
+#   * 只授予 dutyflow namespace 内的 Role（不用 ClusterRole / ClusterRoleBinding）。
+#   * 禁止 secrets（任何 verb）、禁止 pods/exec、禁止 delete、禁止 pods/log。
+#   * ConfigMap 写权限仅限 resourceNames: [market-entry-conf]（nginx 维护页开关）。
+#   * 不授予 cluster-admin。
+# 说明：核心 K8s 动作由 dutyflow-executor 承担：
+#   - apps/deployments get/patch        （市场行情服务回滚）
+#   - apps/replicasets get/list         （按 revision 找到上一个 ReplicaSet）
+#   - core/configmaps get/patch         （仅 market-entry-conf；改 mode + maintenance.html）
+#   - core/pods get/list                （诊断用，代码当前未调用，按契约保留）
+#   - core/events list                  （可选，诊断用，按契约保留）
+# market-entry 的 reloader 只读 ConfigMap，单独用 market-entry SA + market-entry-reader Role。
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dutyflow-executor
+  namespace: dutyflow
+  labels:
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: dutyflow-executor
+    app.kubernetes.io/component: executor
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: dutyflow-executor
+  namespace: dutyflow
+  labels:
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: dutyflow-executor
+    app.kubernetes.io/component: executor
+rules:
+  # 只读 pod 状态（诊断/证据采集）；不给 logs/exec/portforward/delete。
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  # 行情服务滚动更新与回滚：读 Deployment、patch Deployment。
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "patch"]
+  # 按 revision 查找回滚目标 ReplicaSet（get 便于直接读单个 RS，list 用于筛选）。
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list"]
+  # 仅允许改 market-entry-conf 这一个 ConfigMap；不得读写其他 ConfigMap，更不能读 Secret。
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["market-entry-conf"]
+    verbs: ["get", "patch"]
+  # 只读事件（诊断用，可选；按契约保留）。
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: dutyflow-executor
+  namespace: dutyflow
+  labels:
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: dutyflow-executor
+    app.kubernetes.io/component: executor
+subjects:
+  - kind: ServiceAccount
+    name: dutyflow-executor
+    namespace: dutyflow
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: dutyflow-executor
+---
+# market-entry 的 reloader 只需要读 market-entry-conf；与 executor 权限完全隔离。
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: market-entry
+  namespace: dutyflow
+  labels:
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: market-entry
+    app.kubernetes.io/component: market-entry
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: market-entry-reader
+  namespace: dutyflow
+  labels:
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: market-entry
+    app.kubernetes.io/component: market-entry
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["market-entry-conf"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: market-entry-reader
+  namespace: dutyflow
+  labels:
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: market-entry
+    app.kubernetes.io/component: market-entry
+subjects:
+  - kind: ServiceAccount
+    name: market-entry
+    namespace: dutyflow
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: market-entry-reader

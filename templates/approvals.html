@@ -3,8 +3,8 @@
 {% block title %}审批队列 · DutyFlow{% endblock %}
 {% block crumb %}<span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-current">审批队列</span>{% endblock %}
 {% block content %}
-{% set requested_count = history_runs|selectattr("status", "equalto", "execution_requested")|list|length %}
-{% set closed_count = history_runs|selectattr("status", "in", ["rejected", "expired"])|list|length %}
+{% set queued_count = queued_runs|length %}
+{% set closed_count = closed_runs|length %}
 <div class="page-head">
   <div class="page-head-main">
     <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>RUNBOOK APPROVALS <span class="eyebrow-slash">/</span> 审批队列</p>
@@ -52,15 +52,15 @@
   </div>
   <div class="stat">
     <span class="stat-index mono">03</span>
-    <span class="stat-label">已请求执行 <span class="mono">QUEUED</span></span>
-    <span class="stat-value mono">{{ requested_count }}</span>
-    <span class="stat-foot">等待 M4 执行器消费</span>
+    <span class="stat-label">执行队列 <span class="mono">QUEUED</span></span>
+    <span class="stat-value mono">{{ queued_count }}</span>
+    <span class="stat-foot">排队 · 执行中 · 验证中</span>
   </div>
   <div class="stat">
     <span class="stat-index mono">04</span>
-    <span class="stat-label">驳回 / 过期 <span class="mono">CLOSED</span></span>
+    <span class="stat-label">已终结 <span class="mono">CLOSED</span></span>
     <span class="stat-value mono">{{ closed_count }}</span>
-    <span class="stat-foot">保留在历史记录中</span>
+    <span class="stat-foot">驳回 · 过期 · 完成 · 失败 · 回滚</span>
   </div>
 </section>
 
@@ -150,7 +150,7 @@
       {% else %}
       <div class="empty-inline">{{ icon("lock", 16) }}<span>当前没有等待审批的处置计划。值班员在事故页生成计划并提交审批后会出现在这里。</span></div>
       {% endif %}
-      <div class="note-foot"><span class="mono">M3</span> 审批人需在 <span class="mono">/runbook-runs/{{ '{id}' }}</span> 计划页投票；同一审批人重复投票返回 409，发起人自审返回 403。</div>
+      <div class="note-foot"><span class="mono">M4</span> 审批人需在 <span class="mono">/runbook-runs/{{ '{id}' }}</span> 计划页投票；同一审批人重复投票返回 409，发起人自审返回 403。执行器只领取 <span class="mono">execution_requested</span> 且未过期的计划。</div>
     </section>
 
     <section class="panel" aria-labelledby="approved-heading">
@@ -239,7 +239,11 @@
               </td>
               <td class="cell-status"><span class="tag tag--tone-{{ run.status_tone }}"><span class="tag-dot" aria-hidden="true"></span>{{ run.status_label }}</span></td>
               <td class="cell-actor mono">
-                {% if run.status == "execution_requested" %}
+                {% if run.status in ["executing", "verifying"] %}
+                {{ run.executed_by or run.execution_requested_by }}<span class="cell-sub">{{ (run.execution_started_at or run.execution_requested_at)|iso_dt }} UTC</span>
+                {% elif run.status in ["succeeded", "failed", "rolled_back"] %}
+                {{ run.executed_by or run.execution_requested_by }}<span class="cell-sub">{{ (run.execution_finished_at or run.execution_started_at or run.execution_requested_at)|iso_dt }} UTC</span>
+                {% elif run.status == "execution_requested" %}
                 {{ run.execution_requested_by }}<span class="cell-sub">{{ run.execution_requested_at|iso_dt }} UTC</span>
                 {% elif run.status == "rejected" %}
                 {{ run.rejected_by }}<span class="cell-sub">{{ run.rejected_at|iso_dt }} UTC</span>
@@ -250,7 +254,11 @@
               <td class="cell-note">
                 {% if run.status == "rejected" %}{{ run.reject_reason or "未填写驳回原因" }}
                 {% elif run.status == "expired" %}{% if run.approved_at %}执行窗口超时{% else %}审批窗口超时{% endif %}
-                {% else %}{{ run.execution_note or "等待 M4 执行器处理" }}{% endif %}
+                {% elif run.status == "succeeded" %}执行完成并通过验证
+                {% elif run.status == "failed" %}{{ (run.execution_error or "执行失败")|truncate(72, true, "…") }}
+                {% elif run.status == "rolled_back" %}验证失败，已自动回滚：{{ (run.rollback_reason or "见执行记录")|truncate(56, true, "…") }}
+                {% elif run.status in ["executing", "verifying"] %}执行器处理中
+                {% else %}{{ run.execution_note or "等待执行器领取" }}{% endif %}
               </td>
               <td class="cell-go"><span class="row-go" aria-hidden="true">{{ icon("arrow-right", 16) }}</span></td>
             </tr>
@@ -259,7 +267,7 @@
         </table>
       </div>
       {% else %}
-      <div class="empty-inline">{{ icon("clock", 16) }}<span>还没有驳回、过期或已请求执行的历史计划。</span></div>
+      <div class="empty-inline">{{ icon("clock", 16) }}<span>还没有驳回、过期、完成、失败或已回滚的历史计划。</span></div>
       {% endif %}
     </section>
   </div>
@@ -369,7 +377,7 @@
           <div><strong>冻结靠覆盖与 break-glass。</strong><p>交易时段默认冻结破坏性预案；管理员可按日期覆盖，紧急放行必须在提交审批时写明原因。</p></div>
         </li>
       </ol>
-      <div class="note-foot"><span class="mono">M3</span> 冻结覆盖、审批与执行请求都会写入审计链；执行器与验证回写在 M4 接入。</div>
+      <div class="note-foot"><span class="mono">M4</span> 冻结覆盖、审批、执行请求、执行与验证回写都会写入审计链；执行器只按已审批快照与动作白名单执行，越界动作会被拒绝。</div>
     </section>
   </aside>
 </div>

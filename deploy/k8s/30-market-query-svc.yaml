@@ -1,0 +1,94 @@
+# DutyFlow M4 — 行情服务 market-query-svc（演示/被保护的业务服务）
+# 说明：
+#   * 副本数 1，RollingUpdate（maxUnavailable 0 / maxSurge 1）：更新期间先起新 pod 再停旧 pod，
+#     配合 readinessProbe /healthz 保证流量不落到未就绪实例。
+#   * revisionHistoryLimit: 10 → 保留足够历史 ReplicaSet，供 executor 的 rollout_undo 按 revision 回滚；
+#     修改容器 env（APP_VERSION / DEFAULT_LATENCY_MS）会生成新 revision（Deployment 默认行为）。
+#   * APP_VERSION / DEFAULT_LATENCY_MS 必须写成 env 字面值：executor 的 k8s.get_rollout 直接从
+#     Deployment 容器 env 读取这两个值做汇报；回滚/故障演示也用 kubectl set env 改它们。
+#   * 容器名与 Deployment 同名（market-query-svc）：k8s.get_rollout 优先按容器名匹配。
+#   * 端口 9102 仅集群内 + 本机 NodePort 30002；安全组不对外放行 30002（自检用 127.0.0.1:30002）。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: market-query-svc
+  namespace: dutyflow
+  labels:
+    app: market-query-svc
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: market-query-svc
+    app.kubernetes.io/component: market-query-svc
+spec:
+  replicas: 1
+  revisionHistoryLimit: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: market-query-svc
+  template:
+    metadata:
+      labels:
+        app: market-query-svc
+        app.kubernetes.io/part-of: dutyflow
+        app.kubernetes.io/name: market-query-svc
+        app.kubernetes.io/component: market-query-svc
+    spec:
+      containers:
+        - name: market-query-svc
+          image: dutyflow-market-query-svc:local
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 9102
+              protocol: TCP
+          env:
+            # 与 executor k8s.get_rollout 读取的 env 名一致；修改会触发新 revision。
+            - name: APP_VERSION
+              value: v1-good
+            - name: DEFAULT_LATENCY_MS
+              value: "0"
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 9102
+            initialDelaySeconds: 2
+            periodSeconds: 3
+            failureThreshold: 6
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 9102
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 96Mi
+            limits:
+              cpu: 400m
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: market-query-svc
+  namespace: dutyflow
+  labels:
+    app: market-query-svc
+    app.kubernetes.io/part-of: dutyflow
+    app.kubernetes.io/name: market-query-svc
+    app.kubernetes.io/component: market-query-svc
+spec:
+  type: NodePort
+  selector:
+    app: market-query-svc
+  ports:
+    - name: http
+      protocol: TCP
+      port: 9102
+      targetPort: 9102
+      nodePort: 30002

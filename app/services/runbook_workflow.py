@@ -1,9 +1,15 @@
-"""Runbook 申请 / 四眼审批 / 执行请求工作流（M3）。
+"""Runbook 申请 / 四眼审批 / 执行请求工作流（M3）+ M4 执行状态。
 
 状态机：
     planned ──request_approval──▶ pending_approval ──quorum 票通过──▶ approved ──execute_run──▶ execution_requested
-                                     │  └─reject_run──▶ rejected
-                                     └─超时──▶ expired          approved ──超时──▶ expired
+                                     │  └─reject_run──▶ rejected                          │  (M4 执行器 claim + 锁 + CAS)
+                                     └─超时──▶ expired          approved ──超时──▶ expired  ▼
+                                                                        executing ──▶ verifying ──▶ succeeded
+                                                                                        │              │
+                                                                                        └──(失败)──▶ rollback ──▶ rolled_back
+                                                                                                          └──▶ failed
+
+M3 只负责记录「执行请求」；M4 的 app/executors 负责真实执行并回写 executing/verifying/succeeded/failed/rolled_back。
 
 关键约束（均在服务层强制，API 与页面表单共用）：
 - 四眼原则：申请人/计划创建人不能审批自己的计划（即使管理员也不行）；
@@ -29,7 +35,7 @@ from sqlalchemy.orm import Session
 
 from ..audit import append_audit
 from ..config import get_settings
-from ..models import Alert, Incident, IncidentEvent, RunbookApproval, RunbookRun
+from ..models import Alert, Incident, IncidentEvent, RunbookApproval, RunbookRun, RunbookRunStep
 from ..runbooks import (
     ALLOWED_ACTIONS,
     ACTION_LABELS,
@@ -50,6 +56,11 @@ STATUS_APPROVED = "approved"
 STATUS_REJECTED = "rejected"
 STATUS_EXPIRED = "expired"
 STATUS_EXECUTION_REQUESTED = "execution_requested"
+STATUS_EXECUTING = "executing"
+STATUS_VERIFYING = "verifying"
+STATUS_SUCCEEDED = "succeeded"
+STATUS_FAILED = "failed"
+STATUS_ROLLED_BACK = "rolled_back"
 
 STATUS_LABELS = {
     STATUS_PLANNED: "已生成计划",
@@ -58,6 +69,11 @@ STATUS_LABELS = {
     STATUS_REJECTED: "已驳回",
     STATUS_EXPIRED: "已过期",
     STATUS_EXECUTION_REQUESTED: "已请求执行",
+    STATUS_EXECUTING: "执行中",
+    STATUS_VERIFYING: "验证中",
+    STATUS_SUCCEEDED: "已完成",
+    STATUS_FAILED: "执行失败",
+    STATUS_ROLLED_BACK: "已回滚止损",
 }
 STATUS_TONES = {
     STATUS_PLANNED: "neutral",
@@ -66,7 +82,40 @@ STATUS_TONES = {
     STATUS_REJECTED: "danger",
     STATUS_EXPIRED: "neutral",
     STATUS_EXECUTION_REQUESTED: "ok",
+    STATUS_EXECUTING: "warn",
+    STATUS_VERIFYING: "warn",
+    STATUS_SUCCEEDED: "ok",
+    STATUS_FAILED: "danger",
+    STATUS_ROLLED_BACK: "warn",
 }
+#: 执行器正在处理（页面可轮询）与已终结的状态集合
+EXECUTION_ACTIVE_STATUSES = (STATUS_EXECUTION_REQUESTED, STATUS_EXECUTING, STATUS_VERIFYING)
+TERMINAL_STATUSES = (STATUS_SUCCEEDED, STATUS_FAILED, STATUS_ROLLED_BACK)
+HISTORY_STATUSES = (
+    STATUS_REJECTED,
+    STATUS_EXPIRED,
+    STATUS_EXECUTION_REQUESTED,
+    STATUS_EXECUTING,
+    STATUS_VERIFYING,
+    STATUS_SUCCEEDED,
+    STATUS_FAILED,
+    STATUS_ROLLED_BACK,
+)
+STEP_STATUS_LABELS = {
+    "pending": "待执行",
+    "running": "执行中",
+    "succeeded": "已完成",
+    "failed": "失败",
+    "skipped": "已跳过",
+}
+STEP_STATUS_TONES = {
+    "pending": "neutral",
+    "running": "warn",
+    "succeeded": "ok",
+    "failed": "danger",
+    "skipped": "neutral",
+}
+PHASE_LABELS = {"step": "执行步骤", "verify": "验证步骤", "rollback": "回滚步骤"}
 RISK_LABELS = {"low": "低风险", "medium": "中风险", "high": "高风险"}
 RISK_TONES = {"low": "ok", "medium": "warn", "high": "danger"}
 NOTE_MAX_LEN = 300
@@ -135,7 +184,17 @@ def _get_incident(db: Session, incident_id: int) -> Incident:
 
 
 def _get_run(db: Session, run_id: int) -> RunbookRun:
-    run = db.get(RunbookRun, run_id)
+    """读取并锁定处置计划行（SELECT ... FOR UPDATE）。
+
+    所有会改状态的计划操作（提交审批 / 审批 / 驳回 / 请求执行）都经由本函数：
+    MySQL/InnoDB 下对 runbook_runs 行加排他锁，使并发审批、并发执行请求串行化；
+    SQLite 忽略 FOR UPDATE，由 app/db.py 的 BEGIN IMMEDIATE 在事务开始时串行化写事务。
+    """
+    run = (
+        db.execute(select(RunbookRun).where(RunbookRun.id == run_id).with_for_update())
+        .scalars()
+        .first()
+    )
     if run is None:
         raise RunbookError("runbook_run_not_found", "处置计划不存在。", 404)
     return run
@@ -290,7 +349,7 @@ def build_plan(
         "generated_at": _iso(now),
         "generated_by": actor,
         "mode": "dry-run",
-        "note": "dry-run 计划只描述将要执行的动作与影响范围；M3 仅记录执行请求，真实 K8s/Nginx 执行在 M4 接入。",
+        "note": "dry-run 计划只描述将要执行的动作与影响范围；审批通过并请求执行后，由 M4 执行器按步骤真实执行并回写证据。",
         "risk": runbook.risk,
         "destructive": runbook.destructive,
         "steps": [_step_plan(step) for step in runbook.steps],
@@ -338,7 +397,7 @@ def _expire_run(db: Session, run: RunbookRun, now: datetime) -> bool:
     deadline: Optional[datetime] = None
     if run.status == STATUS_PENDING_APPROVAL:
         phase, deadline = "approval", run.approval_expires_at
-    elif run.status == STATUS_APPROVED:
+    elif run.status in (STATUS_APPROVED, STATUS_EXECUTION_REQUESTED):
         phase, deadline = "execution", run.execution_expires_at
     if phase is None or deadline is None or now < deadline:
         return False
@@ -378,7 +437,9 @@ def expire_stale_runs(db: Session, *, now: Optional[datetime] = None) -> int:
     runs = list(
         db.execute(
             select(RunbookRun).where(
-                RunbookRun.status.in_([STATUS_PENDING_APPROVAL, STATUS_APPROVED])
+                RunbookRun.status.in_(
+                    [STATUS_PENDING_APPROVAL, STATUS_APPROVED, STATUS_EXECUTION_REQUESTED]
+                )
             )
         )
         .scalars()
@@ -806,7 +867,7 @@ def execute_run(
     ip: Optional[str] = None,
     now: Optional[datetime] = None,
 ) -> RunbookRun:
-    """记录执行请求（execution_requested）；真实执行器在 M4 接入。"""
+    """记录执行请求（execution_requested）；由 M4 执行器 worker 领取后真实执行。"""
     stamp = _stamp(now)
     run = _get_run(db, run_id)
     if run.status in (STATUS_PENDING_APPROVAL, STATUS_APPROVED) and _expire_run(db, run, stamp):
@@ -864,7 +925,7 @@ def execute_run(
             "execution_expires_at": _iso(run.execution_expires_at),
             "freeze_state": freeze_state,
             "freeze_reason_code": freeze_code,
-            "executor": "deferred-to-m4",
+            "executor": "k8s-executor",
             "ip": ip,
         },
     )
@@ -875,7 +936,7 @@ def execute_run(
         actor=actor[:64],
         message=(
             f"执行请求已记录 {run.run_no}：{actor} 请求执行「{run.runbook_title}」；"
-            "M4 将接入 K8s/Nginx 执行器并回写验证结果。"
+            "等待执行器消费执行请求，并按步骤回写执行与验证结果。"
         ),
         payload={
             "run_no": run.run_no,
@@ -949,6 +1010,16 @@ def run_to_dict(
         "execution_note": run.execution_note,
         "expired_at": _iso(run.expired_at),
         "updated_at": _iso(run.updated_at),
+        "execution_started_at": _iso(run.execution_started_at),
+        "execution_finished_at": _iso(run.execution_finished_at),
+        "execution_attempts": int(run.execution_attempts or 0),
+        "executed_by": run.executed_by,
+        "execution_error": run.execution_error,
+        "verification_passed": run.verification_passed,
+        "rolled_back_at": _iso(run.rolled_back_at),
+        "rollback_reason": run.rollback_reason,
+        "is_terminal": run.status in TERMINAL_STATUSES,
+        "execution_active": run.status in EXECUTION_ACTIVE_STATUSES,
         "quorum": quorum,
         "approved_count": approved,
         "pending_approvals": max(quorum - approved, 0),
@@ -965,6 +1036,42 @@ def run_to_dict(
             }
             for item in approvals
         ],
+    }
+    step_rows = (
+        db.execute(
+            select(RunbookRunStep)
+            .where(RunbookRunStep.run_id == run.id)
+            .order_by(RunbookRunStep.seq.asc())
+        )
+        .scalars()
+        .all()
+    )
+    data["steps"] = [
+        {
+            "id": item.id,
+            "seq": item.seq,
+            "phase": item.phase,
+            "phase_label": PHASE_LABELS.get(item.phase, item.phase),
+            "step_id": item.step_id,
+            "title": item.title,
+            "action": item.action,
+            "action_label": ACTION_LABELS.get(item.action, item.action),
+            "status": item.status,
+            "status_label": STEP_STATUS_LABELS.get(item.status, item.status),
+            "status_tone": STEP_STATUS_TONES.get(item.status, "neutral"),
+            "target": item.target,
+            "params": item.params_json or {},
+            "result": item.result_json,
+            "duration_ms": item.duration_ms,
+            "started_at": _iso(item.started_at),
+            "finished_at": _iso(item.finished_at),
+            "error": item.error,
+        }
+        for item in step_rows
+    ]
+    data["step_counts"] = {
+        status: sum(1 for item in step_rows if item.status == status)
+        for status in ("pending", "running", "succeeded", "failed", "skipped")
     }
     if include_snapshot:
         data["snapshot"] = run.snapshot_json

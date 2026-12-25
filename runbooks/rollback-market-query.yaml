@@ -36,6 +36,8 @@ steps:
       namespace: dutyflow
       deployment: market-query-svc
       to_revision: previous
+      wait_ready: true
+      wait_timeout_seconds: 30
   - id: s3
     title: 回滚后健康检查
     action: http.check
@@ -43,6 +45,8 @@ steps:
     params:
       url: http://market-query-svc:9102/healthz
       expect_status: 200
+      attempts: 3
+      interval_ms: 1000
 verification:
   - id: v1
     title: 验证 /healthz 恢复
@@ -51,13 +55,18 @@ verification:
     params:
       url: http://market-query-svc:9102/healthz
       expect_status: 200
+      attempts: 3
+      interval_ms: 1000
   - id: v2
     title: 验证 /quote 可查询
     action: http.check
-    description: 确认行情查询接口恢复返回 200
+    description: 确认行情查询接口在 800ms 内恢复返回 200（超过阈值视为回滚无效）
     params:
       url: http://market-query-svc:9102/quote?symbol=600519.SH
       expect_status: 200
+      max_duration_ms: 800
+      attempts: 3
+      interval_ms: 1000
 rollback:
   - id: r1
     title: 验证失败时打开 Nginx 维护页

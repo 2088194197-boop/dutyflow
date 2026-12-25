@@ -15,7 +15,9 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     ports:
-      - "127.0.0.1:3306:3306"
+      # M4：默认只绑本机回环；云上 k3s 的 executor 需要经私网 10.0.2.1 访问 MySQL，
+      # 在 .env 设 DUTYFLOW_DATA_BIND=10.0.2.1（安全组不放行 3306，仅 VPC 私网可达）。
+      - "${DUTYFLOW_DATA_BIND:-127.0.0.1}:3306:3306"
     volumes:
       - mysql_data:/var/lib/mysql
       - ./sql/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
@@ -32,7 +34,8 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      - "127.0.0.1:6379:6379"
+      # M4：同上，云上 executor 经 10.0.2.1:6379 访问 Redis（分布式锁 + 会话）；安全组不放行 6379。
+      - "${DUTYFLOW_DATA_BIND:-127.0.0.1}:6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:

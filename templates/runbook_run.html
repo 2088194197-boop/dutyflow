@@ -2,10 +2,12 @@
 {% from "_icons.html" import icon %}
 {% block title %}{{ run.run_no }} · 处置计划 · DutyFlow{% endblock %}
 {% block crumb %}<span class="crumb-sep" aria-hidden="true">/</span><a class="crumb-link" href="/runbooks">处置预案</a><span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-current mono">{{ run.run_no }}</span>{% endblock %}
+{% block body_attrs %}{% if watch_url %}data-watch-url="{{ watch_url }}" data-watch-interval="{{ watch_interval }}"{% endif %}{% endblock %}
 {% block content %}
 {% set st = run.status %}
-{% set approval_phase_done = st in ["pending_approval", "approved", "execution_requested", "rejected"] or (st == "expired" and run.requested_at) %}
-{% set quorum_done = st in ["approved", "execution_requested"] or (st == "expired" and run.approved_at) %}
+{% set exec_started = st in ["executing", "verifying", "succeeded", "failed", "rolled_back"] %}
+{% set approval_phase_done = st in ["pending_approval", "approved", "execution_requested", "executing", "verifying", "succeeded", "failed", "rolled_back", "rejected"] or (st == "expired" and run.requested_at) %}
+{% set quorum_done = st in ["approved", "execution_requested", "executing", "verifying", "succeeded", "failed", "rolled_back"] or (st == "expired" and run.approved_at) %}
 {% set quorum_failed = st == "rejected" or (st == "expired" and run.requested_at and not run.approved_at) %}
 <div class="detail-top">
   <div class="detail-top-left">
@@ -14,6 +16,7 @@
   </div>
   <div class="detail-actions">
     <a class="ghost-btn" href="/approvals">{{ icon("lock", 13) }}审批队列</a>
+    {% if watch_url %}<span class="exec-live" title="执行器处理中，本页每 3 秒自动刷新">{{ icon("refresh", 12) }}<span>执行器处理中 · 自动刷新</span></span>{% endif %}
     <button class="ghost-btn" type="button" data-refresh>{{ icon("refresh", 14) }}刷新本页</button>
     <a class="ghost-btn" href="/api/v1/runbook-runs/{{ run.id }}" target="_blank" rel="noopener">{{ icon("external", 13) }}原始 JSON</a>
   </div>
@@ -56,12 +59,12 @@
       </div>
       <div class="meta-cell">
         <span class="meta-label">关键时点</span>
-        <span class="meta-value mono">{% if run.approval_expires_at and st == 'pending_approval' %}审批截止 {{ run.approval_expires_at|iso_dt }} UTC{% elif run.execution_expires_at and st == 'approved' %}执行截止 {{ run.execution_expires_at|iso_dt }} UTC{% elif run.execution_requested_at %}请求执行 {{ run.execution_requested_at|iso_dt }} UTC{% else %}—{% endif %}</span>
+        <span class="meta-value mono">{% if run.execution_finished_at %}完成 {{ run.execution_finished_at|iso_dt }} UTC{% elif run.execution_started_at %}执行开始 {{ run.execution_started_at|iso_dt }} UTC{% elif run.approval_expires_at and st == 'pending_approval' %}审批截止 {{ run.approval_expires_at|iso_dt }} UTC{% elif run.execution_expires_at and st == 'approved' %}执行截止 {{ run.execution_expires_at|iso_dt }} UTC{% elif run.execution_requested_at %}请求执行 {{ run.execution_requested_at|iso_dt }} UTC{% else %}—{% endif %}</span>
       </div>
     </div>
   </div>
   <aside class="detail-aside" aria-label="计划状态">
-    <div class="lifecycle-card plan-state plan-state--{{ run.status_tone }}{% if st in ['rejected', 'expired'] %} is-closed{% endif %}">
+    <div class="lifecycle-card plan-state plan-state--{{ run.status_tone }}{% if st in ['rejected', 'expired', 'succeeded', 'failed', 'rolled_back'] %} is-closed{% endif %}">
       <div class="lifecycle-top">
         <span class="eyebrow">PLAN STATE</span>
         <span class="lifecycle-state plan-state-pill plan-state-pill--{{ run.status_tone }}">{{ run.status_label }}</span>
@@ -77,7 +80,22 @@
       <span class="lifecycle-note">四眼审批通过，等待值班员发起执行请求。</span>
       {% elif st == "execution_requested" %}
       <span class="lifecycle-time">待执行</span>
-      <span class="lifecycle-note">执行请求已记录；K8s / Nginx 执行器在 M4 接入。</span>
+      <span class="lifecycle-note">执行请求已入队，等待执行器领取并回写结果。</span>
+      {% elif st == "executing" %}
+      <span class="lifecycle-time">执行中</span>
+      <span class="lifecycle-note">执行器已接管，正按审批时固化的步骤逐项执行。</span>
+      {% elif st == "verifying" %}
+      <span class="lifecycle-time">验证中</span>
+      <span class="lifecycle-note">执行步骤已完成，正在核验健康检查与延迟阈值。</span>
+      {% elif st == "succeeded" %}
+      <span class="lifecycle-time">已完成</span>
+      <span class="lifecycle-note">执行与验证全部通过，证据已写入审计链；请到事故页确认止损并标记恢复。</span>
+      {% elif st == "failed" %}
+      <span class="lifecycle-time">执行失败</span>
+      <span class="lifecycle-note">执行或回滚止损失败，错误已写入审计链，请人工介入处置。</span>
+      {% elif st == "rolled_back" %}
+      <span class="lifecycle-time">已回滚止损</span>
+      <span class="lifecycle-note">验证未通过，执行器已自动运行回滚步骤止损；请人工确认服务状态。</span>
       {% elif st == "rejected" %}
       <span class="lifecycle-time">已驳回</span>
       <span class="lifecycle-note">计划未获通过，如需处置请重新生成计划。</span>
@@ -86,7 +104,11 @@
       <span class="lifecycle-note">超过审批或执行窗口，计划自动失效。</span>
       {% endif %}
       <div class="lifecycle-foot">
-        {% if run.expires_at and st in ["pending_approval", "approved"] %}
+        {% if watch_url %}
+        {{ icon("refresh", 13) }}<span>执行器处理中 · 本页每 3 秒自动刷新</span>
+        {% elif run.execution_finished_at %}
+        {{ icon("check", 13) }}<span>完成于 <span class="mono">{{ run.execution_finished_at|iso_dt }} UTC</span></span>
+        {% elif run.expires_at and st in ["pending_approval", "approved"] %}
         {{ icon("clock", 13) }}<span>窗口截止 <span class="mono">{{ run.expires_at|iso_dt }} UTC</span></span>
         {% elif run.approved_at %}
         {{ icon("check", 13) }}<span>通过于 <span class="mono">{{ run.approved_at|iso_dt }} UTC</span></span>
@@ -112,13 +134,13 @@
       <span class="pipe-mark" aria-hidden="true">{% if quorum_done %}{{ icon("check", 12) }}{% elif quorum_failed %}{{ icon("alert", 12) }}{% else %}3{% endif %}</span>
       <div><strong>四眼审批（{{ run.quorum }} 人）</strong><span>{% if quorum_done %}已通过 <span class="mono">{{ run.approved_count }}/{{ run.quorum }}</span>{% elif quorum_failed %}{% if st == 'rejected' %}被 {{ run.rejected_by }} 驳回{% else %}审批窗口超时{% endif %}{% elif st == 'pending_approval' %}已通过 <span class="mono">{{ run.approved_count }}/{{ run.quorum }}</span>，待其余审批人{% else %}需审批人角色投票{% endif %}</span></div>
     </li>
-    <li class="pipe-step{% if st == 'execution_requested' %} is-done{% elif st == 'approved' and not run.is_expired %} is-current{% elif st == 'expired' and run.approved_at %} is-fail{% elif st in ['approved'] and run.is_expired %} is-fail{% else %} is-todo{% endif %}">
-      <span class="pipe-mark" aria-hidden="true">{% if st == 'execution_requested' %}{{ icon("check", 12) }}{% elif st == 'expired' and run.approved_at %}{{ icon("alert", 12) }}{% else %}4{% endif %}</span>
+    <li class="pipe-step{% if run.execution_requested_at %} is-done{% elif st == 'approved' and not run.is_expired %} is-current{% elif st in ['approved', 'expired'] and run.is_expired and run.approved_at %} is-fail{% else %} is-todo{% endif %}">
+      <span class="pipe-mark" aria-hidden="true">{% if run.execution_requested_at %}{{ icon("check", 12) }}{% elif st in ['approved', 'expired'] and run.is_expired and run.approved_at %}{{ icon("alert", 12) }}{% else %}4{% endif %}</span>
       <div><strong>请求执行</strong><span>{% if run.execution_requested_at %}<span class="mono">{{ run.execution_requested_at|iso_dt }} UTC</span> · {{ run.execution_requested_by }}{% elif st == 'approved' %}已获准，等待值班员发起执行请求{% elif st == 'expired' and run.approved_at %}执行窗口超时{% else %}审批通过后开放{% endif %}</span></div>
     </li>
-    <li class="pipe-step{% if st == 'execution_requested' %} is-current{% else %} is-todo{% endif %}">
-      <span class="pipe-mark" aria-hidden="true">{{ icon("stack", 12) }}</span>
-      <div><strong>K8s / Nginx 执行与验证回写</strong><span>{% if st == 'execution_requested' %}等待 M4 执行器消费执行请求{% else %}M4 接入执行器{% endif %}</span></div>
+    <li class="pipe-step{% if st == 'succeeded' %} is-done{% elif st in ['execution_requested', 'executing', 'verifying'] %} is-current{% elif st in ['failed', 'rolled_back'] %} is-fail{% else %} is-todo{% endif %}">
+      <span class="pipe-mark" aria-hidden="true">{% if st == 'succeeded' %}{{ icon("check", 12) }}{% elif st in ['failed', 'rolled_back'] %}{{ icon("alert", 12) }}{% else %}{{ icon("stack", 12) }}{% endif %}</span>
+      <div><strong>K8s / Nginx 执行与验证回写</strong><span>{% if st == 'succeeded' %}已执行并通过验证 · <span class="mono">{{ run.execution_finished_at|iso_dt }} UTC</span>{% elif st == 'rolled_back' %}验证失败，已自动回滚止损 · <span class="mono">{{ run.rolled_back_at|iso_dt }} UTC</span>{% elif st == 'failed' %}执行失败 · <span class="mono">{{ run.execution_finished_at|iso_dt }} UTC</span>{% elif st == 'executing' %}执行中 · 第 <span class="mono">{{ run.execution_attempts }}</span> 次尝试{% elif st == 'verifying' %}验证中 · 正在核验健康与延迟阈值{% elif st == 'execution_requested' %}执行请求已入队，等待执行器领取{% else %}审批通过并请求执行后由执行器接管{% endif %}</span></div>
     </li>
   </ol>
 </section>
@@ -130,15 +152,25 @@
       {% if st == "planned" %}提交四眼审批
       {% elif st == "pending_approval" %}等待审批人投票
       {% elif st == "approved" %}{% if run.destructive and change_window and change_window.frozen and not run.break_glass %}审批已通过，等待解冻后执行{% else %}审批已通过，发起执行请求{% endif %}
-      {% elif st == "execution_requested" %}执行请求已记录
+      {% elif st == "execution_requested" %}执行请求已记录，等待执行器
+      {% elif st == "executing" %}执行器正在执行
+      {% elif st == "verifying" %}正在验证执行结果
+      {% elif st == "succeeded" %}执行完成，验证通过
+      {% elif st == "failed" %}执行失败，需人工介入
+      {% elif st == "rolled_back" %}验证失败，已自动回滚止损
       {% elif st == "rejected" %}计划已被驳回
       {% else %}计划已过期{% endif %}
     </h2>
     <p class="action-text">
       {% if st == "planned" %}提交后进入审批队列，需 {{ run.quorum }} 名审批人通过；审批窗口 {{ ttl_minutes }} 分钟。{% if run.destructive %}本预案为破坏性操作，交易时段默认冻结，冻结时提交必须写明 break-glass 原因。{% endif %}
       {% elif st == "pending_approval" %}已通过 {{ run.approved_count }}/{{ run.quorum }}。四眼原则：发起人不能审批自己的计划；同一审批人只能投一票。
-      {% elif st == "approved" %}{% if run.destructive and change_window and change_window.frozen and not run.break_glass %}四眼审批已通过，但当前处于「{{ change_window.label }}」，破坏性变更默认冻结；解冻后即可回到本页请求执行。{% else %}四眼审批已通过。请求执行只记录执行意图并写审计，真正的 K8s / Nginx 操作在 M4 接入。{% endif %}
-      {% elif st == "execution_requested" %}执行请求已写入审计链与时间线，M4 执行器接入后会回写执行结果与验证结论。
+      {% elif st == "approved" %}{% if run.destructive and change_window and change_window.frozen and not run.break_glass %}四眼审批已通过，但当前处于「{{ change_window.label }}」，破坏性变更默认冻结；解冻后即可回到本页请求执行。{% else %}四眼审批已通过。请求执行后，K8s / Nginx 执行器将按已审批计划真实执行并回写验证结果。{% endif %}
+      {% elif st == "execution_requested" %}执行请求已写入审计链与时间线；执行器会在数秒内领取并回写执行与验证结果，本页将自动刷新。
+      {% elif st == "executing" %}执行器已接管，正按审批时固化的步骤逐项执行；每一步的结果都会写入审计链与时间线，本页将自动刷新。
+      {% elif st == "verifying" %}执行步骤已完成，正在核验健康检查与延迟阈值；验证通过才会标记为完成，本页将自动刷新。
+      {% elif st == "succeeded" %}所有执行步骤与验证项全部通过，结果已写入审计链；请到事故页确认止损并标记恢复。
+      {% elif st == "failed" %}执行或回滚止损失败：{{ run.execution_error or "未记录原因" }}。证据已写入审计链，请人工介入处置。
+      {% elif st == "rolled_back" %}验证未通过，执行器已自动运行回滚步骤完成止损：{{ run.rollback_reason or "未记录原因" }}。请人工确认服务状态并决定是否重新处置。
       {% elif st == "rejected" %}驳回原因：{{ run.reject_reason or "未填写原因" }}。可回到事故页重新生成计划。
       {% else %}超过审批/执行窗口，计划已自动过期并写入审计。可回到事故页重新生成计划。{% endif %}
     </p>
@@ -146,6 +178,10 @@
       <span>当前操作者 <span class="mono">user:{{ user }}</span></span>
       <span class="meta-dot" aria-hidden="true"></span>
       <span>角色 <span class="action-state">{{ role_label }}</span></span>
+      {% if run.execution_attempts %}
+      <span class="meta-dot" aria-hidden="true"></span>
+      <span>执行尝试 <span class="mono">{{ run.execution_attempts }}</span> 次</span>
+      {% endif %}
       {% if change_window %}
       <span class="meta-dot" aria-hidden="true"></span>
       <span>冻结窗口 <span class="mono">{{ change_window.label }}</span></span>
@@ -212,7 +248,7 @@
       {% elif can.execute %}
       <form class="action-form" method="post" action="/runbook-runs/{{ run.id }}/execute">
         <label class="action-label" for="execute-note">执行说明 <span class="action-label-hint">可选 · 最多 300 字 · 写入审计</span></label>
-        <textarea class="action-note" id="execute-note" name="note" rows="2" maxlength="300" placeholder="例如：审批已完成，按计划发起执行请求，等待 M4 执行器处理。"></textarea>
+        <textarea class="action-note" id="execute-note" name="note" rows="2" maxlength="300" placeholder="例如：审批已完成，按计划发起执行请求，等待执行器处理。"></textarea>
         <div class="action-buttons">
           <button class="btn-primary action-btn" type="submit">{{ icon("check", 15) }}请求执行</button>
         </div>
@@ -223,10 +259,53 @@
 
     {% elif st == "execution_requested" %}
       <div class="action-closed">
+        <span class="action-closed-mark" aria-hidden="true">{{ icon("clock", 18) }}</span>
+        <div>
+          <strong>执行请求已记录 · 等待执行器领取</strong>
+          <span>请求人 <span class="mono">{{ run.execution_requested_by }}</span> · <span class="mono">{{ run.execution_requested_at|iso_dt }} UTC</span>{% if run.execution_note %} · 说明：{{ run.execution_note }}{% endif %} · 执行器通常数秒内领取，本页自动刷新。</span>
+        </div>
+      </div>
+    {% elif st == "executing" or st == "verifying" %}
+      {% set counts = run.step_counts %}
+      {% set done_n = counts.succeeded + counts.skipped %}
+      {% set total_n = counts.pending + counts.running + counts.succeeded + counts.failed + counts.skipped %}
+      <div class="exec-live-card">
+        <div class="exec-live-head">
+          <span class="exec-spinner" aria-hidden="true"></span>
+          <div>
+            <strong>{% if st == "executing" %}执行器正在执行{% else %}执行结果验证中{% endif %}</strong>
+            <span>开始于 <span class="mono">{{ run.execution_started_at|iso_dt if run.execution_started_at else "—" }} UTC</span> · 第 <span class="mono">{{ run.execution_attempts }}</span> 次尝试 · 每 3 秒自动刷新</span>
+          </div>
+        </div>
+        <div class="exec-progress" role="img" aria-label="步骤进度 {{ done_n }} / {{ total_n }}">
+          {% for s in run.steps %}
+          <span class="exec-seg exec-seg--{{ s.status }}" title="{{ s.title }} · {{ s.status_label }}"></span>
+          {% endfor %}
+        </div>
+        <div class="exec-progress-meta"><span>步骤进度 <span class="mono">{{ done_n }} / {{ total_n }}</span></span><span>{% if st == "verifying" %}执行步骤已完成，正在核验验证项{% else %}执行器回写中…{% endif %}</span></div>
+      </div>
+    {% elif st == "succeeded" %}
+      <div class="action-closed">
         <span class="action-closed-mark" aria-hidden="true">{{ icon("check", 18) }}</span>
         <div>
-          <strong>执行请求已记录 · 等待 M4 执行器</strong>
-          <span>请求人 <span class="mono">{{ run.execution_requested_by }}</span> · <span class="mono">{{ run.execution_requested_at|iso_dt }} UTC</span>{% if run.execution_note %} · 说明：{{ run.execution_note }}{% endif %}</span>
+          <strong>执行完成 · 验证通过</strong>
+          <span>开始于 <span class="mono">{{ run.execution_started_at|iso_dt if run.execution_started_at else "—" }} UTC</span> · 完成于 <span class="mono">{{ run.execution_finished_at|iso_dt if run.execution_finished_at else "—" }} UTC</span> · 执行者 <span class="mono">{{ run.executed_by or "executor:dutyflow" }}</span></span>
+        </div>
+      </div>
+    {% elif st == "failed" %}
+      <div class="action-closed">
+        <span class="action-closed-mark action-closed-mark--bad" aria-hidden="true">{{ icon("alert", 18) }}</span>
+        <div>
+          <strong>执行失败</strong>
+          <span>{{ run.execution_error or "未记录失败原因" }} · 结束于 <span class="mono">{{ run.execution_finished_at|iso_dt if run.execution_finished_at else "—" }} UTC</span></span>
+        </div>
+      </div>
+    {% elif st == "rolled_back" %}
+      <div class="action-closed">
+        <span class="action-closed-mark action-closed-mark--warn" aria-hidden="true">{{ icon("refresh", 18) }}</span>
+        <div>
+          <strong>已自动回滚止损</strong>
+          <span>失败原因：{{ run.rollback_reason or run.execution_error or "未记录原因" }} · 回滚完成于 <span class="mono">{{ run.rolled_back_at|iso_dt if run.rolled_back_at else "—" }} UTC</span>。</span>
         </div>
       </div>
     {% elif st == "rejected" %}
@@ -249,13 +328,116 @@
   </div>
 </section>
 
+{% if run.steps %}
+<section class="panel exec-panel" aria-labelledby="exec-heading">
+  <div class="panel-head">
+    <div class="panel-heading">
+      <p class="eyebrow">EXECUTION TRACE <span class="eyebrow-slash">/</span> 执行回写</p>
+      <h2 class="panel-title" id="exec-heading">执行与验证记录</h2>
+    </div>
+    <div class="exec-head-meta">
+      {% if run.verification_passed is true %}<span class="verify-badge is-ok">{{ icon("shield", 13) }}验证通过</span>
+      {% elif run.verification_passed is false %}<span class="verify-badge is-bad">{{ icon("alert", 13) }}验证未通过</span>
+      {% else %}<span class="verify-badge is-neutral">{{ icon("clock", 13) }}尚未验证</span>{% endif %}
+      <span class="count-pill"><span class="mono">{{ run.step_counts.succeeded + run.step_counts.skipped }}</span> / <span class="mono">{{ run.steps|length }}</span> 步</span>
+    </div>
+  </div>
+  <div class="exec-summary">
+    <div class="exec-sum-cell"><span class="exec-sum-label">执行开始</span><span class="exec-sum-value mono">{{ run.execution_started_at|iso_dt if run.execution_started_at else "—" }}{% if run.execution_started_at %} UTC{% endif %}</span></div>
+    <div class="exec-sum-cell"><span class="exec-sum-label">执行完成</span><span class="exec-sum-value mono">{{ run.execution_finished_at|iso_dt if run.execution_finished_at else "—" }}{% if run.execution_finished_at %} UTC{% endif %}</span></div>
+    <div class="exec-sum-cell"><span class="exec-sum-label">尝试次数</span><span class="exec-sum-value mono">{{ run.execution_attempts }} 次</span></div>
+    <div class="exec-sum-cell"><span class="exec-sum-label">执行者</span><span class="exec-sum-value mono">{{ run.executed_by or run.execution_requested_by or "—" }}</span></div>
+    {% if run.rollback_reason %}
+    <div class="exec-sum-cell exec-sum-cell--wide"><span class="exec-sum-label">失败 / 回滚原因</span><span class="exec-sum-value exec-sum-error">{{ run.rollback_reason }}</span></div>
+    {% endif %}
+    {% if run.execution_error and run.status == "failed" %}
+    <div class="exec-sum-cell exec-sum-cell--wide"><span class="exec-sum-label">错误</span><span class="exec-sum-value exec-sum-error">{{ run.execution_error }}</span></div>
+    {% endif %}
+  </div>
+  {% for phase_key, phase_label in [("step", "执行步骤"), ("verify", "验证步骤"), ("rollback", "回滚步骤")] %}
+  {% set phase_steps = run.steps|selectattr("phase", "equalto", phase_key)|list %}
+  {% if phase_steps %}
+  <div class="exec-phase" data-phase="{{ phase_key }}">
+    <div class="exec-phase-head">
+      <span class="rb-col-label">{{ phase_label }}</span>
+      <span class="rb-count mono">{{ phase_steps|length }}</span>
+    </div>
+    <ol class="exec-steps">
+      {% for step in phase_steps %}
+      <li class="exec-step exec-step--{{ step.status }}">
+        <div class="exec-step-rail" aria-hidden="true">
+          <span class="exec-step-mark">{% if step.status == "succeeded" %}{{ icon("check", 11) }}{% elif step.status == "failed" %}{{ icon("alert", 11) }}{% elif step.status == "running" %}<span class="exec-spinner exec-spinner--sm"></span>{% else %}{{ "%02d"|format(loop.index) }}{% endif %}</span>
+        </div>
+        <div class="exec-step-body">
+          <div class="exec-step-head">
+            <h3 class="exec-step-title">{{ step.title }}</h3>
+            <span class="plan-action-tag mono">{{ step.action_label or step.action }}</span>
+            <span class="tag tag--tone-{{ step.status_tone }}"><span class="tag-dot" aria-hidden="true"></span>{{ step.status_label }}</span>
+            {% if step.duration_ms is not none %}<span class="exec-duration mono">{{ step.duration_ms }} ms</span>{% endif %}
+          </div>
+          {% if step.target %}<div class="exec-target mono">{{ step.target }}</div>{% endif %}
+          {% if step.error %}{% if step.status == "failed" %}<div class="exec-error">{{ icon("alert", 13) }}<span>{{ step.error }}</span></div>{% else %}<div class="exec-skip-note">{{ step.error }}</div>{% endif %}{% endif %}
+          {% set res = step.result %}
+          {% if res %}
+            {% if step.action == "http.check" %}
+            <div class="exec-facts">
+              <span class="exec-fact"><span class="exec-fact-key mono">期望</span><span class="mono">HTTP {{ res.expect_status }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">实际</span><span class="mono">{% if res.status %}HTTP {{ res.status }}{% else %}无响应{% endif %}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">耗时</span><span class="mono">{% if res.duration_ms is not none %}{{ res.duration_ms }} ms{% else %}—{% endif %}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">阈值</span><span class="mono">{% if res.max_duration_ms %}{{ res.max_duration_ms }} ms{% else %}不限{% endif %}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">尝试</span><span class="mono">{{ res.attempts }} 次</span></span>
+            </div>
+            {% if res.samples %}
+            <div class="exec-samples" aria-label="请求样本">
+              {% for sample in res.samples %}
+              <span class="exec-sample{% if sample.ok %} is-ok{% else %} is-bad{% endif %} mono">#{{ sample.attempt }} {% if sample.status %}HTTP {{ sample.status }}{% else %}ERR{% endif %} · {{ sample.duration_ms }} ms</span>
+              {% endfor %}
+            </div>
+            {% endif %}
+            {% elif step.action == "k8s.get_rollout" %}
+            <div class="exec-facts">
+              <span class="exec-fact"><span class="exec-fact-key mono">revision</span><span class="mono">{{ res.revision }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">ready</span><span class="mono">{{ res.ready_replicas }}/{{ res.replicas }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">available</span><span class="mono">{{ res.available_replicas }}/{{ res.replicas }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">release</span><span class="mono">{{ res.app_version }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">image</span><span class="mono">{{ res.image }}</span></span>
+            </div>
+            {% elif step.action == "k8s.rollout_undo" %}
+            <div class="exec-facts">
+              <span class="exec-fact"><span class="exec-fact-key mono">revision</span><span class="mono">{{ res.from_revision }} → {{ res.new_revision }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">ready</span><span class="mono">{{ res.ready_replicas }}/{{ res.replicas }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">release</span><span class="mono">{{ res.app_version }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">image</span><span class="mono">{{ res.image }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">waited</span><span class="mono">{{ res.waited_seconds }} s</span></span>
+            </div>
+            {% elif step.action in ["nginx.enable_maintenance", "nginx.disable_maintenance"] %}
+            <div class="exec-facts">
+              <span class="exec-fact"><span class="exec-fact-key mono">mode</span><span class="mono">{{ res.mode }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">upstream</span><span class="mono">{{ res.upstream }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">configmap</span><span class="mono">{{ res.configmap }}</span></span>
+              <span class="exec-fact"><span class="exec-fact-key mono">expect</span><span class="mono">HTTP {{ res.expected_status }}</span></span>
+              {% if res.message %}<span class="exec-fact exec-fact--wide"><span class="exec-fact-key mono">message</span><span>{{ res.message }}</span></span>{% endif %}
+            </div>
+            {% endif %}
+          {% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ol>
+  </div>
+  {% endif %}
+  {% endfor %}
+  <div class="note-foot"><span class="mono">M4</span> 执行器只按审批时固化的步骤快照与动作白名单执行；每个步骤的执行结果、验证样本与回滚记录都会写入审计链与时间线。</div>
+</section>
+{% endif %}
+
 <div class="detail-grid">
   <div class="detail-main">
     <section class="panel" aria-labelledby="plan-heading">
       <div class="panel-head">
         <div class="panel-heading">
           <p class="eyebrow">DRY-RUN PLAN <span class="eyebrow-slash">/</span> 固化快照</p>
-          <h2 class="panel-title" id="plan-heading">执行计划（未执行）</h2>
+          <h2 class="panel-title" id="plan-heading">固化执行计划</h2>
         </div>
         <span class="count-pill"><span class="mono">{{ run.plan.steps|length if run.plan else 0 }}</span> 步</span>
       </div>
@@ -369,7 +551,7 @@
         <summary>{{ icon("hash", 12) }}查看完整预案快照（生成时的不可变副本）</summary>
         <pre class="code-block mono">{{ run.snapshot_pretty }}</pre>
       </details>
-      <div class="note-foot"><span class="mono">M3</span> 本页所有步骤均为 dry-run 计划，不会触碰 K8s 或 Nginx；实际执行由 M4 执行器消费「已请求执行」的计划后回写验证结果。</div>
+      <div class="note-foot"><span class="mono">M4</span> 计划在生成时固化为快照并计算 SHA-256；执行器只按快照与动作白名单执行，执行前会重新校验 Runbook 未改动；真实执行结果见上方「执行与验证记录」。</div>
     </section>
 
     <section class="panel" aria-labelledby="run-audit-heading">
@@ -496,7 +678,7 @@
       {% elif run.execution_expires_at and st == "approved" %}
       <div class="deadline-row{% if run.is_expired %} is-expired{% endif %}">{{ icon("clock", 13) }}<span>执行窗口截止 <span class="mono">{{ run.execution_expires_at|iso_dt }} UTC</span></span></div>
       {% endif %}
-      <div class="note-foot"><span class="mono">M3</span> 自审拦截在服务端执行：发起人与生成人不能审批；同一审批人重复投票返回 409。</div>
+      <div class="note-foot"><span class="mono">M4</span> 自审拦截在服务端执行：发起人与生成人不能审批；同一审批人重复投票返回 409。</div>
     </section>
 
     <section class="panel side-panel" aria-labelledby="run-timeline-heading">
@@ -532,7 +714,7 @@
       {% else %}
       <p class="side-empty">暂无与本计划绑定的流转事件。</p>
       {% endif %}
-      <div class="note-foot"><span class="mono">M3</span> 计划生成、提交、审批、驳回、过期与执行请求都会同时写入事故时间线与审计链；通知消费者在 M3 暂不投递计划事件。</div>
+      <div class="note-foot"><span class="mono">M4</span> 计划生成、审批、执行请求、执行开始/完成/失败与回滚止损都会同时写入事故时间线与审计链。</div>
     </section>
 
     <section class="panel side-panel" aria-labelledby="run-profile-heading">
@@ -553,9 +735,12 @@
         <div><dt>发起人</dt><dd class="mono">{{ run.requested_by or "尚未提交" }}</dd></div>
         <div><dt>通过时间</dt><dd class="mono">{{ run.approved_at|iso_dt if run.approved_at else "尚未通过" }}{% if run.approved_at %} UTC{% endif %}</dd></div>
         <div><dt>请求执行</dt><dd class="mono">{{ run.execution_requested_at|iso_dt if run.execution_requested_at else "尚未请求" }}{% if run.execution_requested_at %} UTC{% endif %}</dd></div>
+        {% if run.execution_started_at %}<div><dt>执行开始</dt><dd class="mono">{{ run.execution_started_at|iso_dt }} UTC</dd></div>{% endif %}
+        {% if run.execution_finished_at %}<div><dt>执行完成</dt><dd class="mono">{{ run.execution_finished_at|iso_dt }} UTC · 第 {{ run.execution_attempts }} 次</dd></div>{% endif %}
+        {% if run.verification_passed is not none %}<div><dt>验证结论</dt><dd>{% if run.verification_passed %}通过{% else %}未通过{% endif %}</dd></div>{% endif %}
         <div><dt>Break-glass</dt><dd>{% if run.break_glass %}是 · {{ run.break_glass_reason or "未填写原因" }}{% else %}否{% endif %}</dd></div>
       </dl>
-      <div class="note-foot"><span class="mono">M3</span> 计划一旦生成，快照与 SHA-256 固化；审批与执行前都会重新校验磁盘上的 Runbook 未改动。</div>
+      <div class="note-foot"><span class="mono">M4</span> 计划一旦生成，快照与 SHA-256 固化；审批、请求执行与执行器接管前都会重新校验磁盘上的 Runbook 未改动。</div>
     </section>
   </aside>
 </div>
