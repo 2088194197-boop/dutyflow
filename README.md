@@ -358,6 +358,7 @@ dutyflow/
 - [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md)：单用户登录、鉴权设计、界面重做、本地验收记录、云主机更新与回滚步骤；
 - [docs/M2-ALERT-ACTION.md](docs/M2-ALERT-ACTION.md)：真实告警链路、演示服务与规则、状态机、事件总线与通知幂等、迁移、配置、本地验证、云主机部署验收、排障与回滚；
 - [docs/M3-RUNBOOK-APPROVAL.md](docs/M3-RUNBOOK-APPROVAL.md)：多角色 RBAC、Runbook DSL 与动作白名单、处置计划状态机、四眼审批、交易时段冻结与 break-glass、数据模型、页面、本地验证、云主机部署验收、排障与已知限制；
+- [docs/TECH-STACK.md](docs/TECH-STACK.md)：技术栈全景——框架/库/平台/自研四层、9 个容器逐层讲清、登录/告警/Runbook 三条链路串讲、面试问法与学习顺序；
 - [docs/ROADMAP.md](docs/ROADMAP.md)：完整目标架构、M1–M6 阶段拆分、验收、风险、技能与展示方式；
 - [docs/evidence/](docs/evidence/)：截图、验收输出等证据（M1 起逐步积累）。
 
