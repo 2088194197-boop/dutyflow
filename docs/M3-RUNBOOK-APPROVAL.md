@@ -211,7 +211,7 @@ $env:DUTYFLOW_ADMIN_PASSWORD='<opsadmin 密码>'; $env:BASE_URL='http://127.0.0.
 - 11 张截图在 `docs/evidence/ui/`：`m3-login-desktop`、`m3-console-desktop`、`m3-console-mobile`、`m3-incident-desktop`、`m3-runbooks-desktop`、`m3-run-pending-desktop`、`m3-run-pending-mobile`、`m3-run-approved-desktop`、`m3-approvals-desktop`、`m3-approvals-admin-desktop`、`m3-approvals-mobile`；
 - 角色切换实测：`oncall`（值班员）→ `approver2`（审批人）→ `opsadmin`（管理员）；审批人/管理员看到的按钮、审批卡、覆盖表单符合权限矩阵；
 - 关键检查：桌面 `sw=cw=796`、移动端 `sw=cw=390`、表格 wrap `360/360` 无横向溢出；`consoleIssues=[]`、`failedRequests=[]`；
-- 修复记录：① 演示数据事故标题重复（seed 的 summary 去前缀）；② 已通过但冻结的计划不再显示「请求执行」表单，改为关闭说明；③ 审批队列历史表/最近计划表移动端卡片化；④ 管理员覆盖下拉完整显示「全天冻结/不冻结」。
+- 修复记录：① 演示数据事故标题重复（seed 的 summary 去前缀）；② 已通过但冻结的计划不再显示「请求执行」表单，改为关闭说明；③ 审批队列历史表/最近计划表移动端卡片化；④ 管理员覆盖下拉完整显示「全天冻结/不冻结」；⑤ 登录页隐藏 Edge 原生密码显示按钮（`::-ms-reveal`），只保留页面自己的眼睛开关（2026-12-25，`app.css?v=8`）。
 
 ## 9. 配置清单（`.env` 新增/变更）
 

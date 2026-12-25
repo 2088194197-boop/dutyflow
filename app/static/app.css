@@ -3169,6 +3169,12 @@ a.nav-item:hover svg {
   letter-spacing: 0.05em;
 }
 
+/* 隐藏 Edge/Chromium 原生密码显示按钮：页面已有自己的眼睛开关，避免出现两个眼睛 */
+.field-input--password::-ms-reveal,
+.field-input--password::-ms-clear {
+  display: none;
+}
+
 .field-toggle {
   position: absolute;
   right: 5px;
