@@ -179,9 +179,9 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 - 风险：Compose 资源占用上升（4C8G 更稳）；Alertmanager 配置/时区；MQ 发布与 DB 事务不一致（M2 先 best-effort + 幂等消费者，M5 可加 outbox）；时间有限可把真实告警放 M2 后半，先做状态机。
 - 砍单顺序：先砍 MQ 消费者落库（保留日志消费者）→ 再砍真实 Prometheus（回到模拟告警），但状态机与审计必须保留。
 
-### M3｜Runbook DSL、登录/RBAC、四眼审批与交易时段冻结（12/24，本地已完成；原计划 1/1–1/12）
+### M3｜Runbook DSL、登录/RBAC、四眼审批与交易时段冻结（12/24–12/25，已完成云端验收；原计划 1/1–1/12）
 
-**状态（2026-12-24）**：本地完成——`pytest` 48 passed（2026-12-25 增加 3 个演示凭据固定性用例后为 51 passed）；`scripts/validate_runbooks.py` 校验 3 个预案通过；本地 `smoke_m3.py` 14/14 `M3 SMOKE PASSED`（run=20261224024117）；11 张界面截图（`docs/evidence/ui/m3-*.png`）审阅通过；**待云主机部署验收**（步骤见 [M3-RUNBOOK-APPROVAL.md](M3-RUNBOOK-APPROVAL.md) 第 10 节）。实际落地：多角色 RBAC（requester/approver/admin）、3 个内置预案与动作白名单、dry-run 计划（快照+sha256）、四眼审批（自审禁止/一人一票/30 分钟窗口/过期惰性判定/驳回）、交易时段冻结（CST 09:15–11:30、13:00–15:00 + 人工按日覆盖）、break-glass（须写原因且仍双人审批）、`/runbooks` `/runbook-runs/{id}` `/approvals` 页面与移动端适配；**执行请求只落库（`execution_requested`），真实 K8s/Nginx 动作留给 M4；本阶段计划/审批不发 MQ**；未做 CSRF token/登录限速（保留到 M6 安全收尾）。
+**状态（2026-12-25）**：**已完成云端验收**——本地 `pytest` 51 passed、`scripts/validate_runbooks.py` 校验 3 个预案通过、本地 `smoke_m3.py` 14/14 `M3 SMOKE PASSED`、11 张界面截图（`docs/evidence/ui/m3-*.png`）审阅通过；云上 `931597f`（`app.css?v=8`）：9 服务、迁移 001–003、固定演示账号可用，用户完成 9 步人工验收，助手以无头浏览器自动重放 12 步（冻结覆盖 → 生成计划 → 四眼 0/2→1/2→2/2 → 请求执行 → 清除覆盖恢复冻结）并留存 12 张截图 `docs/evidence/ui/cloud-m3/` + `capture-report.json`，审计链 `valid=true entries=115`，记录见 [evidence/M3-cloud-acceptance.md](evidence/M3-cloud-acceptance.md)；`M3-*` 终端证据（smoke/compose/healthz/readyz/validate/users/app 日志）已回传归档。实际落地：多角色 RBAC（requester/approver/admin）、3 个内置预案与动作白名单、dry-run 计划（快照+sha256）、四眼审批（自审禁止/一人一票/30 分钟窗口/过期惰性判定/驳回）、交易时段冻结（CST 09:15–11:30、13:00–15:00 + 人工按日覆盖）、break-glass（须写原因且仍双人审批）、`/runbooks` `/runbook-runs/{id}` `/approvals` 页面与移动端适配；**执行请求只落库（`execution_requested`），真实 K8s/Nginx 动作留给 M4；本阶段计划/审批不发 MQ**；未做 CSRF token/登录限速（保留到 M6 安全收尾）。
 
 **目标**：把「人肉操作」变成「可审阅计划 + 硬门禁审批」；这是项目最核心的差异化。
 
@@ -271,7 +271,7 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 | 证据 | 内容 | 阶段 |
 | --- | --- | --- |
 | 架构图 | M1 Compose 与 M4 K8s 各一张 | M1/M4 |
-| 截图 | 登录页、事故台、事故详情、404、移动端（M1.5 已存 `docs/evidence/ui/`）；M2 处置态（open/acked/resolved、移动端）已存 `docs/evidence/ui/m2-*.png`；M3 预案库、计划详情（待审批/已通过冻结）、审批队列（审批人/管理员/移动端）已存 `docs/evidence/ui/m3-*.png`；云端 M3 截图待补 `docs/evidence/ui/cloud-m3/`；回放页、Grafana（可选） | M1–M6 |
+| 截图 | 登录页、事故台、事故详情、404、移动端（M1.5 已存 `docs/evidence/ui/`）；M2 处置态（open/acked/resolved、移动端）已存 `docs/evidence/ui/m2-*.png`；M3 预案库、计划详情（待审批/已通过冻结）、审批队列（审批人/管理员/移动端）已存 `docs/evidence/ui/m3-*.png`；云端 M3 12 张验收截图与 `capture-report.json` 已存 `docs/evidence/ui/cloud-m3/`；回放页、Grafana（可选） | M1–M6 |
 | 终端输出 | `smoke_m1.py`、`pytest`、`docker compose ps`、`kubectl get pods`、`audit/verify` | 各阶段 |
 | 录屏 | 5–8 分钟完整演示 | M6 |
 | 复盘样例 | 一次演练事故的 Markdown/JSON 证据包 | M5 |
@@ -382,5 +382,5 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 4. ~~M2 云主机部署与验收~~ **已完成（2026-12-24）**：云上 `442ba72`；`m2_prepare.sh` → `up -d --build`（9 服务）→ `migrate.py`（001+002 applied）→ `restart nginx` → `smoke_m2.py` 12/12 `M2 SMOKE PASSED`；证据 `docs/evidence/M2-*` 9 个文件已回传，公网独立复核通过，记录见 [evidence/M2-cloud-acceptance.md](evidence/M2-cloud-acceptance.md)；
 5. ~~云端浏览器人工验收与截图回传~~ **已完成（2026-12-24 10:05 CST）**：控制台 5 条事故（全部 5 / 待处置 2 / 处理中 1 / 已恢复 2）、`INC-20261224-CB249B` 闭环 + 「告警恢复」、旧事故 `#3` 走通「确认接手 → 处理中」；4 张截图存 `docs/evidence/ui/cloud-m2/` 并已补入验收记录第 3.2 节；
 6. ~~M3 本地实现与验证~~ **已完成（2026-12-24）**：多角色 RBAC、Runbook DSL + 3 个预案、dry-run 计划（快照+sha256）、四眼审批（自审禁止/一人一票/30 分钟窗口/驳回/过期）、交易时段冻结 + 人工覆盖 + break-glass、`/runbooks` `/approvals` `/runbook-runs/{id}` 页面与移动端适配；`pytest` 48 passed、本地 `smoke_m3.py` 14/14、11 张 `m3-*.png` 截图审阅通过；文档 `docs/M3-RUNBOOK-APPROVAL.md`；
-7. **M3 云主机部署与验收（下一步）**：按 [M3-RUNBOOK-APPROVAL.md](M3-RUNBOOK-APPROVAL.md) 第 10 节执行：备份 M2 证据 → `git fetch/merge` → `docker compose up -d --build` → `docker compose restart nginx` → `bash scripts/m3_prepare.sh` → `python3 scripts/smoke_m3.py`（14 步）→ 浏览器多角色验收（oncall/approver1/approver2/opsadmin）并截图存 `docs/evidence/ui/cloud-m3/` → 归档 `M3-*` 证据并 scp 回传；之后写 `docs/evidence/M3-cloud-acceptance.md`、更新 README/ROADMAP 状态并 commit/push；
-8. **M4**：K8s/Nginx 真实执行器、RBAC、执行结果回写与审计并发安全（先读 ROADMAP M4 与 M3 文档第 13 节；云上 k3s 主路线 + 本地 3 节点 kubeadm 验证）。
+7. ~~M3 云主机部署与验收~~ **已完成（2026-12-25）**：云上 `931597f`（含固定演示凭据与双眼睛修复）；用户完成 9 步人工验收；助手自动重放 12 步并留存 12 张截图 `docs/evidence/ui/cloud-m3/`；审计链 entries=115、冻结覆盖已清、待审批 0；记录见 [evidence/M3-cloud-acceptance.md](evidence/M3-cloud-acceptance.md)；`M3-*` 终端证据 7 个文件（`M3-smoke.txt`、`M3-compose-ps.txt`、`M3-healthz.json`、`M3-readyz.json`、`M3-runbooks-validate.txt`、`M3-users.txt`、`M3-app-log.txt`）已回传归档；
+8. **M4（下一步）**：K8s/Nginx 真实执行器、RBAC、执行结果回写与审计并发安全（先读 ROADMAP M4 与 M3 文档第 13 节；消费 `runbook_runs` 中 `execution_requested` 的计划；云上 k3s 主路线 + 本地 3 节点 kubeadm 验证）；

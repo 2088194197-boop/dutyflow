@@ -3,7 +3,7 @@
 > **面向金融值班的可执行 Runbook 与应急审计平台**
 > 告警不是终点：从「告警 → 建单 → 定级 → 双人审批 → K8s/Nginx 止损 → 验证 → 证据链 → 回放复盘」，把值班处置变成可审计、可回滚、可演练的工程流程。
 
-当前状态（2026-12-24）：**M1「告警 → 事故 → 去重 → 审计链」、M1.5「单用户登录 + 界面重做」与 M2「真实 Prometheus/Alertmanager 告警 + 值班状态机（ack/resolve）+ RabbitMQ 通知」均已在阿里云主机完成验收**（M1.5 记录见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)，M2 记录见 [docs/evidence/M2-cloud-acceptance.md](docs/evidence/M2-cloud-acceptance.md)，步骤见 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md) 与 [docs/M2-ALERT-ACTION.md](docs/M2-ALERT-ACTION.md)；云上 M2 版本 `main` @ `d7b29cc`）。**M3「Runbook DSL + 多角色 RBAC + 四眼审批 + 交易时段冻结 + dry-run 处置计划」已于 2026-12-24 在本地完成**：`pytest` 48 passed、14 步 `smoke_m3.py` 通过、11 张界面截图审阅通过；说明见 [docs/M3-RUNBOOK-APPROVAL.md](docs/M3-RUNBOOK-APPROVAL.md)，云主机部署验收按该文档第 10 节执行（待验收）。完整目标架构、M1–M6 里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+当前状态（2026-12-25）：**M1「告警 → 事故 → 去重 → 审计链」、M1.5「单用户登录 + 界面重做」、M2「真实 Prometheus/Alertmanager 告警 + 值班状态机（ack/resolve）+ RabbitMQ 通知」与 M3「Runbook DSL + 多角色 RBAC + 四眼审批 + 交易时段冻结 + dry-run 处置计划」均已在阿里云主机完成验收**。M1.5 记录见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)，M2 记录见 [docs/evidence/M2-cloud-acceptance.md](docs/evidence/M2-cloud-acceptance.md)，M3 记录见 [docs/evidence/M3-cloud-acceptance.md](docs/evidence/M3-cloud-acceptance.md)；步骤见 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md)、[docs/M2-ALERT-ACTION.md](docs/M2-ALERT-ACTION.md) 与 [docs/M3-RUNBOOK-APPROVAL.md](docs/M3-RUNBOOK-APPROVAL.md)；云上 `main` @ `931597f`。M3 本地 `pytest` 51 passed、14 步 `smoke_m3.py` 通过；云上 9 服务、迁移 001–003、多角色审批/冻结/执行请求验收通过并留存 12 张截图（`docs/evidence/ui/cloud-m3/`），`M3-*` 终端证据 7 个文件（smoke/compose/healthz/readyz/validate/users/app 日志）已回传归档下一步 M4（K8s/Nginx 真实执行器）。完整目标架构、M1–M6 里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ---
 
@@ -368,7 +368,7 @@ dutyflow/
 | M1 | 12/23–12/24 | 告警→事故→Redis 去重→审计链（已完成云端验收） | `smoke_m1.py` 通过；控制台可见；审计链可验 |
 | M1.5 | 12/23 | 单用户登录 + Redis 会话 + 登录/登出审计 + 值班台界面重做（已完成云端验收） | 未登录被拦；登录后可用；旧 Cookie 重放失效；`smoke_m1.py` 10 步通过；15 个测试通过 |
 | M2 | 12/23–12/24 | 真实 Alertmanager + 演示服务 + ack/resolve + MQ 通知（已完成云端验收） | 真实告警自动建单；状态流转；告警恢复不自动关单；重复通知只落一条；`smoke_m2.py` 12/12 通过；39 个测试通过 |
-| M3 | 12/24（提前完成） | Runbook DSL + dry-run + 多角色 RBAC + 四眼审批 + 交易时段冻结（本地已完成，待云上验收） | 无审批不能执行；自审批被拒；冻结时段被拒；全程审计；`smoke_m3.py` 14/14；51 个测试通过 |
+| M3 | 12/24–12/25 | Runbook DSL + dry-run + 多角色 RBAC + 四眼审批 + 交易时段冻结（已完成云端验收） | 无审批不能执行；自审批被拒；冻结时段被拒；全程审计；`smoke_m3.py` 14/14；51 个测试通过；云上 12 张截图与审计链 entries=115 |
 | M4 | 12/25–1/10 | K8s/Nginx 真实执行器 + RBAC + 回滚 + 审计并发安全 | 一键回滚/维护页；执行后验证；失败回滚；审计链不分叉 |
 | M5 | 1/11–1/25 | 事故回放 + 复盘生成 + 证据导出 | 从事件/审计还原时间线；导出复盘包；篡改可发现 |
 | 缓冲 | 2/8–2/14 | 春节缓冲/收尾 | 只修不扩 |
@@ -386,4 +386,4 @@ dutyflow/
 - 告警恢复不自动关单（有意设计），事故 resolved 后不可重开；无「误报/忽略」分支；
 - 未实现 K8s 执行（M4）；未做 Grafana/Loki 看板与日志聚合（M6 可选）；
 - 无域名/HTTPS，先用 `http://<公网IP>:8080`（`COOKIE_SECURE=false`，上 HTTPS 后改 `true`）；
-- Docker Compose 已在云主机实际运行并通过 M1、M1.5、M2 验收（M1.5 于 2026-12-23 更新到 `be53fa0`，见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)；M2 于 2026-12-24 更新到 `442ba72` 并完成 12 步 smoke 与浏览器验收，见 [docs/evidence/M2-cloud-acceptance.md](docs/evidence/M2-cloud-acceptance.md)）；M3 已于 2026-12-24 在本地通过 48 个测试、14 步 `smoke_m3.py` 与 11 张界面截图，**待按 [docs/M3-RUNBOOK-APPROVAL.md](docs/M3-RUNBOOK-APPROVAL.md) 第 10 节更新云主机并归档证据**。
+- Docker Compose 已在云主机实际运行并通过 M1、M1.5、M2、M3 验收（M1.5 于 2026-12-23 更新到 `be53fa0`，见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)；M2 于 2026-12-24 更新到 `442ba72`，见 [docs/evidence/M2-cloud-acceptance.md](docs/evidence/M2-cloud-acceptance.md)；M3 于 2026-12-25 更新到 `931597f`：9 服务、迁移 001–003、多角色审批/冻结/执行请求经用户人工验收与助手 12 步自动化重放通过，12 张云截图见 `docs/evidence/ui/cloud-m3/`，记录见 [docs/evidence/M3-cloud-acceptance.md](docs/evidence/M3-cloud-acceptance.md)，**`M3-*` 终端证据待回传**）；下一步 M4 将 app/nginx/执行器迁入 K8s（云上 k3s 主路线 + 本地 3 节点 kubeadm 验证）。

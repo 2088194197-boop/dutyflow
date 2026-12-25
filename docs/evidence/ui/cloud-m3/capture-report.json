@@ -1,0 +1,153 @@
+{
+  "shots": [
+    {
+      "name": "cloud-m3-01-login.png",
+      "bytes": 520716
+    },
+    {
+      "name": "cloud-m3-02-approvals-frozen.png",
+      "bytes": 399950
+    },
+    {
+      "name": "cloud-m3-03-approvals-override-open.png",
+      "bytes": 411949
+    },
+    {
+      "name": "cloud-m3-04-run-planned.png",
+      "bytes": 534316
+    },
+    {
+      "name": "cloud-m3-05-run-pending-0of2.png",
+      "bytes": 545505
+    },
+    {
+      "name": "cloud-m3-06-approvals-pending.png",
+      "bytes": 415339
+    },
+    {
+      "name": "cloud-m3-07-run-pending-1of2.png",
+      "bytes": 562206
+    },
+    {
+      "name": "cloud-m3-08-run-approved-2of2.png",
+      "bytes": 595566
+    },
+    {
+      "name": "cloud-m3-09-run-execution-requested.png",
+      "bytes": 614848
+    },
+    {
+      "name": "cloud-m3-10-approvals-frozen-restored.png",
+      "bytes": 418046
+    },
+    {
+      "name": "cloud-m3-11-console-restored.png",
+      "bytes": 397066
+    },
+    {
+      "name": "cloud-m3-12-runbooks.png",
+      "bytes": 493146
+    }
+  ],
+  "steps": {
+    "css": "http://47.106.37.90:8080/static/app.css?v=8",
+    "loginTitle": "值班控制台登录 · DutyFlow",
+    "login_admin": "ok",
+    "approvalsBefore": {
+      "badge": "冻结中",
+      "label": "交易时段冻结中",
+      "override": "生效日期（CST） 2026-12-25 当前时段 上午交易时段 09:15–11:30 · 交易日 下一次切换 今日 11:30（CST）解除冻结 人工覆盖 未设置"
+    },
+    "dialogs": 2,
+    "approvalsAfter": {
+      "badge": "可执行",
+      "label": "不冻结（人工覆盖）",
+      "override": "生效日期（CST） 2026-12-25 当前时段 上午交易时段 09:15–11:30 · 交易日 下一次切换 人工覆盖生效中，按日期生效，无自动切换 人工覆盖 force_open · M3 云验收：临时放开执行窗口",
+      "overrides": "OVERRIDES · 未来 14 天 1 2026-12-25 不冻结 M3 云验收：临时放开执行窗口 user:opsadmin · 2026-12-25 02:31:47 UTC 清除"
+    },
+    "login_oncall": "ok",
+    "incidentTitle": "market-query-svc: 行情查询接口 P99 延迟超过 800ms",
+    "preconditions": [
+      "precond is-pass | 仅处理 market-query-svc 的事故",
+      "precond is-pass | 仅当 P99 延迟或 5xx 比例类告警时使用",
+      "precond is-pass | 事故尚未恢复时才允许回滚"
+    ],
+    "runPath": "/runbook-runs/6",
+    "runId": "6",
+    "planned": {
+      "title": "提交四眼审批",
+      "state": "PLAN STATE 已生成计划 待提交 计划只做了 dry-run 快照，尚未进入审批。 生成于 2026-12-25 02:31:53 UTC",
+      "notice": "已生成处置计划 dry-run 计划已写入事故时间线与审计链，尚未执行任何变更；下一步提交四眼审批。"
+    },
+    "pending0": {
+      "title": "等待审批人投票",
+      "state": "PLAN STATE 待审批 审批中 已通过 0 / 2，还需 2 名审批人。 窗口截止 2026-12-25 03:01:54 UTC",
+      "meta": "MODE dry-run 生成于 2026-12-25T02:31:53Z 快照 SHA-256 0c9109b2155c6895…"
+    },
+    "login_approver1": "ok",
+    "approver1Queue": {
+      "pending": "RB-20261225-F6F40A 高风险 破坏性 查看计划 回滚行情查询服务到上一版本 INC-20261223-68FFB7 · market-query-svc: 行情查询接口 P99 延迟超过 800ms 已通过 0/2 · 还差 2 票 截止 2026-12-25 03:01:54 UTC 发起人 user:oncall 提交于 2026-12-25 02:31:54 UTC 你可以审批：进入计划页投票 进入审批"
+    },
+    "approver1Before": {
+      "title": "等待审批人投票",
+      "quorum": "需 2 名审批人通过 还差 2 票"
+    },
+    "pending1": {
+      "title": "等待审批人投票",
+      "state": "PLAN STATE 待审批 审批中 已通过 1 / 2，还需 1 名审批人。 窗口截止 2026-12-25 03:01:54 UTC",
+      "quorum": "需 2 名审批人通过 还差 1 票"
+    },
+    "login_approver2": "ok",
+    "approver2Before": {
+      "title": "等待审批人投票",
+      "quorum": "需 2 名审批人通过 还差 1 票"
+    },
+    "approved": {
+      "title": "审批已通过，发起执行请求",
+      "state": "PLAN STATE 已通过 已获准 四眼审批通过，等待值班员发起执行请求。 窗口截止 2026-12-25 03:02:07 UTC",
+      "quorum": "需 2 名审批人通过 已达成",
+      "forms": []
+    },
+    "oncallApproved": {
+      "title": "审批已通过，发起执行请求",
+      "forms": [
+        "/runbook-runs/6/execute"
+      ]
+    },
+    "executed": {
+      "title": "执行请求已记录",
+      "state": "PLAN STATE 已请求执行 待执行 执行请求已记录；K8s / Nginx 执行器在 M4 接入。 通过于 2026-12-25 02:32:07 UTC",
+      "closed": "执行请求已记录 · 等待 M4 执行器 请求人 user:oncall · 2026-12-25 02:32:13 UTC · 说明：审批已完成，按计划发起执行请求，等待 M4 执行器处理。"
+    },
+    "beforeClear": {
+      "badge": "可执行",
+      "override": "生效日期（CST） 2026-12-25 当前时段 上午交易时段 09:15–11:30 · 交易日 下一次切换 人工覆盖生效中，按日期生效，无自动切换 人工覆盖 force_open · M3 云验收：临时放开执行窗口"
+    },
+    "restored": {
+      "badge": "冻结中",
+      "label": "交易时段冻结中",
+      "override": "生效日期（CST） 2026-12-25 当前时段 上午交易时段 09:15–11:30 · 交易日 下一次切换 今日 11:30（CST）解除冻结 人工覆盖 未设置",
+      "overrides": "OVERRIDES · 未来 14 天 0 未来 14 天没有人工覆盖，全部按交易时段自动判断。"
+    },
+    "console": {
+      "stats": [
+        "7",
+        "4",
+        "1",
+        "2"
+      ],
+      "rows": 7,
+      "freezeChip": "交易时段冻结中"
+    },
+    "runbooks": {
+      "cards": [
+        "只读排查行情查询服务",
+        "为行情服务打开 Nginx 维护页",
+        "回滚行情查询服务到上一版本"
+      ],
+      "css": "http://47.106.37.90:8080/static/app.css?v=8"
+    }
+  },
+  "consoleIssues": [],
+  "failedRequests": []
+}

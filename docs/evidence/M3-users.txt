@@ -1,0 +1,4 @@
+USERNAME         ROLE         ACTIVE  DISPLAY_NAME
+oncall           requester    yes     一线值班
+approver1        approver     yes     审批人 A
+approver2        approver     yes     审批人 B

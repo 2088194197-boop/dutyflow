@@ -1,0 +1,30 @@
+DutyFlow M3 smoke test -> http://127.0.0.1:8080 (run=20261225015249)
+[1/14] healthz/readyz
+    readyz ok (dedupe_backend=redis)
+[2/14] anonymous gate
+    anonymous gate ok (pages 303 -> /login, APIs 401, forms 303 -> /login)
+[3/14] admin login + runbook library + approvals page
+    admin login ok; runbooks=3 quorum=2 ttl=30m; today=2026-12-25 auto_window=交易时段冻结中 frozen=True
+[4/14] admin sets change-window override force_open
+    override saved: frozen=False reason=override_open
+[5/14] create incident A via webhook
+    incident A -> INC-20261225-E582B5 (id=6)
+[6/14] requester generates dry-run plan (form)
+    plan OK -> RB-20261225-53286E (id=1, 3 steps, dry-run)
+[7/14] requester submits four-eyes approval
+    pending_approval ok; requester approve blocked (403 forbidden_role)
+[8/14] four-eyes: approver1 + approver2 reach quorum
+    four-eyes OK: approver1 1/2 -> approver2 2/2 approved; duplicate -> 409
+[9/14] role boundaries (approver cannot plan, requester cannot override)
+    role guards ok (approver plan 403, requester override 403 / notice=forbidden_role)
+[10/14] admin self-approval forbidden, then approver rejects
+    self-approval blocked (403 self_approval_forbidden); admin run rejected by approver1
+[11/14] requester requests execution (M4 executor deferred)
+    execution_requested ok; duplicate execute -> 409 approval_required
+[12/14] frozen window: break-glass required, reject, execute guarded
+    break-glass required -> submitted -> rejected; execute -> 409 approval_required
+[13/14] audit chain and incident timelines
+    audit chain valid (entries=51); incident A audit=['incident.created', 'runbook.planned', 'approval.requested', 'approval.approved', 'approval.approved', 'runbook.planned', 'approval.requested', 'approval.rejected', 'runbook.execution_requested']
+[14/14] clear override, logout, old cookie replay blocked
+    override cleared (auto window: 交易时段冻结中); logout revoked session; replay blocked (page 303, API 401)
+M3 SMOKE PASSED

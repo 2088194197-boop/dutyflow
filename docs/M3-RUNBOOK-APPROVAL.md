@@ -1,6 +1,6 @@
 # M3：Runbook DSL、四眼审批与交易时段冻结
 
-> 状态：2026-12-24 本地完成（`pytest` 48 passed；14 步 `scripts/smoke_m3.py` 通过；11 张界面截图审阅通过）；2026-12-25 演示账号改为固定密码并新增 3 个用例（`pytest` 51 passed）。云主机验收见第 10 节。
+> 状态：2026-12-24 本地完成（`pytest` 48 passed；14 步 `scripts/smoke_m3.py` 通过；11 张界面截图审阅通过）；2026-12-25 演示账号改为固定密码并新增 3 个用例（`pytest` 51 passed）；**2026-12-25 云主机验收通过**（云上 `931597f`，12 张云验收截图 `docs/evidence/ui/cloud-m3/`，记录见 [evidence/M3-cloud-acceptance.md](evidence/M3-cloud-acceptance.md)）。云主机步骤见第 10 节。
 > 关联文档：[M1.5 登录与界面](M1.5-AUTH-UI.md) · [M2 告警与状态机](M2-ALERT-ACTION.md) · [路线图](ROADMAP.md)
 
 ## 1. 这一阶段做了什么
@@ -307,6 +307,14 @@ git checkout d7b29cc -- . 2>/dev/null || true   # 或 git reset --hard d7b29cc �
 
 清理演示账号：`docker compose exec -T app python scripts/seed_users.py --list` 查看；删除演示账号可在容器内用 SQL 或后续管理命令处理（M3 不提供删账号 CLI，演示环境可直接保留）。
 
+### 10.7 云端验收结果（2026-12-25）
+
+- 云上版本 `931597f`（`app.css?v=8`，9 服务、迁移 001–003）；演示账号固定密码（`deploy/demo_users.txt`）可用，`m3_prepare.sh` 默认复用不轮换；
+- 用户在浏览器完成 9 步人工验收（无截图，数据与审计记录佐证：事故 `#7 INC-20261225-4F16CF` 上的 `#5 RB-20261225-0200B4` 已请求执行、`#3` 被驳回、覆盖已清除）；
+- 助手用无头 Edge 直连公网重放完整流程并补 12 张截图（`docs/evidence/ui/cloud-m3/cloud-m3-01..12-*.png` + `capture-report.json`）：覆盖前冻结 → 写入「不冻结」→ 生成计划 `#6 RB-20261225-F6F40A`（事故 `#1`）→ 0/2 → approver1 1/2 → approver2 2/2 → oncall 请求执行 → 清除覆盖恢复自动冻结 → 值班台 7 条事故（4 open/1 ack/2 resolved）→ 预案库 3 卡；consoleIssues=[]、failedRequests=[]；
+- 收尾复核：`audit/verify` → `valid=true entries=115`；`change-window` frozen=true / override=null；待审批与待执行计划 0；
+- 终端证据：`M3-smoke.txt`（14/14 `M3 SMOKE PASSED`，run=20261225015249，entries=51）、`M3-compose-ps.txt`（9 服务 Up）、`M3-healthz.json` / `M3-readyz.json`、`M3-runbooks-validate.txt`（3 预案 sha256 与本地一致）、`M3-users.txt`（3 个演示账号 active）、`M3-app-log.txt`（120 行无 error）均已回传归档到 `docs/evidence/`；完整记录见 [evidence/M3-cloud-acceptance.md](evidence/M3-cloud-acceptance.md)。
+
 ## 11. 排障表
 
 | 现象 | 原因 / 处理 |
@@ -321,7 +329,7 @@ git checkout d7b29cc -- . 2>/dev/null || true   # 或 git reset --hard d7b29cc �
 | 409 `approval_expired` | 审批/执行窗口（默认 30 分钟）已过；重新生成计划并提交 |
 | 计划页提示「预案已变化」 | 修改了 `runbooks/*.yaml` 但未重启 app，或计划生成后预案被改；重启 app 后重新生成计划 |
 | 审计链校验失败 | 先查 `GET /api/v1/audit/verify`（需登录）；不要手工改库；M3 测试已覆盖篡改检测 |
-| 页面样式仍是旧版 | 基模板已升级 `?v=7`；强制刷新（Ctrl+F5） |
+| 页面样式仍是旧版 | 基模板已升级 `?v=8`；强制刷新（Ctrl+F5）；若云上仍是 v7，说明未重建 app（`git log --oneline -1` 应 `931597f`） |
 | `smoke_m3.py` 报冻结状态不符 | 可能上一次运行中途失败留下了今天的覆盖；重新运行（脚本会重新覆盖并在结束时清除），或管理员在 `/approvals` 清除覆盖 |
 
 ## 12. 已知限制（M3）
