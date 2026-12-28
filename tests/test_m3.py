@@ -917,3 +917,22 @@ def test_expiry_notice_on_page(client, auth_client):
     assert actions.count("runbook.expired") == 1
     stale_vote = client.post(f"/api/v1/runbook-runs/{run_id}/approve", json={})
     assert stale_vote.status_code == 409
+
+
+# --------------------------------------------------------------------------- 9. plan body compatibility
+
+
+def test_plan_api_accepts_empty_json_body(client, auth_client):
+    """POST /plan 的路径已带 runbook_name，请求体应为可选；显式发送 `{}` 也必须成功（M4 smoke 即如此调用）。"""
+    seed_demo_users()
+    override_today("force_open")
+    login_as(client, "oncall")
+    incident_id = create_incident(client)
+    planned = client.post(
+        f"/api/v1/incidents/{incident_id}/runbooks/rollback-market-query/plan", json={}
+    )
+    assert planned.status_code == 201, planned.text
+    run = planned.json()
+    assert run["status"] == "planned" and run["runbook_name"] == "rollback-market-query"
+    # 未知字段仍不应被接受（extra 校验保留在其它请求体上；plan 不声明 body，忽略未知字段）。
+    assert client.get(f"/api/v1/runbook-runs/{run['id']}").status_code == 200

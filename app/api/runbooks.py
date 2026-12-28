@@ -29,11 +29,6 @@ from ..webmeta import actor_for, client_ip, current_username, require_role
 router = APIRouter(prefix="/api/v1", tags=["runbooks"])
 
 
-class PlanRequest(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-    runbook_name: str = Field(min_length=3, max_length=64)
-
-
 class RequestApprovalBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
     note: Optional[str] = Field(default=None, max_length=300)
@@ -142,7 +137,6 @@ def create_plan(
     incident_id: int,
     runbook_name: str,
     request: Request,
-    payload: Optional[PlanRequest] = None,
     db: Session = Depends(get_db),
 ) -> Dict[str, Any]:
     """为事故生成 dry-run 处置计划（planned）；需要 requester 或 admin。"""
