@@ -35,6 +35,11 @@
 # =============================================================================
 set -euo pipefail
 
+# Rocky/RHEL 的 sudo 会用 secure_path 覆盖 PATH（默认不含 /usr/local/bin），而 k3s 安装器
+# 把 k3s/kubectl 放在 /usr/local/bin；这里显式补回，保证 `sudo bash scripts/m4_k8s_prepare.sh`
+# 能直接找到 k3s/kubectl。
+export PATH="/usr/local/bin:/usr/local/sbin:${PATH:-/usr/sbin:/usr/bin:/sbin:/bin}"
+
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT}"
 
@@ -62,8 +67,11 @@ check_prereqs() {
   [ -f "${ROOT}/deploy/k8s/00-namespace.yaml" ] || die "未找到 deploy/k8s/*.yaml（请确认在 /opt/dutyflow 仓库根目录执行）"
   [ -f "${ROOT}/.env" ] || die "未找到 ${ROOT}/.env（需含 MYSQL_PASSWORD 等；不要在仓库里提交 .env）"
   command -v docker >/dev/null 2>&1 || die "未找到 docker"
+  if ! command -v kubectl >/dev/null 2>&1 && [ -x /usr/local/bin/k3s ]; then
+    ln -sf /usr/local/bin/k3s /usr/local/bin/kubectl
+  fi
   command -v k3s >/dev/null 2>&1 || die "未找到 k3s：请先执行 sudo bash scripts/m4_k3s_install.sh"
-  command -v kubectl >/dev/null 2>&1 || die "未找到 kubectl（k3s 安装器会创建 /usr/local/bin/kubectl）"
+  command -v kubectl >/dev/null 2>&1 || die "未找到 kubectl（k3s 安装器会创建 /usr/local/bin/kubectl；请确认 /usr/local/bin 在 PATH）"
   [ -f "${KUBECONFIG_FILE}" ] || die "未找到 kubeconfig ${KUBECONFIG_FILE}：请先执行 sudo bash scripts/m4_k3s_install.sh"
   kubectl get nodes >/dev/null 2>&1 || die "kubectl 无法访问集群（k3s 未启动？）：请先执行 sudo bash scripts/m4_k3s_install.sh"
   log "集群节点："

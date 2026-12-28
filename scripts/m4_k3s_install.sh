@@ -44,6 +44,11 @@
 # =============================================================================
 set -euo pipefail
 
+# Rocky/RHEL 的 sudo 会用 secure_path 覆盖 PATH（默认不含 /usr/local/bin），而 k3s 安装器
+# 把 k3s/kubectl/crictl 放在 /usr/local/bin；这里显式补回，避免 sudo 运行时出现
+# `kubectl: command not found` / `k3s: command not found`。
+export PATH="/usr/local/bin:/usr/local/sbin:${PATH:-/usr/sbin:/usr/bin:/sbin:/bin}"
+
 readonly DEFAULT_K3S_VERSION="v1.37.4+k3s1"
 readonly DEFAULT_MIRROR_URL="https://rancher-mirror.rancher.cn"
 readonly WANT_MIRRORS="https://docker.m.daocloud.io,https://docker.1ms.run"
@@ -443,6 +448,12 @@ main() {
     exit 1
   fi
   ensure_k3s_running
+
+  # 兜底：若安装器未创建 kubectl 软链，手动补建（k3s 是 multicall 二进制，可作 kubectl 用）。
+  if ! command -v kubectl >/dev/null 2>&1 && [ -x /usr/local/bin/k3s ]; then
+    ln -sf /usr/local/bin/k3s /usr/local/bin/kubectl
+    log "已补建 /usr/local/bin/kubectl → /usr/local/bin/k3s"
+  fi
 
   if [ "${DF_SKIP_READY_WAIT}" = "1" ]; then
     warn "DF_SKIP_READY_WAIT=1：跳过 Node/CoreDNS Ready 等待"

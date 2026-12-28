@@ -523,6 +523,7 @@ kubectl -n dutyflow get deploy executor -o jsonpath='{.spec.template.spec.contai
 
 ### 11.7 其他
 
+- `sudo bash scripts/m4_k3s_install.sh` 中途报 `kubectl: command not found`，或紧接着 `m4_k8s_prepare.sh` 报 `未找到 k3s`：Rocky/RHEL 的 `sudo` 会用 `secure_path` 重置 `PATH`（默认**不含** `/usr/local/bin`），而 k3s 安装器把 `k3s`/`kubectl` 放在 `/usr/local/bin`。此时 k3s 往往已经装好并在运行（`journalctl -u k3s` 可见 server 日志、CoreDNS 已创建），只是脚本找不到 `kubectl` 导致 Ready 等待超时。仓库里的 M4 脚本已自动补 `PATH` 并兜底创建 `kubectl` 软链（`export PATH="/usr/local/bin:/usr/local/sbin:$PATH"`）；云上若仍是旧脚本，先 `git fetch https://github.com/2088194197-boop/dutyflow.git main && git merge --ff-only FETCH_HEAD` 再重跑 `sudo bash scripts/m4_k3s_install.sh`（幂等）。临时绕过：`sudo env PATH="/usr/local/bin:$PATH" bash scripts/m4_k8s_prepare.sh`，或直接以 root 身份运行（不加 `sudo`）。若软链缺失：`ln -sf /usr/local/bin/k3s /usr/local/bin/kubectl`；手动补 kubeconfig：`mkdir -p /root/.kube && ln -sf /etc/rancher/k3s/k3s.yaml /root/.kube/config`。
 - `kubectl` 连接失败：`export KUBECONFIG=/etc/rancher/k3s/k3s.yaml`（脚本已设）；检查 `systemctl status k3s`；
 - `kubectl apply` 报 `namespace "dutyflow" not found`：先 `kubectl apply -f deploy/k8s/00-namespace.yaml` 或直接重跑 prepare；
 - 磁盘告警：`k3s ctr images ls` 与 `docker images` 会各存一份镜像；`/var/lib` 紧张时清理旧镜像（`k3s ctr images rm <ref>`、`docker rmi`），勿删 `/var/lib/rancher/k3s` 下的数据目录；

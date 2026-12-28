@@ -39,6 +39,7 @@ import argparse
 import getpass
 import json
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -248,10 +249,13 @@ def login(username: str, password: str) -> str:
 
 def kubectl(*args, check_rc=True, timeout=180):
     cmd = [KUBECTL, *args]
+    env = dict(os.environ)
+    # sudo/受限 shell 下 PATH 可能不含 /usr/local/bin（k3s 的 kubectl 所在位置）。
+    env["PATH"] = os.pathsep.join(["/usr/local/bin", env.get("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")])
     try:
         proc = subprocess.run(
             cmd, cwd=str(ROOT), capture_output=True, text=True,
-            encoding="utf-8", errors="replace", timeout=timeout,
+            encoding="utf-8", errors="replace", timeout=timeout, env=env,
         )
     except FileNotFoundError:
         raise CheckFailure("找不到 kubectl（%s）；请先完成 scripts/m4_k3s_install.sh" % KUBECTL) from None
@@ -506,6 +510,11 @@ def main(argv=None) -> int:
     QUERY_BASE = args.query_base.rstrip("/")
     ENTRY_BASE = args.entry_base.rstrip("/")
     KUBECTL = args.kubectl
+    if KUBECTL == "kubectl" and shutil.which("kubectl", path=os.environ.get("PATH", "")) is None:
+        # 兜底：直接定位 k3s 安装器创建的 /usr/local/bin/kubectl。
+        fallback = "/usr/local/bin/kubectl"
+        if os.access(fallback, os.X_OK):
+            KUBECTL = fallback
 
     total_steps = 10
     step = 0
