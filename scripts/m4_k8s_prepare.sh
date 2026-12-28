@@ -268,8 +268,13 @@ http_code() {
 }
 
 check_http_entry() {
-  local code
-  code="$(http_code 'http://127.0.0.1:30080/')"
+  # rollout 刚结束时 NodePort/Endpoints 可能尚未同步，短暂重试避免瞬时 000/503 误报。
+  local code="" attempt
+  for attempt in 1 2 3 4 5; do
+    code="$(http_code 'http://127.0.0.1:30080/')"
+    [ "${code}" = "200" ] && break
+    sleep 2
+  done
   if [ "${code}" = "200" ]; then
     pass "行情入口 normal 模式: GET http://127.0.0.1:30080/ → HTTP ${code}"
   else
@@ -284,8 +289,12 @@ check_http_entry() {
 }
 
 check_http_health() {
-  local code body
-  code="$(http_code 'http://127.0.0.1:30002/healthz')"
+  local code="" body attempt
+  for attempt in 1 2 3 4 5; do
+    code="$(http_code 'http://127.0.0.1:30002/healthz')"
+    [ "${code}" = "200" ] && break
+    sleep 2
+  done
   body="$(curl -sS --max-time 10 'http://127.0.0.1:30002/healthz' 2>/dev/null | head -c 160 || true)"
   if [ "${code}" = "200" ]; then
     pass "行情服务健康检查: GET http://127.0.0.1:30002/healthz → HTTP 200 body=${body}"
@@ -298,26 +307,27 @@ check_rbac() {
   # can-i 语法（kubectl 1.30+）：kubectl auth can-i VERB [TYPE | TYPE/NAME | NONRESOURCEURL]；
   # resourceNames 限制用 TYPE/NAME 形式验证（如 configmaps/market-entry-conf），没有 --resource-name 选项；
   # 子资源用 --subresource=exec，不能用 TYPE/NAME（否则会被当成资源名）。
+  # 统一取最后一行：kubectl 若在 stdout 打出 Warning 等前缀行，不影响 yes/no 判定。
   local out
-  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor patch deployments -n dutyflow 2>/dev/null | tr -d '\r' || true)"
+  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor patch deployments -n dutyflow 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
   if [ "${out}" = "yes" ]; then pass "RBAC: executor patch deployments -n dutyflow → yes"; else fail "RBAC: executor patch deployments -n dutyflow → ${out:-<空>}（期望 yes）"; fi
-  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor get secrets -n dutyflow 2>/dev/null | tr -d '\r' || true)"
+  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor get secrets -n dutyflow 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
   if [ "${out}" = "no" ]; then pass "RBAC: executor get secrets -n dutyflow → no"; else fail "RBAC: executor get secrets -n dutyflow → ${out:-<空>}（期望 no）"; fi
-  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor patch deployments -n default 2>/dev/null | tr -d '\r' || true)"
+  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor patch deployments -n default 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
   if [ "${out}" = "no" ]; then pass "RBAC: executor patch deployments -n default → no"; else fail "RBAC: executor patch deployments -n default → ${out:-<空>}（期望 no）"; fi
-  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor get deployments -n kube-system 2>/dev/null | tr -d '\r' || true)"
+  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor get deployments -n kube-system 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
   if [ "${out}" = "no" ]; then pass "RBAC: executor get deployments -n kube-system → no（无跨 namespace 权限）"; else fail "RBAC: executor get deployments -n kube-system → ${out:-<空>}（期望 no）"; fi
-  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor patch configmaps/market-entry-conf -n dutyflow 2>/dev/null | tr -d '\r' || true)"
+  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor patch configmaps/market-entry-conf -n dutyflow 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
   if [ "${out}" = "yes" ]; then pass "RBAC: executor patch configmaps/market-entry-conf -n dutyflow → yes"; else fail "RBAC: executor patch configmaps/market-entry-conf -n dutyflow → ${out:-<空>}（期望 yes）"; fi
-  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor patch configmaps/other-conf -n dutyflow 2>/dev/null | tr -d '\r' || true)"
+  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor patch configmaps/other-conf -n dutyflow 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
   if [ "${out}" = "no" ]; then pass "RBAC: executor patch configmaps/other-conf -n dutyflow → no（resourceNames 限制生效）"; else fail "RBAC: executor patch configmaps/other-conf -n dutyflow → ${out:-<空>}（期望 no）"; fi
-  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor delete pods -n dutyflow 2>/dev/null | tr -d '\r' || true)"
+  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor delete pods -n dutyflow 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
   if [ "${out}" = "no" ]; then pass "RBAC: executor delete pods -n dutyflow → no"; else fail "RBAC: executor delete pods -n dutyflow → ${out:-<空>}（期望 no）"; fi
-  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor create pods --subresource=exec -n dutyflow 2>/dev/null | tr -d '\r' || true)"
+  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:dutyflow-executor create pods --subresource=exec -n dutyflow 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
   if [ "${out}" = "no" ]; then pass "RBAC: executor create pods --subresource=exec -n dutyflow → no"; else fail "RBAC: executor create pods --subresource=exec -n dutyflow → ${out:-<空>}（期望 no）"; fi
-  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:market-entry get configmaps/market-entry-conf -n dutyflow 2>/dev/null | tr -d '\r' || true)"
+  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:market-entry get configmaps/market-entry-conf -n dutyflow 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
   if [ "${out}" = "yes" ]; then pass "RBAC: market-entry get configmaps/market-entry-conf -n dutyflow → yes"; else fail "RBAC: market-entry get configmaps/market-entry-conf -n dutyflow → ${out:-<空>}（期望 yes）"; fi
-  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:market-entry patch configmaps/market-entry-conf -n dutyflow 2>/dev/null | tr -d '\r' || true)"
+  out="$(kubectl auth can-i --as=system:serviceaccount:dutyflow:market-entry patch configmaps/market-entry-conf -n dutyflow 2>/dev/null | tr -d '\r' | tail -n 1 || true)"
   if [ "${out}" = "no" ]; then pass "RBAC: market-entry patch configmaps/market-entry-conf -n dutyflow → no"; else fail "RBAC: market-entry patch configmaps/market-entry-conf -n dutyflow → ${out:-<空>}（期望 no）"; fi
 }
 
