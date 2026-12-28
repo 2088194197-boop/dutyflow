@@ -12,7 +12,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..config import get_settings
 from ..runbooks import ALLOWED_DEPLOYMENTS, ALLOWED_K8S_NAMESPACE
-from .base import ExecutorError, ScopeError
+from .base import ExecutorError, ScopeError, api_error_detail
 
 DEPLOYMENT_NAME = "market-query-svc"
 POLL_INTERVAL_SECONDS = 1.0
@@ -27,16 +27,23 @@ def _validate_target(namespace: str, deployment: str) -> None:
 
 
 def _to_dict(value: Any) -> Dict[str, Any]:
-    """把 kubernetes 客户端模型或普通 dict 统一成可 patch 的 dict。"""
+    """把 kubernetes 客户端模型或普通 dict 统一成可 patch 的 dict。
+
+    必须优先用 ApiClient.sanitize_for_serialization：它输出 camelCase 并忽略 None，
+    与 API server 期望的 JSON 一致。模型自带的 to_dict() 是 snake_case + null 字段
+    （如 container_port / readiness_probe / creation_timestamp），直接塞进
+    strategic-merge-patch 会被 API server 以 unknown field 拒绝（表现为 500）。
+    """
     if isinstance(value, dict):
         return copy.deepcopy(value)
-    if hasattr(value, "to_dict"):
-        return copy.deepcopy(value.to_dict())
-    try:  # pragma: no cover - 真实 K8s 客户端路径
+    try:
         from kubernetes.client import ApiClient
 
         return copy.deepcopy(ApiClient().sanitize_for_serialization(value))
-    except Exception:  # pragma: no cover
+    except Exception:
+        # 非 K8s 模型（或客户端不可用）时退回原始结构；测试里的 Fake 对象走这里。
+        if hasattr(value, "to_dict"):
+            return copy.deepcopy(value.to_dict())
         return copy.deepcopy(value)
 
 
@@ -139,11 +146,13 @@ class K8sBackend:
     def _api_error(exc: Exception, action: str) -> ExecutorError:
         status = getattr(exc, "status", None)
         reason = getattr(exc, "reason", None) or str(exc)
+        detail = api_error_detail(exc)
+        suffix = f"：{detail}" if detail else ""
         if status == 404:
-            return ExecutorError("k8s_not_found", f"{action} 失败：对象不存在（404 {reason}）")
+            return ExecutorError("k8s_not_found", f"{action} 失败：对象不存在（404 {reason}）{suffix}")
         if status in (401, 403):
-            return ExecutorError("k8s_forbidden", f"{action} 失败：执行器 RBAC 权限不足（{status} {reason}）")
-        return ExecutorError("k8s_api_error", f"{action} 失败：{status or 'error'} {reason}")
+            return ExecutorError("k8s_forbidden", f"{action} 失败：执行器 RBAC 权限不足（{status} {reason}）{suffix}")
+        return ExecutorError("k8s_api_error", f"{action} 失败：{status or 'error'} {reason}{suffix}")
 
     def _read_deployment(self, namespace: str, deployment: str):
         try:

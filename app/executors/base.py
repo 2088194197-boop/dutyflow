@@ -1,6 +1,7 @@
 """M4 执行器公共类型与默认组合。"""
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from typing import Any, Callable, Optional
 
@@ -55,3 +56,25 @@ def get_executors() -> Executors:
 def reset_executors() -> None:
     global _executors
     _executors = None
+
+
+def api_error_detail(exc: Exception) -> str:
+    """从 kubernetes ApiException 的 body 里提取 API server 的 Status.message。
+
+    客户端异常的 str() 通常只有裸的 HTTP 状态行（如 500 Internal Server Error），
+    真正的拒绝原因（unknown field、RBAC 细节等）在 body 的 JSON 里；排障时把它带出来。
+    """
+    body = getattr(exc, "body", None)
+    if not body:
+        return ""
+    payload: Any = body
+    if isinstance(body, (str, bytes, bytearray)):
+        try:
+            payload = json.loads(body)
+        except (TypeError, ValueError):
+            return str(body).strip()[:300]
+    if isinstance(payload, dict):
+        message = payload.get("message") or payload.get("reason")
+        if message:
+            return str(message).strip()[:500]
+    return ""

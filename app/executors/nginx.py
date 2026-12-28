@@ -11,7 +11,7 @@ from typing import Any, Dict, Optional
 
 from ..config import get_settings
 from ..runbooks import ALLOWED_UPSTREAMS
-from .base import ExecutorError, ScopeError
+from .base import ExecutorError, ScopeError, api_error_detail
 
 DEFAULT_MAINTENANCE_MESSAGE = "系统维护中，请稍后再试"
 
@@ -123,14 +123,16 @@ class NginxMaintenanceBackend:
             )
         except Exception as exc:
             status = getattr(exc, "status", None)
+            detail = api_error_detail(exc)
+            suffix = f"：{detail}" if detail else ""
             if status in (401, 403):
                 raise ExecutorError(
                     "k8s_forbidden",
-                    f"切换 Nginx 维护页失败：执行器 RBAC 权限不足（{status}）",
+                    f"切换 Nginx 维护页失败：执行器 RBAC 权限不足（{status}）{suffix}",
                 ) from exc
             raise ExecutorError(
                 "nginx_patch_failed",
-                f"切换 Nginx 维护页失败：{status or 'error'} {getattr(exc, 'reason', exc)}",
+                f"切换 Nginx 维护页失败：{status or 'error'} {getattr(exc, 'reason', exc)}{suffix}",
             ) from exc
 
     def enable_maintenance(self, upstream: str, message: str = "") -> Dict[str, Any]:

@@ -5,6 +5,7 @@ Nginx 维护页 ConfigMap 切换；nginx_reloader 同步；Runbook DSL 新参数
 全部使用 Fake API / monkeypatch，不访问真实集群或网络。
 """
 import copy
+import json
 import os
 import threading
 from pathlib import Path
@@ -402,6 +403,75 @@ def _patch_controller(*, ready: bool):
     return apply
 
 
+def _model_rs(revision, *, latency="200"):
+    """真实 kubernetes 客户端模型构造的 ReplicaSet（camelCase 序列化回归用）。"""
+    from kubernetes.client import (
+        V1Container,
+        V1ContainerPort,
+        V1EnvVar,
+        V1HTTPGetAction,
+        V1LabelSelector,
+        V1ObjectMeta,
+        V1PodSpec,
+        V1PodTemplateSpec,
+        V1Probe,
+        V1ReplicaSet,
+        V1ReplicaSetSpec,
+    )
+
+    return V1ReplicaSet(
+        metadata=V1ObjectMeta(
+            name=f"{DEPLOYMENT}-{revision}",
+            annotations={"deployment.kubernetes.io/revision": str(revision)},
+        ),
+        spec=V1ReplicaSetSpec(
+            selector=V1LabelSelector(match_labels={"app": DEPLOYMENT}),
+            template=V1PodTemplateSpec(
+                metadata=V1ObjectMeta(
+                    creation_timestamp=None,
+                    labels={"app": DEPLOYMENT, "pod-template-hash": f"hash{revision}"},
+                    annotations={
+                        "deployment.kubernetes.io/revision": str(revision),
+                        "kubectl.kubernetes.io/restartedAt": "2026-01-01T00:00:00Z",
+                        "custom/keep": "kept",
+                    },
+                ),
+                spec=V1PodSpec(
+                    containers=[
+                        V1Container(
+                            name=DEPLOYMENT,
+                            image=f"registry.example/market-query-svc:{revision}.0.0",
+                            env=[
+                                V1EnvVar(name="APP_VERSION", value=f"{revision}.0.0"),
+                                V1EnvVar(name="DEFAULT_LATENCY_MS", value=latency),
+                            ],
+                            ports=[V1ContainerPort(container_port=9102)],
+                            readiness_probe=V1Probe(
+                                http_get=V1HTTPGetAction(path="/healthz", port=9102),
+                                initial_delay_seconds=2,
+                                period_seconds=5,
+                            ),
+                        )
+                    ]
+                ),
+            ),
+        ),
+    )
+
+
+def _api_exception(status, reason, body):
+    """仿 kubernetes.client.ApiException：status/reason/body 三件套。"""
+
+    class _ApiException(Exception):
+        def __init__(self):
+            super().__init__(f"({status}) Reason: {reason}")
+            self.status = status
+            self.reason = reason
+            self.body = body
+
+    return _ApiException()
+
+
 def test_k8s_get_rollout_reports_ready_and_metadata():
     fake = FakeAppsApi(_deployment(revision=3), [_rs(3)])
     result = K8sBackend(apps_api=fake).get_rollout(namespace=NAMESPACE, deployment=DEPLOYMENT)
@@ -483,6 +553,32 @@ def test_prepare_rollback_template_removes_controller_fields():
     assert "annotations" in template["metadata"]
 
 
+def test_prepare_rollback_template_real_k8s_model_serializes_camel_case():
+    rs = _model_rs(2, latency="250")
+
+    cleaned = prepare_rollback_template(rs.spec.template)
+
+    # 模型自带的 to_dict() 会给出 container_port/readiness_probe 等 snake_case 键，
+    # 而 strategic-merge-patch 必须是 camelCase；这里锁死回归。
+    raw = json.dumps(cleaned, ensure_ascii=False)
+    assert "container_port" not in raw
+    assert "readiness_probe" not in raw
+    assert "initial_delay_seconds" not in raw
+    assert "creation_timestamp" not in raw
+
+    container = cleaned["spec"]["containers"][0]
+    assert container["image"] == "registry.example/market-query-svc:2.0.0"
+    assert container["ports"] == [{"containerPort": 9102}]
+    assert container["readinessProbe"]["httpGet"] == {"path": "/healthz", "port": 9102}
+    assert container["readinessProbe"]["initialDelaySeconds"] == 2
+    assert container["readinessProbe"]["periodSeconds"] == 5
+    assert cleaned["metadata"]["labels"] == {"app": DEPLOYMENT}
+    assert cleaned["metadata"].get("annotations") == {"custom/keep": "kept"}
+    assert "creationTimestamp" not in cleaned["metadata"]
+    # 不修改入参（模型对象保持原样）。
+    assert rs.spec.template.metadata.labels["pod-template-hash"] == "hash2"
+
+
 def test_k8s_rollout_undo_previous_patches_cleaned_template_and_waits_ready():
     fake = FakeAppsApi(
         _deployment(revision=3),
@@ -539,6 +635,41 @@ def test_k8s_rollout_undo_previous_patches_cleaned_template_and_waits_ready():
     assert fake.rs_list_calls == [{"namespace": NAMESPACE, "label_selector": f"app={DEPLOYMENT}"}]
 
 
+def test_k8s_rollout_undo_real_model_replicaset_sends_camel_case_patch():
+    fake = FakeAppsApi(
+        _deployment(revision=3),
+        [_model_rs(1), _model_rs(2, latency="250"), _model_rs(3)],
+        on_patch=_patch_controller(ready=True),
+    )
+    backend = K8sBackend(apps_api=fake, settle_seconds=0, poll_interval_seconds=0.01)
+
+    result = backend.rollout_undo(
+        namespace=NAMESPACE,
+        deployment=DEPLOYMENT,
+        to_revision="previous",
+        wait_ready=True,
+        wait_timeout_seconds=2,
+    )
+
+    assert result["from_revision"] == 3
+    assert result["to_revision"] == 2
+    assert result["new_revision"] == 4
+    assert result["ready"] is True
+    assert result["image"] == "registry.example/market-query-svc:2.0.0"
+    assert len(fake.patches) == 1
+    body = fake.patches[0]["body"]
+    raw = json.dumps(body, ensure_ascii=False)
+    assert "container_port" not in raw
+    assert "readiness_probe" not in raw
+    template = body["spec"]["template"]
+    container = template["spec"]["containers"][0]
+    assert container["image"] == "registry.example/market-query-svc:2.0.0"
+    assert container["ports"] == [{"containerPort": 9102}]
+    assert container["readinessProbe"]["httpGet"]["path"] == "/healthz"
+    assert template["metadata"]["labels"] == {"app": DEPLOYMENT}
+    assert template["metadata"].get("annotations") == {"custom/keep": "kept"}
+
+
 def test_k8s_rollout_undo_times_out_when_deployment_never_ready():
     fake = FakeAppsApi(
         _deployment(revision=3),
@@ -593,6 +724,46 @@ def test_k8s_scope_guards_reject_foreign_targets():
 
     assert fake.deployment_reads == 0
     assert fake.patches == []
+
+
+def test_k8s_api_error_surfaces_api_server_status_message():
+    exc = _api_exception(
+        500,
+        "Internal Server Error",
+        json.dumps(
+            {
+                "kind": "Status",
+                "status": "Failure",
+                "message": 'unable to find api field in struct ContainerPort for the json field "container_port"',
+                "code": 500,
+            }
+        ),
+    )
+
+    err = K8sBackend._api_error(exc, "回滚 Deployment dutyflow/market-query-svc")
+
+    assert err.code == "k8s_api_error"
+    assert "500" in str(err)
+    assert "unable to find api field" in str(err)
+    assert "container_port" in str(err)
+
+
+def test_k8s_api_error_keeps_rbac_hint_and_appends_forbidden_detail():
+    exc = _api_exception(
+        403,
+        "Forbidden",
+        json.dumps(
+            {
+                "message": 'deployments.apps "market-query-svc" is forbidden: User "system:serviceaccount:dutyflow:dutyflow-executor" cannot patch resource',
+            }
+        ),
+    )
+
+    err = K8sBackend._api_error(exc, "回滚 Deployment dutyflow/market-query-svc")
+
+    assert err.code == "k8s_forbidden"
+    assert "RBAC" in str(err)
+    assert "cannot patch resource" in str(err)
 
 
 # ---------------------------------------------------------------------------
@@ -689,6 +860,23 @@ def test_nginx_rejects_out_of_scope_upstream():
         backend.enable_maintenance("", "x")
 
     assert fake.patches == []
+
+
+def test_nginx_patch_error_surfaces_api_server_status_message():
+    class _FailingCoreApi:
+        def patch_namespaced_config_map(self, *args, **kwargs):
+            raise _api_exception(
+                500,
+                "Internal Server Error",
+                json.dumps({"message": 'ConfigMap "market-entry-conf" is invalid'}),
+            )
+
+    with pytest.raises(ExecutorError) as excinfo:
+        _nginx_backend(_FailingCoreApi()).disable_maintenance("market-query-svc")
+
+    assert excinfo.value.code == "nginx_patch_failed"
+    assert "ConfigMap" in str(excinfo.value)
+    assert "invalid" in str(excinfo.value)
 
 
 # ---------------------------------------------------------------------------
