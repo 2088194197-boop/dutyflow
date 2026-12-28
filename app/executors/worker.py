@@ -54,6 +54,14 @@ def _expire_requested_runs(db: Session, now=None) -> int:
 
 
 def _claim_next(db: Session, *, now=None) -> Optional[RunbookRun]:
+    """领取一个待执行计划；没有领取到时必须 rollback() 结束只读事务。
+
+    M4 云端事故复盘（2026-12-28）：worker 的 Session 在进程生命周期内复用。MySQL 默认
+    REPEATABLE READ 下，如果空闲轮询一直不结束事务，后续 SELECT 会复用启动时的读视图，
+    启动之后才创建的 execution_requested 计划对 worker 永远不可见（页面一直显示「待执行」，
+    日志只有启动行）。所以「空队列 / 锁不可用 / 锁被占用」这些空手而归的分支都要结束读事务，
+    下一轮才能看到新提交的计划。
+    """
     now = now or utcnow()
     _expire_requested_runs(db, now=now)
     candidates = (
@@ -69,11 +77,15 @@ def _claim_next(db: Session, *, now=None) -> Optional[RunbookRun]:
         .scalars()
         .all()
     )
+    if not candidates:
+        db.rollback()
+        return None
     for run_id in candidates:
         try:
             acquired, token = acquire_run_lock(run_id)
         except LockBackendError as exc:
             logger.error("skip claiming run %s: %s", run_id, exc)
+            db.rollback()
             return None
         if not acquired:
             continue
@@ -105,6 +117,7 @@ def _claim_next(db: Session, *, now=None) -> Optional[RunbookRun]:
             _CLAIM_TOKENS[int(run_id)] = token
         logger.info("claimed run %s (%s) attempt=%s", run.run_no, run.runbook_name, run.execution_attempts)
         return run
+    db.rollback()
     return None
 
 
@@ -179,6 +192,7 @@ def run_once(db: Session, *, max_runs: int = 50, executors: Optional[Executors] 
     while handled < max_runs:
         status = process_once(db, executors=executors, now=now)
         if status is None:
+            db.rollback()
             break
         handled += 1
     return handled
@@ -203,6 +217,8 @@ def run_forever(
         except Exception as exc:  # noqa: BLE001
             db.rollback()
             logger.error("startup recovery failed: %s", exc)
+        # 回收阶段没有孤儿计划时不会 commit，这里显式结束只读事务，避免读视图冻结在启动时刻。
+        db.rollback()
         while not stop.is_set():
             try:
                 status = process_once(db, executors=executors)
@@ -213,6 +229,8 @@ def run_forever(
             if status is not None:
                 logger.info("run finished with status=%s", status)
                 continue
+            # 兜底：无论 process_once 从哪条路径空手而归，都在本轮结束读事务，下一轮取新快照。
+            db.rollback()
             stop.wait(poll)
     finally:
         db.close()

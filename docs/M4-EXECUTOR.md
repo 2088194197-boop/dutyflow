@@ -143,6 +143,8 @@ execution_requested ──worker 领取──▶ executing ──▶ verifying �
 
 **执行并发**（`app/executors/worker.py`）：Redis 运行锁 + 条件 UPDATE + 单副本 Deployment 三重保证；即使误起两个 worker，同一条执行请求也只会被一个 worker 领取。
 
+**worker 读事务与快照**（2026-12-28 云端复盘）：`run_forever` 全程复用同一个 `Session`。MySQL 默认 `REPEATABLE READ` 下，空闲轮询如果不结束事务，worker 的读视图会冻结在启动瞬间，之后新提交的 `execution_requested` 计划对它永远不可见——现场表现是页面一直「待执行」、`execution_attempts=0`、executor 日志只有启动行、`information_schema.innodb_trx` 有一条从启动时刻一直 `RUNNING` 的事务。修复：`_claim_next` 在空队列/锁后端不可用/候选锁被占用时 `rollback()` 结束读事务，`run_forever`/`run_once` 空轮询再兜底 `rollback()`；`app/db.py` 对非 SQLite 连接统一 `READ COMMITTED`（SQLite 仍由 `BEGIN IMMEDIATE` 串行化）。回归用例见 `tests/test_m4_engine.py` 第 12 节；该问题在 SQLite 本地测试中不会复现（没有 MVCC 快照语义），只能在真实 MySQL 上暴露。
+
 **审计链并发**（`app/audit.py`）：新增 `audit_chain_state` 单行表（`id=1`、`last_hash`、`last_id`、`entries`、`updated_at`）；`append_audit` 在事务内 `SELECT ... FOR UPDATE` 锁状态行 → 取 `last_hash` → 追加新记录 → 更新状态行并 flush；`verify_audit_chain` 除逐条复算外，还核对状态行的 `entries` 与 `last_hash` 是否与记录一致；
 
 - 若状态行缺失但已有审计记录：`_lock_chain_state` 抛 `AuditChainIntegrityError`，拒绝重建链头；`verify` 返回 `valid=false` 并提示「审计链状态行缺失」——防止「删尾 + 删状态行」洗白；
@@ -302,6 +304,7 @@ scp "root@47.106.37.90:/opt/dutyflow/docs/evidence/M4-*" "D:\dsh\dutyflow\docs\e
 | executor 日志 `Connection refused 10.0.2.1:3306` | 数据面仍绑 127.0.0.1，或 `DUTYFLOW_DATA_BIND` 未生效/未重建 | 检查 `.env` 与 `docker compose ps`，`docker compose up -d mysql redis`，`ss -lntp` 确认 `10.0.2.1:3306/6379`；executor 重启 `kubectl -n dutyflow rollout restart deploy/executor` |
 | executor Pod `ErrImageNeverPull` / `ImagePullBackOff` | `m4_k8s_prepare.sh` 未成功 import 镜像，或镜像名不匹配 | 重跑 `sudo bash scripts/m4_k8s_prepare.sh`；`kubectl -n dutyflow describe pod -l app=executor` 看事件 |
 | 计划停在 `execution_requested` 不动 | executor 未运行/在 CrashLoop/队列过期 | `kubectl -n dutyflow get pods`、`kubectl -n dutyflow logs deploy/executor --tail=80`；`kubectl -n dutyflow rollout restart deploy/executor` |
+| 计划一直「待执行」、executor 日志只有启动行、`execution_attempts=0` | 旧版 worker 的 Session 长期不结束事务，MySQL REPEATABLE READ 读视图冻结在启动时刻（2026-12-28 已修复，见第 8 节） | 升级到修复提交，重建并导入 `dutyflow-app:local`（`sudo bash scripts/m4_k8s_prepare.sh` 或手工 `docker build` + `docker save` + `k3s ctr images import`），再 `kubectl -n dutyflow rollout restart deploy/executor`；只 restart 不会加载新代码。修复后过期的空闲计划会被自动标 `expired` |
 | 计划变 `failed` 且 `execution_error` 含「执行器重启，执行中的计划被中断」 | executor 重启时计划处于 executing/verifying | 确认现场后重新生成计划并重走审批；不要直接改 DB 状态 |
 | `rollout_undo` 报「没有可回退的历史版本」 | `market-query-svc` 只有 1 个 revision（从未 `set env` 或 apply 过第二版） | 先 `kubectl -n dutyflow set env deploy/market-query-svc APP_VERSION=v2-bad-<run> DEFAULT_LATENCY_MS=1500` 生成新 revision，再演练 |
 | 验证 `/quote` 一直超时但服务正常 | `DEFAULT_LATENCY_MS` 仍为 1500，或流量未打到新版本 | `kubectl -n dutyflow get deploy market-query-svc -o yaml | grep -A2 -E "APP_VERSION|DEFAULT_LATENCY_MS"`；`kubectl -n dutyflow rollout status deploy/market-query-svc` |

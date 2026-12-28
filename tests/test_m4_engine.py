@@ -1008,3 +1008,124 @@ def test_concurrent_approvals_both_count_toward_quorum(client):
         assert sorted(row.approver for row in rows) == ["user:approver1", "user:approver2"]
     assert audit_actions().count("approval.approved") == 2
     assert_chain_valid()
+
+
+# --------------------------------------------------------------------------- 12. worker idle read-transaction reset
+# 回归背景：2026-12-28 云端 smoke_m4 卡在「待执行」。worker 的 Session 在进程生命周期内复用，
+# MySQL REPEATABLE READ 下空闲轮询不结束事务 → 读视图冻结在启动时刻 → 新提交的
+# execution_requested 计划永远不可见。以下用例锁住「空手而归必须结束读事务」这一契约。
+
+
+class _RowsResult:
+    def __init__(self, rows=()):
+        self._rows = list(rows)
+
+    def scalars(self):
+        return self
+
+    def all(self):
+        return self._rows
+
+
+class _IdleClaimSession:
+    """最小 Session 替身：只关心 _claim_next 空手而归时会不会 rollback 结束读事务。"""
+
+    def __init__(self, candidates=()):
+        self._candidates = list(candidates)
+        self.rollbacks = 0
+        self.commits = 0
+
+    def execute(self, _stmt):
+        return _RowsResult(self._candidates)
+
+    def rollback(self):
+        self.rollbacks += 1
+
+    def commit(self):
+        self.commits += 1
+
+
+def test_claim_next_with_empty_queue_ends_read_transaction(monkeypatch):
+    monkeypatch.setattr(worker_mod, "_expire_requested_runs", lambda _db, now=None: 0)
+    db = _IdleClaimSession()
+    assert worker_mod._claim_next(db) is None
+    assert db.rollbacks == 1
+    assert db.commits == 0
+
+
+def test_claim_next_ends_read_transaction_when_lock_backend_unavailable(monkeypatch):
+    from app.executors.locks import LockBackendError
+
+    monkeypatch.setattr(worker_mod, "_expire_requested_runs", lambda _db, now=None: 0)
+
+    def _raise(_run_id):
+        raise LockBackendError("redis down")
+
+    monkeypatch.setattr(worker_mod, "acquire_run_lock", _raise)
+    db = _IdleClaimSession([1])
+    assert worker_mod._claim_next(db) is None
+    assert db.rollbacks == 1
+    assert db.commits == 0
+
+
+def test_claim_next_ends_read_transaction_when_all_candidates_locked(monkeypatch):
+    monkeypatch.setattr(worker_mod, "_expire_requested_runs", lambda _db, now=None: 0)
+    monkeypatch.setattr(worker_mod, "acquire_run_lock", lambda _run_id: (False, None))
+    db = _IdleClaimSession([1, 2])
+    assert worker_mod._claim_next(db) is None
+    assert db.rollbacks == 1
+    assert db.commits == 0
+
+
+def test_run_once_ends_read_transaction_when_queue_empty(monkeypatch):
+    class _Session:
+        def __init__(self):
+            self.rollbacks = 0
+
+        def rollback(self):
+            self.rollbacks += 1
+
+    monkeypatch.setattr(worker_mod, "process_once", lambda *_args, **_kwargs: None)
+    db = _Session()
+    assert worker_mod.run_once(db, max_runs=3) == 0
+    assert db.rollbacks == 1
+
+
+def test_run_forever_rolls_back_read_transaction_on_each_idle_poll(monkeypatch):
+    """启动回收后 rollback 一次；之后每轮空轮询都 rollback，保证下一轮拿到新的读视图。"""
+
+    class _StopAfterThreePolls:
+        def __init__(self):
+            self.waits = 0
+
+        def is_set(self):
+            return self.waits >= 3
+
+        def wait(self, _timeout):
+            self.waits += 1
+
+    class _Session:
+        def __init__(self):
+            self.rollbacks = 0
+            self.closed = False
+
+        def rollback(self):
+            self.rollbacks += 1
+
+        def close(self):
+            self.closed = True
+
+    db = _Session()
+    monkeypatch.setattr(worker_mod, "SessionLocal", lambda: db)
+    monkeypatch.setattr(worker_mod, "recover_interrupted_runs", lambda _db, **_kwargs: 0)
+    monkeypatch.setattr(worker_mod, "process_once", lambda *_args, **_kwargs: None)
+    worker_mod.run_forever(stop_event=_StopAfterThreePolls(), poll_seconds=0.0)
+    assert db.closed is True
+    assert db.rollbacks == 4  # 启动回收后 1 次 + 3 轮空轮询各 1 次
+
+
+def test_mysql_isolation_level_is_read_committed():
+    from app import db as db_mod
+
+    assert db_mod._isolation_level_for("mysql+pymysql://u:p@10.0.2.1:3306/dutyflow?charset=utf8mb4") == "READ COMMITTED"
+    assert db_mod._isolation_level_for("sqlite:///./dev.db") is None
