@@ -507,6 +507,7 @@ kubectl -n dutyflow get deploy executor -o jsonpath='{.spec.template.spec.contai
 - `ModuleNotFoundError: kubernetes`：`requirements.txt` 缺包或镜像构建未安装；`docker run --rm --entrypoint python dutyflow-app:local -c "import kubernetes"` 验证。
 - `TypeError`/DB 表缺失：数据库迁移未执行（M4 新表 `sql/004_m4_executor.sql`）；在宿主机执行 `docker compose exec -T app python scripts/migrate.py`（与 M3 相同；应用尚未执行的 `sql/*.sql`）或按 Lead 的 M4 准备脚本执行，再 `kubectl -n dutyflow rollout restart deploy/executor`。
 - `rollout undo` 无历史：`market-query-svc` 只有 1 个 revision（从未改过 env/镜像）；按 10.3 先制造一次新 revision。
+- 回滚步骤失败且 `execution_error` 含 `K8s api_error: 回滚 Deployment ... 失败：500 Internal Server Error`（`smoke_m4.py` 报「回滚计划未成功：rolled_back」）：旧版 `_to_dict` 先调用 K8s 模型的 `to_dict()`，得到 snake_case + null 字段（如 `container_port`）的 patch body，被 API server 以 unknown field 拒绝（2026-12-28 已修复，见 `docs/M4-EXECUTOR.md` 第 13 节）。升级到 `57e69f8` 及以后并重跑 `sudo bash scripts/m4_k8s_prepare.sh` 重建/导入 `dutyflow-app:local` 即可；修复后的报错会带出 API server 的 `Status.message`。
 
 ### 11.6 market-entry（nginx/reloader）异常
 
