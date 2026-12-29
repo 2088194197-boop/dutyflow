@@ -1,0 +1,436 @@
+{% extends "console_base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}事故回放与复盘 · {{ incident.incident_no }} · DutyFlow{% endblock %}
+{% block crumb %}<span class="crumb-sep" aria-hidden="true">/</span><a class="crumb-root" href="/replay">回放与复盘</a><span class="crumb-sep" aria-hidden="true">/</span><span class="crumb-current mono">{{ incident.incident_no }}</span>{% endblock %}
+{% block body_attrs %}data-page="replay"{% endblock %}
+{% block content %}
+{% set ri = replay.incident %}
+{% set pm = replay.postmortem %}
+{% set sev_key = ri.severity if ri.severity in ["critical", "warning", "info"] else "unknown" %}
+{% set status_key = ri.status if ri.status in ["open", "acknowledged", "resolved"] else "unknown" %}
+
+<div class="detail-top">
+  <a class="back-link" href="/incidents/{{ incident.id }}">{{ icon("arrow-left", 14) }}返回事故档案</a>
+  <div class="detail-actions">
+    <a class="ghost-btn" href="/replay">{{ icon("clock", 14) }}复盘台账</a>
+    <button class="ghost-btn" type="button" data-refresh>{{ icon("refresh", 14) }}刷新本页</button>
+    <a class="ghost-btn" href="/api/v1/incidents/{{ incident.id }}/replay" target="_blank" rel="noopener">{{ icon("external", 13) }}回放 JSON</a>
+  </div>
+</div>
+
+{% if notice %}
+<div class="notice-banner inline-alert is-{{ notice.tone }}" role="status">
+  {{ icon("check" if notice.tone == "ok" else "alert", 15) }}
+  <div><strong>{{ notice.title }}</strong><span>{{ notice.text }}</span></div>
+</div>
+{% endif %}
+
+<header class="detail-head replay-head">
+  <div class="detail-head-main">
+    <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>INCIDENT REPLAY <span class="eyebrow-slash">/</span> 事故回放</p>
+    <div class="ident-row">
+      <span class="incident-no mono">{{ ri.incident_no }}</span>
+      <span class="tag tag--sev-{{ sev_key }}"><span class="tag-mark" aria-hidden="true"></span>{{ ri.severity_label }}</span>
+      <span class="tag tag--status-{{ status_key }}"><span class="tag-dot" aria-hidden="true"></span>{{ ri.status_label }}</span>
+      <span class="tag tag--plain replay-readonly-tag">{{ icon("lock", 11) }}只读回放</span>
+    </div>
+    <h1 class="detail-title">{{ ri.title }}</h1>
+    <p class="detail-lede">{{ ri.summary or "该事故没有补充描述，回放以时间线、处置计划与审计记录为准。" }}</p>
+    <div class="meta-strip">
+      <div class="meta-cell"><span class="meta-label">服务</span><span class="meta-value mono">{{ ri.service or "未归因" }}</span></div>
+      <div class="meta-cell"><span class="meta-label">来源</span><span class="meta-value mono">{{ ri.source }}</span></div>
+      <div class="meta-cell"><span class="meta-label">发生时间</span><span class="meta-value mono">{{ ri.created_at_utc }} UTC</span></div>
+      <div class="meta-cell"><span class="meta-label">全程</span><span class="meta-value mono">{{ ri.duration_label }}</span></div>
+      <div class="meta-cell"><span class="meta-label">回放生成</span><span class="meta-value mono">{{ replay.generated_at_utc }} UTC</span></div>
+    </div>
+  </div>
+  <aside class="detail-aside" aria-label="回放索引">
+    <div class="lifecycle-card replay-index-card{% if ri.status == 'resolved' %} is-resolved{% endif %}">
+      <div class="lifecycle-top">
+        <span class="eyebrow">REPLAY INDEX</span>
+        <span class="lifecycle-state{% if ri.status == 'resolved' %} is-resolved{% endif %}">回放就绪</span>
+      </div>
+      <dl class="replay-index-grid">
+        <div><dt>叙事步骤</dt><dd class="mono">{{ replay.narrative_count }}</dd></div>
+        <div><dt>审计层</dt><dd class="mono">{{ replay.audit.incident_entries }}</dd></div>
+        <div><dt>处置计划</dt><dd class="mono">{{ ri.counts.runs }}</dd></div>
+        <div><dt>执行步骤</dt><dd class="mono">{{ ri.counts.steps }}</dd></div>
+      </dl>
+      <div class="lifecycle-foot">{{ icon("clock", 13) }}<span>生成于 <span class="mono">{{ replay.generated_at_utc }} UTC</span> / CST {{ replay.generated_at_cst }}</span></div>
+    </div>
+  </aside>
+</header>
+
+<section class="replay-disclaimer" aria-label="回放说明">
+  <span class="replay-disclaimer-icon" aria-hidden="true">{{ icon("shield", 18) }}</span>
+  <div class="replay-disclaimer-text">
+    <strong>回放是记录重放，不是重新执行。</strong>
+    <span>页面只读取已落库的事件、审批、执行步骤、治理与审计记录，不会触发任何 K8s / Nginx 动作；需要再次处置，请回到事故档案发起新的计划。</span>
+  </div>
+  <span class="mono replay-disclaimer-tag">READ-ONLY REPLAY</span>
+</section>
+
+<section class="panel replay-panel" id="replay" aria-labelledby="replay-heading" data-replay>
+  <div class="panel-head replay-panel-head">
+    <div class="panel-heading">
+      <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>TIMELINE PLAYBACK <span class="eyebrow-slash">/</span> 时间线回放</p>
+      <h2 class="panel-title" id="replay-heading">逐步回放</h2>
+    </div>
+    <div class="replay-layer-chips" role="group" aria-label="按层过滤回放">
+      {% for layer in replay.layers %}
+      <button class="replay-chip{% if layer.key == 'all' %} is-active{% endif %}" type="button" data-replay-layer="{{ layer.key }}" aria-pressed="{{ 'true' if layer.key == 'all' else 'false' }}"><span class="replay-chip-label">{{ layer.label }}</span><span class="replay-chip-count mono">{{ layer.count }}</span></button>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="replay-controls" data-replay-controls>
+    <div class="replay-buttons">
+      <button class="btn-quiet replay-btn" type="button" data-replay-prev title="上一步（←）">{{ icon("arrow-left", 14) }}<span>上一步</span></button>
+      <button class="btn-primary replay-btn replay-btn--play" type="button" data-replay-toggle title="播放 / 暂停（空格）"><span class="replay-icon-play">{{ icon("play", 14) }}</span><span class="replay-icon-pause">{{ icon("pause", 14) }}</span><span data-replay-toggle-label>播放</span></button>
+      <button class="btn-quiet replay-btn" type="button" data-replay-next title="下一步（→）"><span>下一步</span>{{ icon("arrow-right", 14) }}</button>
+      <button class="btn-quiet replay-btn replay-btn--all" type="button" data-replay-all>显示全部</button>
+    </div>
+    <div class="replay-progress" aria-live="polite">
+      <div class="replay-progress-track" aria-hidden="true"><span class="replay-progress-fill" data-replay-fill></span></div>
+      <span class="replay-progress-text mono"><span data-replay-position>{{ replay.narrative_count }}</span> / <span data-replay-total>{{ replay.narrative_count }}</span></span>
+    </div>
+    <span class="replay-keyhint mono">← → 切换步骤 · 空格 播放/暂停</span>
+  </div>
+  <p class="replay-layer-note" data-replay-layer-note>「全部」显示事件、审批、执行与治理层（{{ replay.narrative_count }} 条）；审计层（{{ replay.audit.incident_entries }} 条）单独查看，避免哈希明细淹没处置叙事。</p>
+  <ol class="replay-track" data-replay-track>
+    {% for item in replay.timeline %}
+    <li class="replay-item replay-item--{{ item.layer }}" data-replay-item data-layer="{{ item.layer }}" data-tone="{{ item.tone }}" data-index="{{ loop.index0 }}">
+      <div class="replay-time">
+        <span class="replay-clock mono" title="{{ item.at_utc }} UTC">{{ item.at_utc[11:] }}</span>
+        <span class="replay-date mono">{{ item.at_utc[5:10] }} UTC</span>
+        <span class="replay-cst mono" title="{{ item.at_cst }} CST">CST {{ item.at_cst[11:] }}</span>
+      </div>
+      <div class="replay-rail" aria-hidden="true"><span class="replay-node"></span></div>
+      <div class="replay-body">
+        <div class="replay-item-head">
+          <span class="replay-layer-tag replay-layer-tag--{{ item.layer }}">{{ item.layer_label }}</span>
+          {% if item.step %}<span class="tag tag--tone-{{ item.step.status_tone }} replay-step-tag"><span class="tag-dot" aria-hidden="true"></span>{{ item.step.status_label }}</span>{% endif %}
+          {% if item.run_no %}<span class="replay-runref mono">{{ item.run_no }}</span>{% endif %}
+          {% if item.layer == 'audit' and item.audit %}<span class="replay-audit-id mono">#{{ "%04d"|format(item.audit.id) }}</span>{% endif %}
+        </div>
+        <h3 class="replay-title">{{ item.title }}</h3>
+        {% if item.detail %}<p class="replay-detail">{{ item.detail }}</p>{% endif %}
+        {% if item.facts %}
+        <ul class="replay-facts">{% for fact in item.facts %}<li class="replay-fact">{{ fact }}</li>{% endfor %}</ul>
+        {% endif %}
+        {% if item.samples %}
+        <div class="replay-samples">
+          <span class="replay-samples-label mono">VERIFY SAMPLES</span>
+          <div class="replay-sample-list">
+            {% for s in item.samples %}
+            <span class="replay-sample mono{% if s.ok %} is-ok{% else %} is-bad{% endif %}">#{{ s.attempt }} · {{ s.status if s.status is not none else "—" }} · {{ s.duration_ms if s.duration_ms is not none else "—" }}ms{% if s.error %} · {{ s.error }}{% endif %}</span>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+        <div class="replay-item-foot">
+          <span class="replay-actor">{{ icon("user", 12) }}{{ item.actor_label }}</span>
+          {% if item.runbook_name %}<span class="replay-runbook">{{ icon("book", 12) }}{{ item.runbook_name }}</span>{% endif %}
+          {% if item.audit and item.audit.entry_hash %}<span class="replay-hash mono" title="{{ item.audit.entry_hash }}">#{{ item.audit.entry_hash[:12] }}</span>{% endif %}
+        </div>
+      </div>
+    </li>
+    {% endfor %}
+  </ol>
+  <div class="replay-foot">
+    <span>{{ icon("check", 13) }}<span data-replay-foot-text>回放到此结束 · 共 {{ replay.timeline|length }} 条记录（含审计层）</span></span>
+    <a class="inline-link" href="/incidents/{{ incident.id }}">返回事故档案 {{ icon("arrow-right", 12) }}</a>
+  </div>
+</section>
+
+{# ====================== 复盘与改进 ====================== #}
+<section class="panel postmortem-panel" id="postmortem" aria-labelledby="postmortem-heading">
+  <div class="panel-head postmortem-head">
+    <div class="panel-heading">
+      <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>POSTMORTEM <span class="eyebrow-slash">/</span> 复盘与改进</p>
+      <h2 class="panel-title" id="postmortem-heading">复盘记录</h2>
+    </div>
+    <div class="postmortem-head-tools">
+      {% if pm.has_record and not pm.missing_labels %}
+      <span class="tag tag--tone-ok postmortem-state"><span class="tag-dot" aria-hidden="true"></span>复盘已完成</span>
+      {% elif pm.has_record %}
+      <span class="tag tag--tone-warn postmortem-state"><span class="tag-dot" aria-hidden="true"></span>待补充 {{ pm.missing_labels|length }} 项</span>
+      {% else %}
+      <span class="tag tag--tone-neutral postmortem-state"><span class="tag-dot" aria-hidden="true"></span>未填写</span>
+      {% endif %}
+      <a class="ghost-btn postmortem-md-btn" href="/api/v1/incidents/{{ incident.id }}/postmortem.md?download=1">{{ icon("download", 14) }}复盘 Markdown</a>
+    </div>
+  </div>
+  <div class="postmortem-layout">
+    <div class="postmortem-main">
+      <section class="pm-block" aria-labelledby="pm-brief-heading">
+        <div class="pm-block-head"><span class="pm-no mono">01</span><h3 class="pm-block-title" id="pm-brief-heading">事实摘要 <span class="pm-auto">自动</span></h3></div>
+        <p class="pm-brief-text">{{ ri.summary or "该事故没有补充描述。" }}</p>
+        <dl class="brief-facts">
+          <div><dt>影响服务</dt><dd class="mono">{{ ri.service or "未归因" }}</dd></div>
+          <div><dt>生命周期</dt><dd>{{ ri.lifecycle_label }} · 全程 <span class="mono">{{ ri.duration_label }}</span></dd></div>
+          <div><dt>首次响应</dt><dd class="mono">{{ ri.acknowledged_at_utc ~ " UTC" if ri.acknowledged_at_utc else "尚未确认" }}</dd></div>
+          <div><dt>恢复时间</dt><dd class="mono">{{ ri.resolved_at_utc ~ " UTC" if ri.resolved_at_utc else "尚未恢复" }}</dd></div>
+          <div><dt>处置计划</dt><dd><span class="mono">{{ ri.counts.runs }}</span> 份 · 执行步骤 <span class="mono">{{ ri.counts.steps }}</span> 个</dd></div>
+          <div><dt>审计存证</dt><dd>本事故 <span class="mono">{{ ri.counts.audit }}</span> 条 · 整链 <span class="mono">{{ replay.audit.entries }}</span> 条</dd></div>
+        </dl>
+      </section>
+
+      <section class="pm-block" aria-labelledby="pm-runs-heading">
+        <div class="pm-block-head"><span class="pm-no mono">02</span><h3 class="pm-block-title" id="pm-runs-heading">处置动作 <span class="pm-auto">自动</span></h3></div>
+        {% if replay.runs %}
+        <ul class="pm-run-list">
+          {% for run in replay.runs %}
+          <li class="pm-run">
+            <div class="pm-run-head">
+              <a class="inline-link mono" href="/runbook-runs/{{ run.id }}">{{ run.run_no }}</a>
+              <span class="tag tag--tone-{{ run.status_tone }}"><span class="tag-dot" aria-hidden="true"></span>{{ run.status_label }}</span>
+              {% if run.break_glass %}<span class="tag tag--tone-warn"><span class="tag-dot" aria-hidden="true"></span>break-glass</span>{% endif %}
+              <span class="pm-run-meta mono">{{ run.created_at_utc or run.created_at }} UTC</span>
+            </div>
+            <p class="pm-run-title">{{ run.runbook_title }} <span class="pm-run-sub mono">{{ run.runbook_name }} · {{ run.risk_label }}</span></p>
+            {% if run.approvals %}
+            <p class="pm-run-note">审批：{% for a in run.approvals %}{{ "通过" if a.decision == "approved" else "驳回" }} {{ a.approver_actor or a.approver }}（{{ a.actor_label or a.approver_actor or a.approver }}）{% if not loop.last %} · {% endif %}{% endfor %}</p>
+            {% endif %}
+            {% if run.rollback_reason %}<p class="pm-run-note">回滚原因：{{ run.rollback_reason }}</p>{% endif %}
+            {% if run.execution_error %}<p class="pm-run-note pm-run-note--bad">执行错误：{{ run.execution_error }}</p>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="pm-empty">该事故没有生成处置计划。</p>
+        {% endif %}
+      </section>
+
+      <section class="pm-block" aria-labelledby="pm-verify-heading">
+        <div class="pm-block-head"><span class="pm-no mono">03</span><h3 class="pm-block-title" id="pm-verify-heading">验证与回滚证据 <span class="pm-auto">自动</span></h3></div>
+        {% set ns = namespace(has_checks=false) %}
+        {% for run in replay.runs %}
+        {% set checks = run.steps|selectattr("phase", "in", ["verify", "rollback"])|list %}
+        {% if checks %}
+        {% set ns.has_checks = true %}
+        <div class="pm-check-block">
+          <div class="pm-check-run"><a class="inline-link mono" href="/runbook-runs/{{ run.id }}">{{ run.run_no }}</a> · {{ run.runbook_title }}</div>
+          <ul class="pm-check-list">
+            {% for st in checks %}
+            <li class="pm-check">
+              <span class="tag tag--tone-{{ st.status_tone }}"><span class="tag-dot" aria-hidden="true"></span>{{ st.status_label }}</span>
+              <span class="pm-check-title">{{ st.phase_label }} · {{ st.title }}</span>
+              {% if st.error %}<span class="pm-check-err">{{ st.error }}</span>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endif %}
+        {% endfor %}
+        {% if not ns.has_checks %}
+        <p class="pm-empty">尚无验证或回滚步骤：该事故的计划还没有进入执行与验证阶段，或执行在验证前就已失败。</p>
+        {% endif %}
+      </section>
+
+      <section class="pm-block pm-block--note" aria-labelledby="pm-auto-heading">
+        <div class="pm-block-head"><span class="pm-no mono">04</span><h3 class="pm-block-title" id="pm-auto-heading">自动生成说明</h3></div>
+        <p class="pm-auto-text">01–03 与 Markdown 的摘要、影响范围、时间线、处置动作、验证证据与审计信息由系统按已落库记录生成，不编造。影响补充、根因分析、处置复盘、改进项与负责人必须由人员填写；缺失项会在本页、Markdown 与证据包 manifest 中显式标记为「待补充」。</p>
+      </section>
+    </div>
+
+    <aside class="postmortem-side" aria-label="人工复盘">
+      {% if can_edit_postmortem %}
+      <form class="postmortem-form" method="post" action="/incidents/{{ incident.id }}/postmortem">
+        <div class="pm-form-head">
+          <h3 class="pm-form-title">人工复盘</h3>
+          <span class="pm-form-hint">值班员 / 管理员可编辑</span>
+        </div>
+        {% if pm.has_record and pm.missing_labels %}
+        <p class="pm-missing-note">{{ icon("alert", 12) }}待补充：{{ pm.missing_labels|join("、") }}</p>
+        {% endif %}
+        <div class="pm-field">
+          <label class="action-label" for="pm-impact">影响补充<span class="action-label-hint">对外口径 / 影响范围 / 时长</span></label>
+          <textarea class="action-note pm-input" id="pm-impact" name="impact_note" rows="2" maxlength="4000" placeholder="例如：行情查询接口 P99 延迟约 15 分钟，影响 2 个内部调用方；未涉及客户资金与成交数据。">{{ pm.impact_note or "" }}</textarea>
+        </div>
+        <div class="pm-field">
+          <label class="action-label" for="pm-root">根因分析<span class="action-label-hint">直接原因 / 触发条件 / 暴露出的缺口</span></label>
+          <textarea class="action-note pm-input" id="pm-root" name="root_cause" rows="3" maxlength="4000" placeholder="例如：版本 v2-bad 注入 1500ms 延迟，P99 超过 800ms 阈值；发布前缺少延迟回归检查。">{{ pm.root_cause or "" }}</textarea>
+        </div>
+        <div class="pm-field">
+          <label class="action-label" for="pm-response">处置复盘<span class="action-label-hint">做对了什么 / 哪些环节可以更快</span></label>
+          <textarea class="action-note pm-input" id="pm-response" name="response_review" rows="2" maxlength="4000" placeholder="例如：四眼审批与自动回滚按预期生效；告警到事故建档约 30 秒，符合预期。">{{ pm.response_review or "" }}</textarea>
+        </div>
+        <div class="pm-field">
+          <label class="action-label" for="pm-actions">改进项<span class="action-label-hint">每行一条 / 负责人 / 截止时间</span></label>
+          <textarea class="action-note pm-input" id="pm-actions" name="action_items" rows="3" maxlength="4000" placeholder="例如：1) 发布流水线加入 P99 延迟回归门禁（负责人：运维，截止 2027-01-10）">{{ pm.action_items or "" }}</textarea>
+        </div>
+        <div class="pm-field">
+          <label class="action-label" for="pm-owner">复盘负责人<span class="action-label-hint">人名或账号</span></label>
+          <input class="pm-input pm-owner" id="pm-owner" name="owner" type="text" maxlength="64" value="{{ pm.owner or "" }}" placeholder="例如：值班负责人 · opsadmin" autocomplete="off">
+        </div>
+        <div class="action-buttons pm-actions">
+          <button class="btn-primary action-btn" type="submit">{{ icon("check", 15) }}保存复盘</button>
+          <span class="pm-save-hint">保存只写入复盘记录与 postmortem.updated 审计，不改事故状态。</span>
+        </div>
+      </form>
+      {% else %}
+      <div class="pm-readonly">
+        <div class="pm-form-head">
+          <h3 class="pm-form-title">人工复盘</h3>
+          <span class="pm-form-hint">只读</span>
+        </div>
+        <p class="pm-readonly-note">{{ icon("lock", 12) }}当前角色只读查看；保存复盘需要值班员或管理员。</p>
+        <dl class="pm-ro-list">
+        {% for key in ["impact_note", "root_cause", "response_review", "action_items"] %}
+          <div class="pm-ro-item">
+            <dt>{{ field_labels[key] }}</dt>
+            {% if pm[key] %}<dd>{{ pm[key] }}</dd>{% else %}<dd class="pm-ro-missing">待补充</dd>{% endif %}
+          </div>
+        {% endfor %}
+          <div class="pm-ro-item">
+            <dt>{{ field_labels["owner"] }}</dt>
+            {% if pm.owner %}<dd>{{ pm.owner }}</dd>{% else %}<dd class="pm-ro-missing">待补充</dd>{% endif %}
+          </div>
+        </dl>
+      </div>
+      {% endif %}
+      <div class="pm-stamp">
+        {% if pm.has_record %}
+        <span>最近更新 <span class="mono">{{ pm.updated_at_utc }} UTC</span> · {{ pm.updated_by or "—" }}</span>
+        <span class="pm-stamp-cst">CST {{ pm.updated_at_cst }}</span>
+        {% else %}
+        <span>尚未保存人工复盘；保存后才会出现更新时间与操作者。</span>
+        {% endif %}
+      </div>
+    </aside>
+  </div>
+</section>
+
+{# ====================== 证据包与整链校验 ====================== #}
+<section class="panel evidence-panel" id="evidence" aria-labelledby="evidence-heading">
+  <div class="panel-head evidence-head">
+    <div class="panel-heading">
+      <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>EVIDENCE PACK <span class="eyebrow-slash">/</span> 证据包</p>
+      <h2 class="panel-title" id="evidence-heading">证据包与整链校验</h2>
+    </div>
+    <div class="evidence-head-tools">
+      {% if replay.audit.valid %}
+      <span class="verify-badge is-ok">{{ icon("shield", 13) }}整链校验通过</span>
+      {% else %}
+      <span class="verify-badge is-bad">{{ icon("alert", 13) }}整链校验失败</span>
+      {% endif %}
+      <span class="tag tag--plain evidence-count-tag">本事故 {{ replay.incident.counts.audit }} 条审计</span>
+    </div>
+  </div>
+  <div class="evidence-layout">
+    <div class="evidence-main">
+      <section class="evidence-audit" aria-labelledby="evidence-audit-heading">
+        <div class="evidence-subhead">
+          <h3 class="evidence-subtitle" id="evidence-audit-heading">审计链整链校验 <span class="pm-auto">导出时复算</span></h3>
+          <span class="evidence-subnote">只读；点「导出证据包」时会重新校验并写入 manifest</span>
+        </div>
+        {% if not replay.audit.valid %}
+        <div class="inline-alert is-err evidence-broken" role="alert">
+          {{ icon("alert", 15) }}
+          <div>
+            <strong>审计链校验失败{% if replay.audit.broken_at %}：断点 #{{ "%04d"|format(replay.audit.broken_at) }}{% endif %}</strong>
+            <span>{{ replay.audit.reason or "链上记录与状态行不一致，请以只读方式核查后再导出。" }}</span>
+          </div>
+        </div>
+        {% endif %}
+        <dl class="evidence-grid">
+          <div class="evidence-metric"><dt>整链记录</dt><dd class="mono">{{ replay.audit.entries }}</dd><span class="evidence-metric-foot">audit_logs 全部条目</span></div>
+          <div class="evidence-metric"><dt>本事故绑定</dt><dd class="mono">{{ replay.audit.incident_entries }}</dd><span class="evidence-metric-foot">incident_id = {{ incident.id }}</span></div>
+          <div class="evidence-metric"><dt>链尾条目</dt><dd class="mono">{% if replay.audit.chain_tip %}#{{ "%04d"|format(replay.audit.chain_tip.id) }}{% else %}—{% endif %}</dd><span class="evidence-metric-foot">{% if replay.audit.chain_tip %}{{ replay.audit.chain_tip.created_at_utc }} UTC{% else %}尚无审计{% endif %}</span></div>
+          <div class="evidence-metric"><dt>链尾哈希</dt><dd class="mono evidence-tip">{{ replay.audit.chain_tip.short if replay.audit.chain_tip else "—" }}</dd><span class="evidence-metric-foot">audit_chain_state.last_hash</span></div>
+        </dl>
+        <p class="evidence-formula mono">SHA-256(prev_hash | action | actor | incident_id | payload | created_at)</p>
+        <p class="evidence-checked">校验时间 <span class="mono">{{ replay.audit.checked_at_utc }} UTC</span> / CST {{ replay.audit.checked_at_cst }} · 逐条复算并核对状态行 entries 与 last_hash</p>
+      </section>
+
+      <section class="evidence-exports" aria-labelledby="evidence-exports-heading">
+        <div class="evidence-subhead">
+          <h3 class="evidence-subtitle" id="evidence-exports-heading">最近导出 <span class="pm-auto">只增不改</span></h3>
+          <span class="evidence-subnote">最多显示最近 10 次；每次导出都会追加 evidence.exported 审计</span>
+        </div>
+        {% if replay.exports %}
+        <ul class="export-list">
+          {% for exp in replay.exports %}
+          <li class="export-item{% if not exp.audit_valid %} is-bad{% endif %}">
+            <div class="export-top">
+              <span class="export-no mono">{{ exp.export_no }}</span>
+              {% if exp.audit_valid %}
+              <span class="tag tag--tone-ok export-tag"><span class="tag-dot" aria-hidden="true"></span>整链通过</span>
+              {% else %}
+              <span class="tag tag--tone-danger export-tag"><span class="tag-dot" aria-hidden="true"></span>整链异常</span>
+              {% endif %}
+              {% if exp.audit_append_skipped %}<span class="tag tag--tone-warn export-tag"><span class="tag-dot" aria-hidden="true"></span>审计追加已跳过</span>{% endif %}
+            </div>
+            <div class="export-meta">
+              <span class="mono">{{ exp.generated_at_utc }} UTC</span>
+              <span class="meta-dot" aria-hidden="true"></span>
+              <span class="mono">CST {{ exp.generated_at_cst }}</span>
+              <span class="meta-dot" aria-hidden="true"></span>
+              <span>{{ exp.generated_by }}</span>
+              <span class="meta-dot" aria-hidden="true"></span>
+              <span>{{ exp.format|upper }} · {{ exp.file_count }} 文件 · {{ "%.1f"|format(exp.bundle_bytes / 1024) }} KB</span>
+            </div>
+            <div class="export-hash">
+              <span class="mono export-hash-label">BUNDLE</span>
+              <span class="mono" title="{{ exp.bundle_sha256 }}">{{ exp.bundle_sha256[:16] }}…</span>
+              <span class="meta-dot" aria-hidden="true"></span>
+              <span class="mono export-hash-label">MANIFEST</span>
+              <span class="mono" title="{{ exp.manifest_sha256 }}">{{ exp.manifest_sha256[:16] }}…</span>
+              {% if exp.audit_broken_at %}<span class="meta-dot" aria-hidden="true"></span><span class="export-broken">断点 #{{ "%04d"|format(exp.audit_broken_at) }}</span>{% endif %}
+            </div>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <p class="pm-empty evidence-empty">该事故尚未导出证据包。点击右侧「导出证据包」，导出时会重新校验审计链并写入 manifest。</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <aside class="evidence-side" aria-label="导出证据包">
+      <div class="export-card">
+        <h3 class="export-card-title">导出证据包</h3>
+        <p class="export-card-text">导出时重新校验整链，并在 manifest 记录 <span class="mono">audit_valid_at_export</span>、每个文件的 SHA-256 与 bundle 摘要。导出为文件下载；刷新本页可看到新的导出记录与审计条目。</p>
+        <form class="export-form" method="get" action="/api/v1/incidents/{{ incident.id }}/evidence">
+          <input type="hidden" name="format" value="zip">
+          <input type="hidden" name="download" value="1">
+          <button class="btn-primary action-btn export-btn" type="submit" data-confirm="导出会重新校验审计链，并追加一条 evidence.exported 审计与导出记录；是否继续？">{{ icon("download", 15) }}导出证据包（ZIP）</button>
+        </form>
+        <form class="export-form" method="get" action="/api/v1/incidents/{{ incident.id }}/evidence">
+          <input type="hidden" name="format" value="json">
+          <input type="hidden" name="download" value="1">
+          <button class="btn-quiet action-btn export-btn export-btn--json" type="submit" data-confirm="导出会重新校验审计链，并追加一条 evidence.exported 审计与导出记录；是否继续？">{{ icon("download", 14) }}导出 JSON（下载）</button>
+        </form>
+        <p class="export-warn">
+          {% if not replay.audit.valid %}
+          {{ icon("alert", 12) }}当前审计链校验失败：导出仍会生成，但 manifest 会标记 <span class="mono">audit_valid=false</span> 并记录断点，证据包不可作为有效存证。
+          {% else %}
+          {{ icon("shield", 12) }}每次导出都会追加一条 <span class="mono">evidence.exported</span> 审计，导出动作本身进入审计链。
+          {% endif %}
+        </p>
+        <div class="file-list-wrap">
+          <p class="file-list-title mono">PACK CONTENTS · 7 FILES + MANIFEST</p>
+          <ol class="file-list">
+            <li><span class="mono file-name">incident.json</span><span class="file-desc">事故档案、告警载荷与生命周期</span></li>
+            <li><span class="mono file-name">timeline.json</span><span class="file-desc">回放时间线（UTC / CST 双时区、各层条目）</span></li>
+            <li><span class="mono file-name">runs.json</span><span class="file-desc">处置计划、审批、步骤与验证样本快照</span></li>
+            <li><span class="mono file-name">audit_incident.json</span><span class="file-desc">与事故绑定的审计行（payload 与哈希）</span></li>
+            <li><span class="mono file-name">audit_chain.json</span><span class="file-desc">整链审计行与 audit_chain_state 状态行</span></li>
+            <li><span class="mono file-name">audit_verify.json</span><span class="file-desc">导出时点的整链校验结果</span></li>
+            <li><span class="mono file-name">postmortem.md</span><span class="file-desc">复盘 Markdown（自动事实 + 人工字段）</span></li>
+          </ol>
+          <p class="file-note">另含 <span class="mono">manifest.json</span>（文件清单、SHA-256、bundle 摘要与校验状态），不参与 <span class="mono">bundle_sha256</span> 计算。校验方法：对清单里每个文件按 UTF-8 复算 SHA-256，并核对 manifest 中的 <span class="mono">file_count</span> 与 <span class="mono">bundle_sha256</span>。</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<div class="replay-bottom-bar">
+  <a class="back-link" href="/incidents/{{ incident.id }}">{{ icon("arrow-left", 14) }}返回事故档案</a>
+  <span class="replay-bottom-sep" aria-hidden="true"></span>
+  <a class="back-link" href="/replay">{{ icon("clock", 14) }}复盘台账</a>
+  <span class="foot-spacer"></span>
+  <span class="replay-bottom-note mono">RECORDED REPLAY · NOT A RE-EXECUTION</span>
+</div>
+{% endblock %}

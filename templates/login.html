@@ -59,7 +59,7 @@
           <span class="proof-dot"></span>
           <span class="proof-stage mono">EVIDENCE</span>
           <span class="proof-line"></span>
-          <span class="proof-desc">审计 · 可验证</span>
+          <span class="proof-desc">回放 · 复盘 · 证据包</span>
           <span class="proof-ok mono">05</span>
         </div>
         <div class="proof-foot mono">
@@ -69,7 +69,7 @@
       </div>
 
       <div class="login-art-foot">
-        <span class="login-art-tag mono">M4</span>
+        <span class="login-art-tag mono">M5</span>
         <span>值班员 / 审批人 / 管理员 · 无自助注册 · 无找回密码</span>
       </div>
     </div>
@@ -96,7 +96,7 @@
         <div class="login-card-head">
           <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>OPERATOR SIGN-IN</p>
           <h1 class="login-title">值班控制台登录</h1>
-          <p class="login-sub">输入控制台账号，继续处理事故、审批放行并跟踪执行回滚。</p>
+          <p class="login-sub">输入控制台账号，继续处理事故、审批放行与复盘取证。</p>
         </div>
 
         {% if next_path != "/" %}
@@ -160,12 +160,12 @@
         <ul class="login-notes">
           <li>{{ icon("shield", 14) }}<span>会话保存在服务端 Redis，登出即失效；默认 12 小时过期，需重新登录。</span></li>
           <li>{{ icon("lock", 14) }}<span>不提供自助注册、找回密码；账号由管理员通过 <span class="mono">scripts/seed_users.py</span> 创建，按值班员 / 审批人 / 管理员授权。</span></li>
-          <li>{{ icon("hash", 14) }}<span>登录、退出、生成计划、审批、请求执行与执行回滚都会写入审计链，记录时间、操作者角色与来源 IP。</span></li>
+          <li>{{ icon("hash", 14) }}<span>登录、退出、生成计划、审批、执行回滚，以及复盘更新与证据导出都会写入审计链，记录时间、操作者角色与来源 IP。</span></li>
         </ul>
       </div>
 
       <footer class="login-foot">
-        <span>DutyFlow <span class="mono">M4</span> · 执行器与验证回滚</span>
+        <span>DutyFlow <span class="mono">M5</span> · 回放 · 复盘 · 证据包</span>
         <span class="login-foot-dot" aria-hidden="true"></span>
         <span class="mono">{{ year }} · UTC</span>
       </footer>

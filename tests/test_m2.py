@@ -525,5 +525,6 @@ def test_observability_configs_and_migration_assets():
         "002_m2_notifications.sql",
         "003_m3_runbooks.sql",
         "004_m4_executor.sql",
+        "005_m5_postmortem.sql",
     ]
     assert migrate.main(["--status"]) == 0

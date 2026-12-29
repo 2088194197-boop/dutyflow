@@ -17,12 +17,29 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from .api import audit, config as config_api, health, incidents, notifications, runbooks as runbooks_api, webhooks
+from .api import (
+    audit,
+    config as config_api,
+    health,
+    incidents,
+    notifications,
+    replay as replay_api,
+    runbooks as runbooks_api,
+    webhooks,
+)
 from .audit import append_audit, verify_audit_chain
 from .auth import safe_next
 from .config import get_settings
 from .db import SessionLocal, get_db
-from .models import Alert, AuditLog, Incident, IncidentEvent, RunbookRun
+from .models import (
+    Alert,
+    AuditLog,
+    EvidenceExport,
+    Incident,
+    IncidentEvent,
+    IncidentPostmortem,
+    RunbookRun,
+)
 from .runbooks import RunbookLoadError, evaluate_preconditions, get_runbooks
 from .services.change_window import (
     OVERRIDE_MODE_LABELS,
@@ -40,6 +57,15 @@ from .services.incident_actions import (
     normalize_note,
     resolve_incident,
 )
+from .services.postmortem import (
+    FIELD_LABELS,
+    PostmortemError,
+    missing_fields,
+    missing_labels,
+    postmortem_to_dict,
+    upsert_postmortem,
+)
+from .services.replay import build_replay
 from .services.runbook_workflow import (
     HISTORY_STATUSES,
     RISK_LABELS,
@@ -129,6 +155,8 @@ AUDIT_ACTION_LABELS = {
     "runbook.expired": "计划过期",
     "config.change_window_override": "设置冻结覆盖",
     "config.change_window_clear": "清除冻结覆盖",
+    "postmortem.updated": "更新复盘",
+    "evidence.exported": "导出证据包",
 }
 EVENT_TYPE_LABELS = {
     "incident_created": "事故建档",
@@ -302,6 +330,16 @@ NOTICE_MESSAGES = {
         "title": "冻结覆盖参数不合法",
         "text": "请检查日期与模式后重试。",
     },
+    "postmortem_saved": {
+        "tone": "ok",
+        "title": "复盘已保存",
+        "text": "人工复盘字段已写入复盘记录，并追加 postmortem.updated 审计；缺项会在 Markdown 与证据包中标记为「待补充」。",
+    },
+    "postmortem_invalid": {
+        "tone": "err",
+        "title": "复盘保存失败",
+        "text": "字段内容不合法（例如超出长度限制），请检查后重试。",
+    },
 }
 
 
@@ -315,8 +353,8 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="DutyFlow",
-    version="0.5.0",
-    description="面向金融值班的可执行 Runbook 与应急审计平台（M3：Runbook DSL、四眼审批、交易时段冻结）",
+    version="0.6.0",
+    description="面向金融值班的可执行 Runbook 与应急审计平台（M5：事故回放、复盘生成与证据包导出）",
     lifespan=lifespan,
 )
 
@@ -327,6 +365,7 @@ app.include_router(notifications.router)
 app.include_router(audit.router)
 app.include_router(runbooks_api.router)
 app.include_router(config_api.router)
+app.include_router(replay_api.router)
 
 templates = Jinja2Templates(directory=str(TEMPLATES_DIR))
 templates.env.filters["dt"] = lambda value: (
@@ -832,6 +871,147 @@ async def incident_resolve_submit(
     incident_id: int, request: Request, db: Session = Depends(get_db)
 ):
     return await _handle_incident_action(incident_id, request, db, "resolve")
+
+
+# ---------------------------------------------------------------------------
+# M5 replay / postmortem / evidence pages
+# ---------------------------------------------------------------------------
+
+
+@app.get("/replay", response_class=HTMLResponse)
+def replay_index_page(request: Request, notice: str = "", db: Session = Depends(get_db)):
+    """复盘台账：事故列表 + 复盘进度 + 最近证据包导出。"""
+    incidents = list(
+        db.execute(
+            select(Incident).order_by(Incident.created_at.desc(), Incident.id.desc()).limit(60)
+        )
+        .scalars()
+        .all()
+    )
+    pm_map = {
+        row.incident_id: row
+        for row in db.execute(select(IncidentPostmortem)).scalars().all()
+    }
+    export_rows = list(
+        db.execute(select(EvidenceExport).order_by(EvidenceExport.id.desc()).limit(400))
+        .scalars()
+        .all()
+    )
+    latest_export = {}
+    export_count = {}
+    for row in export_rows:
+        export_count[row.incident_id] = export_count.get(row.incident_id, 0) + 1
+        if row.incident_id not in latest_export:
+            latest_export[row.incident_id] = row
+    rows = []
+    done = 0
+    partial = 0
+    for inc in incidents:
+        data = postmortem_to_dict(pm_map.get(inc.id))
+        miss = missing_fields(data)
+        if data["has_record"] and not miss:
+            state, label, tone = "done", "已完成", "ok"
+            done += 1
+        elif data["has_record"]:
+            state, label, tone = "partial", "待补充 " + str(len(miss)) + " 项", "warn"
+            partial += 1
+        else:
+            state, label, tone = "missing", "未填写", "neutral"
+        rows.append(
+            {
+                "incident": inc,
+                "postmortem_state": state,
+                "postmortem_label": label,
+                "postmortem_tone": tone,
+                "missing_labels": missing_labels(data),
+                "export": latest_export.get(inc.id),
+                "export_count": export_count.get(inc.id, 0),
+                "duration_label": _format_duration(inc.created_at, inc.resolved_at),
+            }
+        )
+    audit_valid, audit_entries, broken_at, broken_reason = verify_audit_chain(db)
+    context = _console_context(request, db)
+    context.update(
+        {
+            "active_nav": "replay",
+            "rows": rows,
+            "incident_total": len(rows),
+            "postmortem_done": done,
+            "postmortem_partial": partial,
+            "postmortem_missing": len(rows) - done - partial,
+            "exports_total": sum(export_count.values()),
+            "audit_valid": audit_valid,
+            "audit_entries": audit_entries,
+            "broken_at": broken_at,
+            "notice": _notice(notice),
+        }
+    )
+    return templates.TemplateResponse(request=request, name="replay_index.html", context=context)
+
+
+@app.get("/incidents/{incident_id}/replay", response_class=HTMLResponse)
+def replay_page(
+    incident_id: int,
+    request: Request,
+    notice: str = "",
+    db: Session = Depends(get_db),
+):
+    incident = db.get(Incident, incident_id)
+    if incident is None:
+        raise HTTPException(status_code=404, detail="incident not found")
+    expire_stale_runs(db)
+    replay = build_replay(db, incident)
+    context = _console_context(request, db)
+    context.update(
+        {
+            "active_nav": "replay",
+            "incident": incident,
+            "replay": replay,
+            "can_edit_postmortem": bool(_perms(request).get("operate")),
+            "field_labels": FIELD_LABELS,
+            "notice": _notice(notice),
+        }
+    )
+    return templates.TemplateResponse(request=request, name="replay.html", context=context)
+
+
+@app.post("/incidents/{incident_id}/postmortem")
+async def incident_postmortem_submit(
+    incident_id: int, request: Request, db: Session = Depends(get_db)
+):
+    """控制台复盘表单保存入口（值班员/管理员）；成功或失败都 303 回放页。"""
+    incident = db.get(Incident, incident_id)
+    if incident is None:
+        raise HTTPException(status_code=404, detail="incident not found")
+    principal = _principal(request)
+    if principal is None or not _perms(request).get("operate"):
+        return RedirectResponse(
+            url=f"/incidents/{incident_id}/replay?notice=forbidden_role#postmortem",
+            status_code=303,
+        )
+    form = await _read_form(request)
+    values = {}
+    for key in ("impact_note", "root_cause", "response_review", "action_items", "owner"):
+        if key in form:
+            values[key] = form.get(key, "")
+    try:
+        upsert_postmortem(
+            db,
+            incident_id,
+            values=values,
+            actor=principal.actor,
+            ip=_client_ip(request),
+        )
+    except PostmortemError:
+        logger.warning("postmortem save rejected for incident %s", incident_id)
+        return RedirectResponse(
+            url=f"/incidents/{incident_id}/replay?notice=postmortem_invalid#postmortem",
+            status_code=303,
+        )
+    return RedirectResponse(
+        url=f"/incidents/{incident_id}/replay?notice=postmortem_saved#postmortem",
+        status_code=303,
+    )
 
 
 # ---------------------------------------------------------------------------

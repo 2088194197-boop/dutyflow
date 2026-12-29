@@ -30,9 +30,10 @@
           {{ icon("lock", 17) }}<span>审批队列</span>
           {% if pending_approvals_count %}<span class="nav-badge" title="待审批计划">{{ pending_approvals_count }}</span>{% elif active_nav == 'approvals' %}<span class="nav-dot" aria-hidden="true"></span>{% endif %}
         </a>
+        <a class="nav-item{% if active_nav == 'replay' %} is-active{% endif %}" href="/replay"{% if active_nav == 'replay' %} aria-current="page"{% endif %}>
+          {{ icon("clock", 17) }}<span>回放与复盘</span>{% if active_nav == 'replay' %}<span class="nav-dot" aria-hidden="true"></span>{% endif %}
+        </a>
         <a class="nav-item" href="/#audit">{{ icon("shield", 17) }}<span>审计链</span></a>
-        <p class="nav-label nav-label--gap">NEXT <span>/</span> 后续阶段</p>
-        <span class="nav-item is-planned" aria-disabled="true" title="M5 规划：事故回放与复盘">{{ icon("clock", 17) }}<span>回放与复盘</span><em>M5</em></span>
       </nav>
     </div>
     <div class="rail-bottom">
@@ -87,6 +88,7 @@
       <a class="mobile-nav-link{% if active_nav == 'console' %} is-active{% endif %}" href="/"{% if active_nav == 'console' %} aria-current="page"{% endif %}>值班台</a>
       <a class="mobile-nav-link{% if active_nav == 'runbooks' %} is-active{% endif %}" href="/runbooks"{% if active_nav == 'runbooks' %} aria-current="page"{% endif %}>处置预案</a>
       <a class="mobile-nav-link{% if active_nav == 'approvals' %} is-active{% endif %}" href="/approvals"{% if active_nav == 'approvals' %} aria-current="page"{% endif %}>审批队列{% if pending_approvals_count %}<span class="nav-badge" title="待审批计划">{{ pending_approvals_count }}</span>{% endif %}</a>
+      <a class="mobile-nav-link{% if active_nav == 'replay' %} is-active{% endif %}" href="/replay"{% if active_nav == 'replay' %} aria-current="page"{% endif %}>回放与复盘</a>
       <a class="mobile-nav-link" href="/#audit">审计链</a>
     </nav>
 
@@ -95,7 +97,7 @@
     </main>
 
     <footer class="page-foot">
-      <span>{{ app_name }} <span class="mono">M4</span> · 执行器与验证回滚</span>
+      <span>{{ app_name }} <span class="mono">M5</span> · 事故回放 · 复盘 · 证据导出</span>
       <span class="foot-sep" aria-hidden="true"></span>
       <span>所有时间均为 <span class="mono">UTC</span></span>
       <span class="foot-spacer"></span>

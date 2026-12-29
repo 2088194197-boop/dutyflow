@@ -6,6 +6,7 @@
 <div class="detail-top">
   <a class="back-link" href="/">{{ icon("arrow-left", 14) }}返回值班台</a>
   <div class="detail-actions">
+    <a class="ghost-btn ghost-btn--replay" href="/incidents/{{ incident.id }}/replay">{{ icon("clock", 14) }}回放与复盘</a>
     <button class="ghost-btn" type="button" data-refresh>{{ icon("refresh", 14) }}刷新本页</button>
     <a class="ghost-btn" href="/api/v1/incidents/{{ incident.id }}" target="_blank" rel="noopener">{{ icon("external", 13) }}原始 JSON</a>
   </div>
@@ -78,7 +79,7 @@
     <p class="eyebrow"><span class="eyebrow-line" aria-hidden="true"></span>DISPOSITION <span class="eyebrow-slash">/</span> 值班处置</p>
     {% if incident.status == "resolved" %}
     <h2 class="action-title" id="disposition-heading">事故已闭环，证据已归档</h2>
-    <p class="action-text">恢复时间与全程用时已写入时间线与审计链。后续复盘与回放将在 M5 接入。</p>
+    <p class="action-text">恢复时间与全程用时已写入时间线与审计链；回放、人工复盘与证据包已可生成。</p>
     <div class="action-meta">
       <span>恢复于 <span class="mono">{{ incident.resolved_at|dt }} UTC</span></span>
       <span class="meta-dot" aria-hidden="true"></span>
@@ -397,7 +398,7 @@
       {% else %}
       <p class="side-empty">暂无流转事件。</p>
       {% endif %}
-      <div class="note-foot"><span class="mono">M4</span> 值班员的确认、恢复、处置计划与审批流转、执行器的开始/完成/回滚事件，以及 Alertmanager 的告警恢复事件都会追加到本时间线。</div>
+<div class="note-foot"><span class="mono">M5</span> 值班员的确认、恢复、处置计划与审批流转、执行器事件、告警恢复，以及复盘更新与证据导出都会追加到本时间线；回放按同一份记录重放。</div>
     </section>
 
     <section class="panel side-panel" aria-labelledby="profile-heading">
@@ -416,7 +417,7 @@
         <div><dt>首次响应</dt><dd class="mono">{{ incident.acknowledged_at|dt if incident.acknowledged_at else "尚未确认" }}{% if incident.acknowledged_at %} UTC{% endif %}</dd></div>
         <div><dt>恢复时间</dt><dd class="mono">{{ incident.resolved_at|dt if incident.resolved_at else "尚未恢复" }}{% if incident.resolved_at %} UTC{% endif %}</dd></div>
       </dl>
-      <div class="note-foot"><span class="mono">M4</span> 操作者取自登录会话，不接受请求头伪造；生成计划需值班员/管理员，审批需审批人/管理员，冻结覆盖仅管理员可改；执行器事件统一以 executor:dutyflow 写入。</div>
+<div class="note-foot"><span class="mono">M5</span> 操作者取自登录会话，不接受请求头伪造；生成计划需值班员/管理员，审批需审批人/管理员，冻结覆盖仅管理员可改；执行器事件统一以 executor:dutyflow 写入；回放与证据导出只读，不会重新执行任何动作。</div>
     </section>
 
     <section class="panel side-panel side-panel--note" aria-labelledby="evidence-notes-heading">

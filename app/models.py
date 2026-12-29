@@ -236,3 +236,50 @@ class FreezeOverride(Base):
     note: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="")
     updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class IncidentPostmortem(Base):
+    """M5 事故复盘：每条事故最多一份，人工填写影响补充/根因/处置复盘/改进项。"""
+
+    __tablename__ = "incident_postmortems"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    incident_id: Mapped[int] = mapped_column(
+        ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False, unique=True
+    )
+    impact_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    root_cause: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    response_review: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    action_items: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    owner: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    created_by: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    updated_by: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+
+
+class EvidenceExport(Base):
+    """M5 证据包导出记录：留存 manifest 与整链校验结果，导出动作本身也进入审计链。"""
+
+    __tablename__ = "evidence_exports"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    export_no: Mapped[str] = mapped_column(String(40), nullable=False, unique=True)
+    incident_id: Mapped[int] = mapped_column(
+        ForeignKey("incidents.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    incident_no: Mapped[str] = mapped_column(String(32), nullable=False)
+    generated_by: Mapped[str] = mapped_column(String(64), nullable=False)
+    generated_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
+    format: Mapped[str] = mapped_column(String(8), nullable=False, default="json")
+    file_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    bundle_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    bundle_sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    manifest_sha256: Mapped[str] = mapped_column(String(64), nullable=False, default="")
+    manifest_json: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    audit_valid: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    audit_entries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    audit_broken_at: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    audit_checked_at: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    audit_append_skipped: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    missing_fields_json: Mapped[Optional[list]] = mapped_column(JSON, nullable=True)
