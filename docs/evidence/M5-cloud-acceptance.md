@@ -92,7 +92,7 @@ executor（k3s Deployment，dutyflow-app:local）── 调 K8s API 滚动回滚
 
 `M5 SMOKE PASSED`。
 
-说明：smoke 在事故 14 上补齐复盘并做 2 次导出，使该事故审计从 31 增至 34（`postmortem.updated` 1 + `evidence.exported` 2），回放从 90 条（59+31）变为 96 条（62+34）；治理层 3 条 = smoke 清理冻结覆盖（`config.change_window_clear` 1 条，落在事故窗口内）+ 复盘更新 1 + 导出 2。
+说明：smoke 在事故 14 上补齐复盘并做 2 次导出，使该事故审计从 31 增至 34（`postmortem.updated` 1 + `evidence.exported` 2），回放从 90 条（59+31）变为 96 条（62+34）；治理层 4 条 = 事故 14 时间窗内既有的 1 条冻结覆盖清理（`config.change_window_clear`，2026-12-28 07:07:18 UTC，M4 验收 smoke 收尾时产生，落在事故 14 窗口内）+ 复盘更新 1 + 导出 2。
 
 ### 3.3 云端证据采集（`M5-*`，5 个文件）
 
@@ -103,7 +103,7 @@ executor（k3s Deployment，dutyflow-app:local）── 调 K8s API 滚动回滚
 - `M5-healthz.json`（64 B）、`M5-readyz.json`（118 B）：存活/就绪；
 - `M5-app.log`（7.3 KB）：`docker compose logs --tail=80 app`。
 
-回传本地命令：`scp "root@47.106.37.90:/opt/dutyflow/docs/evidence/M5-*" "D:\dsh\dutyflow\docs\evidence\"`。归档状态见 §6.1。
+回传本地命令：`scp "root@47.106.37.90:/opt/dutyflow/docs/evidence/M5-*" "D:\dsh\dutyflow\docs\evidence\"`（已于 2026-12-29 10:37 CST 回传；归档状态见 §6.1）。
 
 ---
 
@@ -201,13 +201,13 @@ executor（k3s Deployment，dutyflow-app:local）── 调 K8s API 滚动回滚
 
 | 文件 | 大小（云端） | 内容 |
 |---|---|---|
-| `M5-smoke.txt` | 2.0 KB | `smoke_m5.py` 10 步输出，`M5 SMOKE PASSED`；事故 14 回放 90（59+31）、补齐复盘、`EV-20261229-EAB34A` / `EV-20261229-4DF870`、audit entries=247 |
-| `M5-compose.ps.txt` | 1.9 KB | `docker compose ps`：9 服务状态与端口 |
-| `M5-app.log` | 7.3 KB | `docker compose logs --tail=80 app`（迁移 005、smoke 请求、复盘保存与导出） |
-| `M5-healthz.json` | 64 B | `/healthz` 输出 |
-| `M5-readyz.json` | 118 B | `/readyz` 输出（database/dedupe/redis） |
+| `M5-smoke.txt` | 2,038 B | `smoke_m5.py` 10 步输出（run=20261229021443），`M5 SMOKE PASSED`；事故 14 回放 90（叙事 59 + 审计 31；事件 3 / 审批 20 / 执行 35 / 治理 1）；补齐复盘；JSON `EV-20261229-EAB34A`（entries 243 → 244）、ZIP `EV-20261229-4DF870`（244 → 245）；最终 audit entries=247 |
+| `M5-compose.ps.txt` | 1,898 B | `docker compose ps`：9 服务全部 Up（`app`、`nginx` 为本次重建、约 1 分钟前；`mysql` 10.0.2.1:3306、`redis` 10.0.2.1:6379、`nginx` 0.0.0.0:8080；`rabbitmq`/`prometheus`/`alertmanager`/`market-query-svc` 均 127.0.0.1） |
+| `M5-app.log` | 7,463 B | `docker compose logs --tail=80 app`：smoke 全流程访问日志（匿名 `/replay`、回放页 303；回放/复盘/证据 API 401；登录、回放页、复盘只读 403、保存 422→200、表单 303、JSON/ZIP 导出、`format=xml` 422、缺失 404、登出与旧 cookie 401、healthz/readyz 200）；**无 traceback / 5xx** |
+| `M5-healthz.json` | 64 B | `{"status":"ok","app":"DutyFlow","environment":"dev","checks":{}}` |
+| `M5-readyz.json` | 118 B | `{"status":"ok","app":"DutyFlow","environment":"dev","checks":{"database":"ok","dedupe":"ok","dedupe_backend":"redis"}}` |
 
-**归档状态**：5 个文件已在云上 `/opt/dutyflow/docs/evidence/` 生成；待 `scp` 回传本地 `docs/evidence/` 后纳入仓库（回传命令见 §3.3；回传后本节补记）。下次升级前请把云上 `docs/evidence/M5-*` 移到 `/opt/dutyflow-backup/`，避免未跟踪文件挡住 `git merge`。
+**归档状态**：**已回传归档**（2026-12-29 10:37 CST，`scp` 至本地 `docs/evidence/`，5 个文件大小均与云上一致，并随验收证据提交入库）。回传后核验：`M5-smoke.txt` 10/10 `M5 SMOKE PASSED`；`M5-compose.ps.txt` 9 服务与升级后状态一致；`M5-app.log` 中 smoke 请求的越权 403、校验 422、缺失 404、匿名 401 与登出守卫均与脚本断言一致，且无 traceback / 5xx；`M5-healthz.json`/`M5-readyz.json` 均为 ok（`dedupe_backend=redis`）。云上 `/opt/dutyflow/docs/evidence/M5-*` 为未跟踪文件，下次升级前请移到 `/opt/dutyflow-backup/`，避免未跟踪文件挡住 `git merge`。
 
 ### 6.2 助手采集（`docs/evidence/ui/cloud-m5/`）
 
@@ -227,7 +227,7 @@ executor（k3s Deployment，dutyflow-app:local）── 调 K8s API 滚动回滚
 - 复盘：事故 14 已完成（5 字段 + 第 4 条改进项，`updated_by=user:opsadmin`，更新于 02:25:35 UTC / 10:25:35 CST）；其余 13 条未填写（无部分填写）。
 - 导出：2 条，均属事故 14：`EV-20261229-EAB34A`（JSON，7 文件，595,645 B，02:15:00 UTC，`user:oncall`）、`EV-20261229-4DF870`（ZIP，7 文件，601,283 B，02:15:01 UTC，`user:oncall`）；均 `audit_valid=true`、`audit_append_skipped=false`。
 - 计划（run 1–13）：succeeded 4（9、11、12、13）、rolled_back 2（8、10）、expired 4（1、5、6、7）、planned 1（4）、rejected 2（2、3）；**M5 未新增 run**。
-- 审计链：`valid=true`，entries=**264**，链尾 `#0264`，tip `81ac841c1ed1…`；事故 14 关联 35 条（其中 M5 新增：`postmortem.updated` ×2、`evidence.exported` ×2；其余 31 条为 M4 验收期产生）。
+- 审计链：10:28 复核 `valid=true`，entries=**264**，链尾 `#0264`，tip `81ac841c1ed1…`；事故 14 关联 35 条（其中 M5 新增：`postmortem.updated` ×2、`evidence.exported` ×2；其余 31 条为 M4 验收期产生）。归档时一次登录探针使 entries 增至 265（仍 valid）；此后每次登录/保存/导出都会继续追加，以 `audit/verify` 实时结果为准。
 - 冻结窗口：2026-12-29（周二）交易时段内，`frozen=true`（控制台徽标「交易时段冻结中」）；无人工覆盖。
 - 入口/执行面：30080 200 JSON `v1-good`（entry normal）；8080 正常；k3s 3 工作负载保持 Running（M5 未触发执行器）。
 
@@ -250,7 +250,7 @@ executor（k3s Deployment，dutyflow-app:local）── 调 K8s API 滚动回滚
 
 ## 9. 遗留与注意
 
-1. **`M5-*` 5 个主机证据待回传**：见 §6.1；回传后纳入仓库。云上 `docs/evidence/M5-*` 为未跟踪文件，下次升级前先挪走。
+1. **`M5-*` 5 个主机证据已回传归档**（2026-12-29 10:37 CST；见 §6.1）。云上 `docs/evidence/M5-*` 仍为未跟踪文件，下次升级前先挪到 `/opt/dutyflow-backup/`。
 2. **安全组**（沿用 M4 遗留）：SSH(22) 仍对 0.0.0.0/0 开放、HTTP(80) 仍放行但无服务；30002/3306/6379/6443 应用层不可达；改 SSH 前先另开一个 SSH 会话验证；RDP 已删。
 3. **复盘 notice 文案**（无变化保存）：见 O4；无功能影响。
 4. **30080 无 Cache-Control**：仅演示入口，M4 已记录，M5 未涉及。
@@ -269,4 +269,4 @@ executor（k3s Deployment，dutyflow-app:local）── 调 K8s API 滚动回滚
 
 ---
 
-*记录人：助手（lead）；云上实操：用户。最后更新：2026-12-29 10:35 CST。*
+*记录人：助手（lead）；云上实操：用户。最后更新：2026-12-29 10:40 CST。*

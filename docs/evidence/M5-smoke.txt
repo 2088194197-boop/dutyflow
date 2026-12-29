@@ -1,0 +1,23 @@
+DutyFlow M5 smoke test -> http://127.0.0.1:8080 (run=20261229021443)
+[1/10] healthz/readyz + anonymous gate
+    readyz ok (dedupe_backend=redis); anonymous replay/evidence/postmortem gate ok
+[2/10] login admin + pick incident with executed run
+    incident INC-20261228-8FD3C6 (#14); runs=4 (with steps=4); focus run=RB-20261228-77ECB9 status=rolled_back
+[3/10] replay API: layers, counts, dual timezone, audit chain, read-only
+    timeline=90 (narrative=59, audit=31; event=3 approval=20 execution=35 governance=1); audit valid entries=240; read-only ok
+[4/10] replay page, replay ledger, incident entry and postmortem Markdown
+    replay page (6 layer chips, no auto refresh, form present); ledger; incident entry; markdown 13863 chars + download header
+[5/10] approver read-only: page readonly, PUT 403, form redirected forbidden_role
+    approver2: readonly page, PUT 403, form -> forbidden_role; no unauthorized change
+[6/10] oncall saves postmortem: 422 validation, save + audit, idempotent, form POST
+    validation 422; save changed=['impact_note', 'root_cause', 'response_review', 'action_items', 'owner']; audit +1; idempotent; form notice saved; markdown complete
+[7/10] evidence JSON: manifest hashes, audit verify at export, record + audit
+    export EV-20261229-EAB34A: 7 files; bundle=3534b2a59101 manifest=b67790b2f1a1; audit valid at export; entries 243 -> 244
+[8/10] evidence ZIP: 8 entries, hashes re-verified, audit consistent
+    export EV-20261229-4DF870: zip 8 entries; all sha256 re-verified; manifest sha matches audit; entries 244 -> 245
+[9/10] invalid format and missing incident handling
+    format=xml -> 422; missing incident -> 404/404/404/404; audit still valid
+[10/10] logout, old-cookie replay blocked, final audit verify
+    logout revoked sessions; old cookies blocked (page 303 + API 401); audit valid entries=247
+M5 SMOKE PASSED
+    事故 INC-20261228-8FD3C6 (#14)：回放 90 条（叙事 59 + 审计 31）；复盘已补齐；JSON EV-20261229-EAB34A / ZIP EV-20261229-4DF870 导出并校验通过

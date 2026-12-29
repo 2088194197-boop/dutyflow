@@ -1,0 +1,80 @@
+dutyflow-app  | INFO:     172.18.0.4:53416 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /readyz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /replay HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /incidents/1/replay HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/incidents/1/replay HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/incidents/1/postmortem.md HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/incidents/1/evidence?format=json HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.4:34940 - "POST /login HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/incidents HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/incidents/14/replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/incidents/14/replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /incidents/14/replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/incidents/14/postmortem.md HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34950 - "GET /incidents/14/replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34950 - "GET /replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34950 - "GET /incidents/14 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34950 - "GET /api/v1/incidents/14/postmortem.md HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34950 - "GET /api/v1/incidents/14/postmortem.md?download=1 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34950 - "POST /login HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:34950 - "GET /incidents/14/replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34950 - "PUT /api/v1/incidents/14/postmortem HTTP/1.1" 403 Forbidden
+dutyflow-app  | INFO:     172.18.0.4:34950 - "POST /incidents/14/postmortem HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:34950 - "GET /incidents/14/replay?notice=forbidden_role HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34950 - "GET /api/v1/incidents/14/replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34950 - "POST /login HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:34950 - "GET /api/v1/incidents/14/replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34950 - "PUT /api/v1/incidents/14/postmortem HTTP/1.1" 422 Unprocessable Entity
+dutyflow-app  | INFO:     172.18.0.4:34950 - "PUT /api/v1/incidents/14/postmortem HTTP/1.1" 422 Unprocessable Entity
+dutyflow-app  | INFO:     172.18.0.4:34954 - "PUT /api/v1/incidents/14/postmortem HTTP/1.1" 422 Unprocessable Entity
+dutyflow-app  | INFO:     172.18.0.4:34950 - "GET /api/v1/incidents/14 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "PUT /api/v1/incidents/14/postmortem HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /api/v1/incidents/14 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "PUT /api/v1/incidents/14/postmortem HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /api/v1/incidents/14 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "POST /incidents/14/postmortem HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /incidents/14/replay?notice=postmortem_saved HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /api/v1/incidents/14/postmortem.md HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /api/v1/incidents/14/replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /api/v1/incidents/14/replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /api/v1/incidents/14/evidence?format=json&download=1 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34954 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/incidents/14 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/incidents/14/replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/incidents/14/evidence?format=zip&download=1 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/incidents/14 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/incidents/14 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/incidents/14/replay HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/incidents/14/evidence?format=xml HTTP/1.1" 422 Unprocessable Entity
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/incidents/999999/replay HTTP/1.1" 404 Not Found
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/incidents/999999/postmortem.md HTTP/1.1" 404 Not Found
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/incidents/999999/evidence?format=json HTTP/1.1" 404 Not Found
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /incidents/999999/replay HTTP/1.1" 404 Not Found
+dutyflow-app  | INFO:     172.18.0.4:34958 - "PUT /api/v1/incidents/999999/postmortem HTTP/1.1" 404 Not Found
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34958 - "GET /logout HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /logout HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /replay HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/incidents/14/replay HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/incidents/14/evidence?format=json HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /logout HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:34940 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:36720 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:46808 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:36474 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:48888 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:41698 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44638 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44638 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44638 - "GET /readyz HTTP/1.1" 200 OK

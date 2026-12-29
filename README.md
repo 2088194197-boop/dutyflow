@@ -485,7 +485,7 @@ dutyflow/
 - [docs/M4-K3S-INSTALL.md](docs/M4-K3S-INSTALL.md)：云上单节点 k3s 安装、安全组、镜像导入、`m4_k8s_prepare.sh`、排障与卸载；
 - [docs/M4-CLOUD-INCIDENT-REVIEW.md](docs/M4-CLOUD-INCIDENT-REVIEW.md)：2026-12-28 M4 上云故障复盘——E1–E11（现象 / 根因 / 修复 / 验证 / 教训）与「如果重来一次」检查清单；
 - [docs/evidence/M4-cloud-acceptance.md](docs/evidence/M4-cloud-acceptance.md)：M4 云端验收记录——k3s 执行面、`smoke_m4.py` 10/10、20 张公网重放截图、公网复核、最终状态与遗留；
-- [docs/evidence/M5-cloud-acceptance.md](docs/evidence/M5-cloud-acceptance.md)：M5 云端验收记录——`smoke_m5.py` 10/10（事故 14；回放 90 = 59 + 31；JSON `EV-20261229-EAB34A` / ZIP `EV-20261229-4DF870`；entries=247）、13 张公网重放截图、一次真实复盘编辑与审计 +1（259→260 / 34→35）、公网复核、最终状态与遗留；
+- [docs/evidence/M5-cloud-acceptance.md](docs/evidence/M5-cloud-acceptance.md)：M5 云端验收记录——`smoke_m5.py` 10/10（事故 14；回放 90 = 59 + 31；JSON `EV-20261229-EAB34A` / ZIP `EV-20261229-4DF870`；entries=247）、13 张公网重放截图、一次真实复盘编辑与审计 +1（259→260 / 34→35）、公网复核、最终状态与遗留；5 个主机证据（`M5-smoke.txt`、`M5-compose.ps.txt`、`M5-app.log`、`M5-healthz.json`、`M5-readyz.json`）已回传归档至 `docs/evidence/`；
 - [docs/M5-REPLAY-POSTMORTEM.md](docs/M5-REPLAY-POSTMORTEM.md)：M5 事故回放、人工复盘与证据包——回放五层与双时区、复盘字段与「待补充」、Markdown 8 节、7 文件证据包与 manifest 哈希、导出时整链校验与篡改/状态行缺失处理、页面/播放器/API、迁移 005、本地验证（154 passed + smoke_m5 10 步）、云端部署验收与回滚、排障与已知限制；
 - [docs/TECH-STACK.md](docs/TECH-STACK.md)：技术栈全景——框架/库/平台/自研四层、9 个容器逐层讲清、登录/告警/Runbook 三条链路串讲、面试问法与学习顺序；
 - [docs/ROADMAP.md](docs/ROADMAP.md)：完整目标架构、M1–M6 阶段拆分、验收、风险、技能与展示方式；
