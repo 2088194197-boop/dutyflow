@@ -346,6 +346,7 @@ def _run_step_sections(replay: Dict[str, Any]) -> List[str]:
         lines.append("")
         lines.append("| 阶段 | 步骤 | 动作 | 结果 | 耗时 | 目标 / 说明 |")
         lines.append("| --- | --- | --- | --- | --- | --- |")
+        sample_lines: List[str] = []
         for step in steps:
             detail_parts: List[str] = []
             if step.get("target"):
@@ -386,8 +387,15 @@ def _run_step_sections(replay: Dict[str, Any]) -> List[str]:
                     if err:
                         bit += f"（{err}）"
                     sample_bits.append(bit)
-                lines.append("")
-                lines.append("验证样本：" + "；".join(sample_bits))
+                sample_lines.append(
+                    f"- {_md_escape_line(step.get('title') or step.get('step_id') or '步骤')}："
+                    + "；".join(sample_bits)
+                )
+        if sample_lines:
+            lines.append("")
+            lines.append("**验证样本：** 按执行步骤列出每次 HTTP 尝试（最多 5 条/步）；完整样本见 `runs.json`。")
+            lines.append("")
+            lines.extend(sample_lines)
         lines.append("")
     return lines
 
@@ -556,4 +564,3 @@ def build_postmortem_view(db: Session, incident_id: int) -> Optional[Dict[str, A
     data["missing_fields"] = missing_fields(data)
     data["missing_labels"] = missing_labels(data)
     return data
-

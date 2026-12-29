@@ -245,9 +245,14 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 
 - 不排新功能；只做：M4/M5 遗留 bug、文档、截图、视频素材、简历初稿；如前面顺利，可补 Grafana/Loki 或本地多节点 K8s 证据。
 
-### M6｜云上最终部署、监控、演示与求职材料（2/15–2/20，约 15h）
+### M6｜演示收尾、云上最终形态与求职材料（2/15–2/20，约 15h）
 
 **目标**：2/20 前形成完整作品包；3 月直接投递。
+
+**状态（2026-12-29）：演示收尾包已在本地完成并验证；云端首跑、录屏与安全组收紧待执行。**
+
+- **已完成**：`scripts/reset_demo.py`（清 11 表 + 审计链归零 + 清 Redis `dutyflow:*`/RabbitMQ/演示延迟；`--yes`/`--dry-run`/`--clean-only`/`--skip-*`）、`scripts/demo_seed.py`（真实业务路径造 A 已恢复 / B 待审批 / C 自动回滚+恢复；Alertmanager 临时静默 + 等待告警清空 + 超时兜底 + `finally` 复位）、`scripts/demo_reset.sh`（清空+造数一键；`--clean-only`/`--seed-only`）、`scripts/backup_mysql.sh` / `restore_mysql.sh`（校验 dump 完整/表数量/SHA-256、不自动清理旧备份；恢复前自动备份、恢复后健康校验）、`tests/test_m6_{demo_reset,demo_seed}.py` 19 例（全量 **173 passed**）、`docs/M6-DEMO-PLAYBOOK.md`（基线/分镜/备份恢复/安全组/云端上线/排障）、`docs/POSTMORTEM_SAMPLE.md`、`docs/portfolio/{ONE-PAGER,RESUME-BULLETS,INTERVIEW-QA}.md`、`.github/workflows/tests.yml`（pytest 3.11/3.12 + runbook 校验 + `bash -n` + `py_compile`）；M5 复盘 Markdown §5.3 表格截断 bug 修复并加回归；README/ROADMAP 已更新。
+- **待执行**：云端同步 M6 提交 → `docker compose up -d --build app` + `restart nginx` → `backup_mysql.sh` → `demo_reset.sh --yes`（约 2–2.5 分钟，重建 A/B/C 基线）→ 采集 `M6-*` 证据 → 无头 Edge 公网重放截图 `docs/evidence/ui/cloud-m6/` → 写 `docs/evidence/M6-cloud-acceptance.md` → 录 5–8 分钟演示视频 → 安全收尾（删 HTTP 80、SSH 22 限源，改前另开 SSH 验证；Nginx `limit_req` 可选）→ `git tag v1.0` → 简历定稿。
 
 - 任务：
   1. 云上最终形态：k3s（主）或 Compose（回退）稳定运行；固定演示账号/数据；一键重置演示数据脚本（`scripts/reset_demo.py`，防止演示前数据被玩坏）；备份/恢复 MySQL 演练（`scripts/backup_mysql.sh` + 恢复验证）。
@@ -258,7 +263,7 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
   6. 面试准备：第 10 节问题清单，每题 1 分钟口述；能现场打开公网地址演示；准备 2 个失败/取舍故事（如 MQ 重复消费、K8s 回滚验证失败、预算砍需求）。
   7. 仓库卫生：`git tag v1.0`；README 不放密钥；清理调试文件；CI（GitHub Actions：pytest；可选 build image）。
 - 验收：公网可打开；演示脚本一次通过；视频链接可访问；简历/README/证据包齐全；2/20 前完成。
-- 砍单顺序：Grafana/Loki → 备份演练 → CI → 视频字幕；公网稳定、回放/复盘、审计校验、文档与简历不可砍。
+- 砍单顺序：Grafana/Loki（已砍）→ 视频字幕 → 录屏；备份/恢复脚本与 CI 已做；公网稳定、演示脚本一次通过、回放/复盘、审计校验、文档与简历不可砍。
 
 ## 5. 总验收：怎么算「做成了」
 
@@ -282,10 +287,10 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 | 架构图 | M1 Compose 与 M4 K8s 各一张 | M1/M4 |
 | 截图 | 登录页、事故台、事故详情、404、移动端（M1.5 已存 `docs/evidence/ui/`）；M2 处置态已存 `docs/evidence/ui/m2-*.png`；M3 预案库/计划详情/审批队列已存 `docs/evidence/ui/m3-*.png`；云端 M3 12 张验收截图与 `capture-report.json` 已存 `docs/evidence/ui/cloud-m3/`；**M4 执行页（已完成/已自动回滚止损/执行失败/待执行/已通过但冻结/待审批）、审批队列（审批人/管理员/移动端）、控制台、预案库、事故详情、移动端共 14 张已存 `docs/evidence/ui/m4-*.png`**；云端 M4 20 张验收截图与 `capture-report.json` 已存 `docs/evidence/ui/cloud-m4/`；**M5 回放台账、回放逐步/审计层、复盘、证据包、只读复盘与移动端共 11 张已存 `docs/evidence/ui/m5-*.png`**；云端 M5 13 张验收截图与 `capture-report.json` 已存 `docs/evidence/ui/cloud-m5/`；Grafana（可选） | M1–M6 |
 | 终端输出 | `smoke_m1.py`、`pytest`、`docker compose ps`、`kubectl get pods`、`audit/verify` | 各阶段 |
-| 录屏 | 5–8 分钟完整演示 | M6 |
-| 复盘样例 | 一次演练事故的 Markdown/JSON 证据包（**已产出**：`GET /postmortem.md` + 证据包 JSON/ZIP，manifest 与哈希校验见 [M5-REPLAY-POSTMORTEM.md](M5-REPLAY-POSTMORTEM.md) 第 5 节；云端样例为事故 14 `INC-20261228-8FD3C6`：`EV-20261229-EAB34A` JSON / `EV-20261229-4DF870` ZIP，复盘已完成；M6 归档终选样例） | M5/M6 |
-| 文档 | README、ROADMAP、DAY1、TECH-STACK、M1.5-AUTH-UI、M2-ALERT-ACTION、M3-RUNBOOK-APPROVAL、M4-EXECUTOR、M4-K3S-INSTALL、M4-CLOUD-INCIDENT-REVIEW、M4 云端验收记录、M5-REPLAY-POSTMORTEM、M5 云端验收记录、POSTMORTEM_SAMPLE | 全程 |
-| 简历 | 3–4 条 bullet + 项目一页纸 | M6 |
+| 录屏 | 5–8 分钟完整演示（脚本与分镜已就绪：`docs/M6-DEMO-PLAYBOOK.md`；**待录**） | M6 |
+| 复盘样例 | 一次演练事故的 Markdown/JSON 证据包（**已产出**：`GET /postmortem.md` + 证据包 JSON/ZIP，manifest 与哈希校验见 [M5-REPLAY-POSTMORTEM.md](M5-REPLAY-POSTMORTEM.md) 第 5 节；云端样例为事故 14 `INC-20261228-8FD3C6`：`EV-20261229-EAB34A` JSON / `EV-20261229-4DF870` ZIP，复盘已完成；Markdown 样例已归档 [POSTMORTEM_SAMPLE.md](POSTMORTEM_SAMPLE.md)（M5 表格修复后重取）；M6 演示基线由 `demo_seed.py` 重建 A/B/C 后以新导出为准） | M5/M6 |
+| 文档 | README、ROADMAP、DAY1、TECH-STACK、M1.5-AUTH-UI、M2-ALERT-ACTION、M3-RUNBOOK-APPROVAL、M4-EXECUTOR、M4-K3S-INSTALL、M4-CLOUD-INCIDENT-REVIEW、M4 云端验收记录、M5-REPLAY-POSTMORTEM、M5 云端验收记录、POSTMORTEM_SAMPLE、M6-DEMO-PLAYBOOK、portfolio/（一页纸、简历 bullet、面试问答） | 全程 |
+| 简历 | 3–4 条 bullet + 项目一页纸（**已产出**：`docs/portfolio/RESUME-BULLETS.md`、`ONE-PAGER.md`；面试问答见 `INTERVIEW-QA.md`；投递前按岗位微调） | M6 |
 
 ## 6. 主要难点与风险
 
@@ -396,4 +401,5 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 9. ~~M4 云上部署与验收~~ **已完成（2026-12-28）**：云上 `109ac6b`（Compose 9 服务 + 单节点 k3s v1.37.4+k3s1 执行面）；`m4_k8s_prepare.sh` PASS=16 FAIL=0、`smoke_m4.py` 10/10 `M4 SMOKE PASSED`（run=20261228070430，真实事故 id=12 回滚成功、自动回滚 + 503 维护页、close-maintenance 恢复 200、RBAC 8 项、audit entries=203）；用户实操与助手无头 Edge 20 步公网重放（run 12/13 打开/关闭维护页，503→200）通过并留存 20 张截图 `docs/evidence/ui/cloud-m4/` + `capture-report.json`；最终审计链 entries=239、公网复核 8080 匿名 303/401、30080 200 JSON、30002/3306/6379/6443 不可达；`M4-*` 证据 11 个文件已回传；记录见 [evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)，当天 E1–E11 见 [M4-CLOUD-INCIDENT-REVIEW.md](M4-CLOUD-INCIDENT-REVIEW.md)；`61adc18` 登录页/文案待重建 app 后上云；
 10. ~~M5 本地实现与验证~~ **已完成（2026-12-29）**：回放五层时间线 + 双时区 + 播放器、复盘台账、人工复盘 5 字段与「待补充」、Markdown 8 节、证据包 7 文件 + manifest 哈希 + 导出时整链校验/篡改检测/状态行缺失、`/replay` 与回放页、迁移 005、`tests/test_m5_replay.py` 13 例、`scripts/smoke_m5.py` 10 步；`pytest` **154 passed**，本地 `smoke_m5.py` 10/10 `M5 SMOKE PASSED`，11 张 `docs/evidence/ui/m5-*.png` 审阅通过；文档 [M5-REPLAY-POSTMORTEM.md](M5-REPLAY-POSTMORTEM.md)；
 11. ~~M5 云上部署与验收~~ **已完成（2026-12-29）**：云上 `a3e0865`（M4 备份 `/opt/dutyflow-backup/dutyflow-m4-20261229-1000.sql` → 同步代码 → 仅重建 `app` + 重启 `nginx` → 迁移 005）；`smoke_m5.py` 10/10 `M5 SMOKE PASSED`（事故 14；回放 90 = 59 + 31；补齐复盘；JSON `EV-20261229-EAB34A` / ZIP `EV-20261229-4DF870`；audit entries=247）；助手无头 Edge 13 步公网重放通过并留存 13 张截图 `docs/evidence/ui/cloud-m5/` + `capture-report.json`（含一次真实复盘编辑，`postmortem.updated` +1，审计 259→260、本事故 34→35；复核 entries=264、整链 valid）；公网复核 8080 匿名 303/401、30080 200 JSON `v1-good`、30002/3306/6379/6443 无应用层响应；记录见 [evidence/M5-cloud-acceptance.md](evidence/M5-cloud-acceptance.md)；`M5-*` 5 个主机证据已回传归档（2026-12-29 10:37 CST）；
-12. **M6（下一步）**：云上最终形态与演示数据重置脚本、Prometheus 指标补强 / Grafana（可选）/ Loki（可选）、安全收尾（SQS/HTTP 收紧、登录限流、备份演练）、演示视频 5–8 分钟、简历/一页纸/作品包。
+12. ~~M6 演示收尾包（本地）~~ **已完成（2026-12-29）**：`scripts/{demo_seed.py,reset_demo.py,demo_reset.sh,backup_mysql.sh,restore_mysql.sh}`、`tests/test_m6_{demo_reset,demo_seed}.py` 19 例（全量 **173 passed**、1 warning；M6 仅 SQLite + memory 覆盖，云端真实链路待首跑）、`docs/M6-DEMO-PLAYBOOK.md`、`docs/POSTMORTEM_SAMPLE.md`、`docs/portfolio/{ONE-PAGER,RESUME-BULLETS,INTERVIEW-QA}.md`、`.github/workflows/tests.yml`（pytest 3.11/3.12 + runbook 校验 + `bash -n` + `py_compile`）；M5 复盘 Markdown §5.3 表格 bug 修复 + 回归；README/ROADMAP 更新；
+13. **M6 云端首跑与收尾（下一步）**：同步 M6 提交到云主机 → `docker compose up -d --build app` + `restart nginx` → `bash scripts/backup_mysql.sh` → `bash scripts/demo_reset.sh --yes`（重建 A/B/C 基线，约 2–2.5 分钟）→ 采集 `M6-*` 证据 + 无头 Edge 公网重放截图 `docs/evidence/ui/cloud-m6/` → 写 `docs/evidence/M6-cloud-acceptance.md` → 录 5–8 分钟演示视频 → 安全收尾（删 HTTP 80、SSH 22 限源，改前另开 SSH 验证；Nginx `limit_req` 可选）→ `git tag v1.0` → 简历定稿；可选：Grafana/Loki（已砍，时间富余再做）。

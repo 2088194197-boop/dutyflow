@@ -221,6 +221,20 @@ def test_replay_layers_dual_timezone_and_readonly(client):
     assert "回滚到上一 revision" in md.text and "验证 /quote 可查询" in md.text
     assert "验证样本：" in md.text and "耗时 120ms" in md.text
 
+    # 5.3 步骤表必须连续，验证样本独立成段放在表格之后（防止样本段落截断 Markdown 表格）。
+    section = md.text.split("### 5.3 执行步骤与验证样本（自动）", 1)[1].split("## 6.", 1)[0]
+    section_lines = section.splitlines()
+    idx = section_lines.index("| 阶段 | 步骤 | 动作 | 结果 | 耗时 | 目标 / 说明 |")
+    table_block = []
+    for line in section_lines[idx:]:
+        if line == "":
+            break
+        table_block.append(line)
+    assert len(table_block) == 8  # 表头 + 分隔行 + 6 个步骤
+    assert all(line.startswith("|") for line in table_block)
+    assert "**验证样本：**" in section
+    assert section.index("**验证样本：**") > idx + len(table_block)
+
     # 只读：回放/复盘/导出的读取都不追加审计、不改链。
     assert audit_actions(incident_id) == before_actions
     assert _chain_entries() == entries_before
