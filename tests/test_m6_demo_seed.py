@@ -247,3 +247,15 @@ def test_real_run_prechecks_fail_fast(tmp_path, capsys, monkeypatch):
     ])
     assert code == 1
     assert "已取消" in capsys.readouterr().err
+
+
+def test_alert_recovery_keeps_acknowledged():
+    """A 步 ack 后告警恢复只更新告警/时间线，状态应保持 acknowledged；其它状态视为异常。
+
+    回归 M6 首跑：脚本曾误断言状态为 open（实际 ack 后为 acknowledged），导致 A 步误报失败。
+    """
+    demo_seed.check_alert_recovery_keeps_acknowledged({"status": "acknowledged"})
+    for bad in ("open", "resolved", None, ""):
+        with pytest.raises(demo_seed.SeedFailure) as exc:
+            demo_seed.check_alert_recovery_keeps_acknowledged({"status": bad})
+        assert "不应自动关单" in str(exc.value)

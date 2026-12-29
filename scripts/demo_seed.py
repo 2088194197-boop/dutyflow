@@ -540,6 +540,13 @@ def set_release_checked(k: Kubectl, release: str, latency_ms: int, query_base: s
 # --------------------------------------------------------------------------- seed steps A / B / C
 
 
+def check_alert_recovery_keeps_acknowledged(incident: Dict[str, Any]) -> None:
+    """A 步已确认接手；告警恢复只应更新告警与时间线，不应自动关单或改状态。"""
+    status = incident.get("status")
+    if status != "acknowledged":
+        raise SeedFailure("[A] 告警恢复不应自动关单：事故应保持 acknowledged，实际 %s" % status)
+
+
 def seed_a(
     *,
     stamp: str,
@@ -608,9 +615,8 @@ def seed_a(
     if int(recovered.get("alerts_resolved") or 0) < 1:
         raise SeedFailure("[A] 告警恢复 webhook 未被记录：%s" % short(recovered, 200))
     before_resolve = oncall.get_json("/api/v1/incidents/%d" % incident_id)
-    if before_resolve.get("status") != "open":
-        raise SeedFailure("[A] 告警恢复不应自动关单，但事故状态已是 %s" % before_resolve.get("status"))
-    print("    告警已恢复（alerts_resolved=%s），事故仍未自动关闭" % recovered.get("alerts_resolved"), flush=True)
+    check_alert_recovery_keeps_acknowledged(before_resolve)
+    print("    告警已恢复（alerts_resolved=%s），事故保持 acknowledged（未自动关单）" % recovered.get("alerts_resolved"), flush=True)
 
     oncall.post_json(
         "/api/v1/incidents/%d/resolve" % incident_id,

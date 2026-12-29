@@ -85,7 +85,7 @@
 
 **答**：8080 的 Nginx 反代 app 并做安全头/静态资源，是控制台唯一公网入口；k3s 里的 `market-entry` 是行情入口（NodePort 30080），Nginx 根据 ConfigMap `market-entry-conf` 的 `mode=normal|maintenance` 决定转发 upstream 还是返回 503 维护页；`reloader` sidecar 监听 ConfigMap 变化并 reload。维护页由执行器的 `nginx.enable_maintenance/disable` 动作 patch ConfigMap + 等 reloader 生效。502 的教训：app 容器重建后 IP 变化，Nginx 仍缓存旧 upstream IP，所以每次重建 app 后都要 `docker compose restart nginx`（M1 踩过，已写进 README/部署步骤）。
 
-## Q18. 怎么测试的？173 个测试和 smoke 怎么分工？
+## Q18. 怎么测试的？174 个测试和 smoke 怎么分工？
 
 **答**：pytest（SQLite + 内存后端 + fake 执行器）覆盖业务逻辑与边界：状态机、权限、审批并发/过期、冻结窗口、DSL 校验、执行器步骤/回滚/失败、审计链并发/篡改/删尾、回放分层/双时区、复盘权限/待补充/幂等、证据 manifest/zip/篡改、登录/CSRF/安全头等；不需要云上服务，CI 可直接跑。smoke_m1–m5 是**云端真实端到端**（stdlib，无第三方依赖，Python 3.9 兼容）：真实登录、webhook、真实告警、k3s 注入与 rollout、Nginx 503、真实证据导出，每步校验并清理/复位；M4 还自动验证 RBAC 与并发 execute。另外脚本用 WSL 桩测试（假 docker/curl）验证 backup/restore/demo_reset 的流程与拒绝路径。
 **追问**：测试比例/覆盖率？→ 没统计覆盖率；重点在状态机、并发、审计链、证据哈希等高风险路径；UI 用无头 Edge 截图 + console error/request 检查（11 张本地 + 13 张云端）。

@@ -121,7 +121,7 @@ python3 scripts/demo_seed.py --dry-run
 | 1:15–2:15 | 事故 B（待处置，0/2 待审批）→ 审批队列 | 「B 是待处置事故，`open-maintenance-page` 中风险计划已提交审批，停在 0/2：默认 2 名审批人通过、发起人不能自审、同一人只能投一票、30 分钟窗口；审批人登录后会在队列看到可投票卡片。若当前是交易时段（9:15–11:30 / 13:00–15:00），破坏性计划默认冻结，紧急放行必须写明 break-glass 原因；管理员可按日覆盖冻结窗口并写审计。」 | 事故 B 状态「待处置」；处置预案卡片按钮；审批队列 1 张 pending、0/2 进度条、历史 3 行；顶部冻结 chip 与「变更冻结窗口」面板（管理员才可覆盖） |
 | 2:15–3:30 | 事故 C（处理中）→ 回放页执行层 / 自动回滚 run | 「C 是最能体现价值的一段：注入 v3-bad 后再注入 v4-bad，回滚计划会滚到上一版 v3-bad，但仍超阈值——执行器在验证 /quote 时实测约 1500ms > 800ms（3 次尝试），**自动执行回滚步骤**：打开 Nginx 维护页（入口 503）、标记 `rolled_back` 并写回滚原因；之后值班员恢复 Deployment 并走 close-maintenance 计划恢复入口 200。」 | 回放执行层有「验证未通过，自动回滚止损」；失败样本 3 条；r1 维护页步骤成功；close 计划 succeeded；打开 `http://<IP>:30080/` 显示 200 JSON v1-good |
 | 3:30–4:40 | 回放与复盘 `/replay` → 事故 A 回放（点「下一步」/切「审计」层）→ 复盘表单保存 → 导出证据包 | 「回放是**记录重放，不是重新执行**：五层时间线（事件/审批/执行/治理/审计）都带 UTC 与 CST 双时间；默认不含审计层避免哈希淹没故事，审计层可单独看哈希明细。复盘由系统自动生成事实（摘要/时间线/处置/验证证据），人工只填影响补充、根因、处置复盘、改进项与负责人，缺项显式标『待补充』不编造。导出证据包时**重新校验整链**，把 audit_valid_at_export、7 个文件 SHA-256 与 manifest/bundle 摘要写进 manifest，导出动作本身再追加一条 `evidence.exported` 审计；篡改后导出会标 invalid 并给出断点。」 | 回放逐步播放/上一步/下一步/播放/层切换/进度；复盘保存后 notice 与审计 +1、治理层多一条；ZIP/JSON 导出后导出记录 + 整链仍 valid |
-| 4:40–5:30 | 架构图/终端（可选）：`docker compose ps`、`kubectl -n dutyflow get pods,svc,deploy`、`GET /api/v1/audit/verify` | 「架构是 **Compose 控制面 + k3s 执行面**：MySQL 存事故/计划/步骤/复盘/导出与审计链状态行；Redis 做告警指纹去重、会话、执行器分布式锁；RabbitMQ 做事件总线与值班群通知幂等消费；Nginx 是控制台入口并保护 30080 行情入口；Docker 管控制面，k3s 跑行情服务/入口/执行器，执行器用最小 RBAC + Secret 只动指定 Deployment/ConfigMap；Prometheus+Alertmanager 产生真实告警；审计链用 `audit_chain_state` 单行锁 + 条件更新保证并发安全。」 | 9 个 Compose 服务 Up；k3s 3 个工作负载 Running；30080 200；audit verify `valid=true` |
+| 4:40–5:30 | 架构图/终端（可选）：`docker compose ps`、`kubectl -n dutyflow get pods,svc,deploy`、登录后的回放页审计链校验 | 「架构是 **Compose 控制面 + k3s 执行面**：MySQL 存事故/计划/步骤/复盘/导出与审计链状态行；Redis 做告警指纹去重、会话、执行器分布式锁；RabbitMQ 做事件总线与值班群通知幂等消费；Nginx 是控制台入口并保护 30080 行情入口；Docker 管控制面，k3s 跑行情服务/入口/执行器，执行器用最小 RBAC + Secret 只动指定 Deployment/ConfigMap；Prometheus+Alertmanager 产生真实告警；审计链用 `audit_chain_state` 单行锁 + 条件更新保证并发安全。」 | 9 个 Compose 服务 Up；k3s 3 个工作负载 Running；30080 200；回放页「审计链校验通过」 |
 | 5:30–6:30 | 收尾：展示复盘 Markdown / 证据包文件 / `docs/POSTMORTEM_SAMPLE.md`；说明边界与后续 | 「做成了什么：M1 告警建档与审计链 → M2 真实告警+状态机+通知 → M3 预案 DSL+四眼+冻结 → M4 k3s/Nginx 执行与验证回滚 → M5 回放/复盘/证据包 → M6 演示重置与备份恢复，全部在阿里云 4C8G 上验收。边界也说清楚：单节点 k3s、执行器动作白名单有限、证据包含敏感信息不可公开、导出非幂等。下一步是演示视频、简历/一页纸与 Grafana/Loki 可选加分。」 | 作品集材料齐全：11 张本地 `m5-*.png` + 13 张云端 `cloud-m5/*.png` + 验收记录 + 复盘样例 |
 
 **备用讲解点（被追问时用）**：
@@ -151,8 +151,8 @@ bash scripts/backup_mysql.sh --out-dir /data/backups
 ```bash
 cd /opt/dutyflow
 
-# 1) 记录当前状态（备份前）
-curl -sS http://127.0.0.1:8080/api/v1/audit/verify; echo
+# 1) 记录当前状态（备份前）：healthz/readyz 可匿名访问；审计链状态在登录后的 /replay 或事故回放页查看
+curl -sS http://127.0.0.1:8080/healthz; echo
 
 # 2) 先备份
 bash scripts/backup_mysql.sh --tag drill-before
@@ -172,7 +172,7 @@ bash scripts/restore_mysql.sh /opt/dutyflow-backup/dutyflow-drill-before-<时间
 - [ ] `restore_mysql.sh` 退出码 0，输出 `恢复后：incidents=N 条，audit_logs=M 条`，且 N/M 与备份时一致。
 - [ ] `curl -sS http://127.0.0.1:8080/healthz` 返回 `status=ok`；`readyz` 为 `database=ok,dedupe=ok,dedupe_backend=redis`。
 - [ ] 重新登录控制台：事故列表回到备份时状态（步骤 3 的改动消失）。
-- [ ] 打开任一事故的「回放与复盘」：`GET /api/v1/incidents/{id}/replay` 的 `audit.valid=true`，`/api/v1/audit/verify` 仍 `valid=true`；证据包导出正常、`audit.valid` 正常。
+- [ ] 打开任一事故的「回放与复盘」：页面显示「审计链校验通过」（回放 API `audit.valid=true`；`/api/v1/audit/verify` 需登录会话，未登录 curl 返回 401 属预期）；证据包导出正常、`audit.valid` 正常。
 - [ ] 提前准备的下一次演示：再跑 `bash scripts/demo_reset.sh --yes` 即可回到统一基线。
 
 > 注意：恢复会丢失备份时间点之后的**全部**写入（含之后的登录审计、导出记录）；回放/复盘/证据包不需要额外迁移；旧浏览器会话若失效请重新登录。恢复后如出现 502，执行 `docker compose restart nginx`（upstream IP 缓存，见 M1 教训）。
@@ -210,7 +210,7 @@ bash scripts/restore_mysql.sh /opt/dutyflow-backup/dutyflow-drill-before-<时间
 
 ## 7. 云端执行步骤（M6 首次上线）
 
-当前云上 `/opt/dutyflow` 为 M5 验收版本 `a3e0865`（`c2b9a52` 为验收文档/证据提交）。M6 上线：
+当前云上 `/opt/dutyflow` 初始为 M5 验收版本 `a3e0865`（`c2b9a52` 为验收文档/证据提交）；M6 上线（含首跑修复）需同步到最新 `main`：
 
 ```bash
 cd /opt/dutyflow
@@ -219,7 +219,7 @@ export PATH=/usr/local/bin:$PATH
 # 1) 同步（先挪走未跟踪证据，避免挡 merge；git fetch 偶发超时，重试或加 HTTP/1.1 并核对 git log -1）
 mkdir -p /opt/dutyflow-backup/m6-old && mv docs/evidence/M5-* /opt/dutyflow-backup/m6-old/ 2>/dev/null || true
 git -c http.version=HTTP/1.1 fetch https://github.com/2088194197-boop/dutyflow.git main && git merge --ff-only FETCH_HEAD
-git log --oneline -1        # 应为含 M6 的 main 提交
+git log --oneline -1        # 应为含最新 M6 修复的 main 提交（≥ 34cda8c）
 
 # 2) 重建 app（reset_demo.py 在容器内；同时重建 notifier 可选）
 docker compose up -d --build app
@@ -242,12 +242,12 @@ docker compose ps > docs/evidence/M6-compose.ps.txt
 kubectl -n dutyflow get pods,svc,deploy -o wide > docs/evidence/M6-k8s-workloads.txt
 curl -sS http://127.0.0.1:8080/healthz > docs/evidence/M6-healthz.json
 curl -sS http://127.0.0.1:8080/readyz > docs/evidence/M6-readyz.json
-curl -sS http://127.0.0.1:8080/api/v1/audit/verify > docs/evidence/M6-audit-verify.json
-curl -sS http://127.0.0.1:8080/api/v1/config/change-window > docs/evidence/M6-change-window.json
 curl -sS http://127.0.0.1:30080/ > docs/evidence/M6-entry.json
-docker compose logs --tail=120 app > docs/evidence/M6-app.log
+docker compose logs --tail=300 app > docs/evidence/M6-app.log
 bash scripts/backup_mysql.sh --tag m6-demo 2>&1 | tee docs/evidence/M6-backup.txt
 ```
+
+> 说明：`/api/v1/audit/verify` 与 `/api/v1/config/change-window` 需要登录会话，未登录 `curl` 返回 401，因此不单独采集；审计链 `valid` 与「临时冻结覆盖已清除」分别见 `M6-demo-reset.txt` 的 `[核对]`、`[清理]` 输出（也可登录后在回放页/审批队列页面复核）。若云端留有旧版采集的 `M6-audit-verify.json` / `M6-change-window.json`（内容为 401），先 `rm -f docs/evidence/M6-audit-verify.json docs/evidence/M6-change-window.json`。
 
 `M6-*` 证据回传本机：`scp "root@47.106.37.90:/opt/dutyflow/docs/evidence/M6-*" "D:\dsh\dutyflow\docs\evidence\"`（`M6-app.log` 需 `git add -f`）。
 
@@ -269,6 +269,7 @@ bash scripts/backup_mysql.sh --tag m6-demo 2>&1 | tee docs/evidence/M6-backup.tx
 | 造数后 k3s 还是 v2/v3/v4-bad | `finally` 的 `kubectl apply -f deploy/k8s` 失败/被中断；手动执行 `kubectl -n dutyflow apply -f deploy/k8s && kubectl -n dutyflow rollout status deploy/market-query-svc`，确认 `kubectl -n dutyflow get deploy market-query-svc -o jsonpath='{.spec.template.spec.containers[0].env}'` 回到 v1-good。 |
 | 入口 30080 仍 503 | 维护页未恢复：`kubectl -n dutyflow get configmap market-entry-conf -o jsonpath='{.data.mode}'` 应为 normal；否则 `kubectl -n dutyflow apply -f deploy/k8s/20-market-entry.yaml`，或走 close-maintenance 预案；等 reloader 数秒。 |
 | 重置后仍能操作/数据看起来没清 | 浏览器旧 Cookie 已被清 Redis 会话（应回登录页）；若确认未清，检查 `reset_demo.py` 输出与 `audit/verify`；`docker compose logs --tail=50 app`。 |
+| 未登录 `curl /api/v1/audit/verify` 或 `/api/v1/config/change-window` 返回 401 | 这两个 API 需要登录会话（设计如此）；用登录后的回放页/审批队列页面、或 `M6-demo-reset.txt` 的 `[核对]`/`[清理]` 输出复核，不要把它们当故障。 |
 | `backup_mysql.sh` 报「无法写入备份目录」 | 目标目录不可写；用 `--out-dir` 指到可写目录，或 `mkdir -p /opt/dutyflow-backup && chmod 700`（root 下默认可写）。 |
 | `restore_mysql.sh` 报「备份缺少 Dump completed」 | 文件被截断或非 mysqldump 输出；换一份备份；`tail -n 5 文件` 确认。 |
 | 恢复后 502 / 一直 healthz 失败 | `docker compose restart nginx`（upstream 缓存）；`docker compose logs --tail=80 app` 看连接/迁移错误；确认 MySQL 容器 healthy。 |
@@ -279,9 +280,9 @@ bash scripts/backup_mysql.sh --tag m6-demo 2>&1 | tee docs/evidence/M6-backup.tx
 
 ## 9. 本地验证记录（2026-12-29）
 
-- `pytest -q`：**173 passed, 1 warning**（21.6s；SQLite + 内存后端，不依赖云上服务）。
+- `pytest -q`：**174 passed, 1 warning**（20.3s；SQLite + 内存后端，不依赖云上服务）。
   - `tests/test_m6_demo_reset.py` 9 例：DB 清空/保留 users+migrations/审计状态行回 GENESIS/自增重置/Redis/MQ/演示服务 stub/`--yes`/`--dry-run`/`--skip-*`；
-  - `tests/test_m6_demo_seed.py` 10 例：短文本/静默等待三路/预检 fail-fast/`--dry-run`/A-B-C 编排（fake API）/cleanup 复位/静默创建删除；
+  - `tests/test_m6_demo_seed.py` 11 例：短文本/静默等待三路/预检 fail-fast/`--dry-run`/A-B-C 编排（fake API）/cleanup 复位/静默创建删除/告警恢复后事故必须保持 `acknowledged`（2026-12-29 云端首跑失败回归）；
   - 既有 M1–M5 用例全部保持通过（含 M5 复盘 Markdown 表格完整性回归：步骤表必须连续，验证样本在表后独立成段）。
 - shell 脚本：`bash -n` 三个脚本通过；WSL 桩测试（假 docker/curl）验证 backup 输出 12 表/600 权限/SHA、restore 无 `--yes` 拒绝、restore 全流程（安全备份→停服务→导入→计数→清 Redis→起服务→restart nginx→healthz/readyz）、demo_reset `--help` 与风险提示。
 - 本地 `demo_seed.py` 的完整 K8s 端到端未在 Windows 本机执行（无 k3s/kubectl 环境）；编排逻辑由 `tests/test_m6_demo_seed.py` 的 fake API 覆盖，真实链路留待云端首跑（见第 7 节）。
@@ -311,7 +312,7 @@ bash scripts/backup_mysql.sh --tag m6-demo 2>&1 | tee docs/evidence/M6-backup.tx
 | `scripts/demo_seed.py`（宿主机） | 重建 A/B/C 三事故的真实链路；静默/冻结覆盖/基线复位/finally。 |
 | `scripts/backup_mysql.sh` | 逻辑备份 + 校验 + SHA-256 + 600。 |
 | `scripts/restore_mysql.sh` | 安全备份 → 停 → 导入 → 计数 → 清 Redis 去重 → 起 → 健康检查。 |
-| `tests/test_m6_demo_reset.py` / `tests/test_m6_demo_seed.py` | 19 例自动化测试（合计）。 |
+| `tests/test_m6_demo_reset.py` / `tests/test_m6_demo_seed.py` | 20 例自动化测试（合计）。 |
 | `docs/M6-DEMO-PLAYBOOK.md` | 本文件。 |
 | `docs/POSTMORTEM_SAMPLE.md` | 真实复盘 Markdown 导出样例（本地演示库事故）。 |
 | `docs/portfolio/ONE-PAGER.md` / `RESUME-BULLETS.md` / `INTERVIEW-QA.md` | 求职作品包：一页纸 / 简历 bullet / 面试问答。 |
