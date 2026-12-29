@@ -1,0 +1,209 @@
+[m4_k8s_prepare] 项目目录: /opt/dutyflow
+[m4_k8s_prepare] 集群节点：
+NAME                      STATUS   ROLES           AGE    VERSION        INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                      KERNEL-VERSION                         CONTAINER-RUNTIME
+izwz9ff69wiv5x403z7jg6z   Ready    control-plane   5h2m   v1.37.4+k3s1   10.0.2.1      <none>        Rocky Linux 9.8 (Blue Onyx)   5.14.0-687.57.1.el9_8.x86_64 (amd64)   containerd://2.3.8-k3s1
+[m4_k8s_prepare] 运行时地址：DATABASE_URL → 10.0.2.1:3306/dutyflow（用户 dutyflow，密码已隐藏）；REDIS_URL → redis://10.0.2.1:6379/0
+[m4_k8s_prepare] [1/3] 准备 nginx:1.27-alpine ...
+[m4_k8s_prepare] nginx:1.27-alpine 本地已存在，跳过 docker pull
+[m4_k8s_prepare] [2/3] 构建 dutyflow-market-query-svc:local ...
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 246B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.11-slim
+#2 DONE 0.1s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 2B done
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 63B done
+#4 DONE 0.0s
+
+#5 [1/5] FROM docker.io/library/python:3.11-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf
+#5 resolve docker.io/library/python:3.11-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf 0.0s done
+#5 DONE 0.0s
+
+#6 [2/5] WORKDIR /app
+#6 CACHED
+
+#7 [3/5] COPY requirements.txt .
+#7 CACHED
+
+#8 [4/5] RUN pip install --no-cache-dir -r requirements.txt
+#8 CACHED
+
+#9 [5/5] COPY app.py .
+#9 CACHED
+
+#10 exporting to image
+#10 exporting layers done
+#10 exporting manifest sha256:97c46583810918321ce7fae033623f652830bb69cf524a7c40282da400d84199 done
+#10 exporting config sha256:0119202136923c1deee0da612f7194f086588c0d82070f57ad7aacb5f9873087 done
+#10 exporting attestation manifest sha256:44c7d571a1ac65711ebda0cc341b3edda177a3693b1b6176c703325db29315f2 0.0s done
+#10 exporting manifest list sha256:773c9802ff3287846332ea35dd8538737c8637b90a9632c2a624b39f922aae63 0.0s done
+#10 naming to docker.io/library/dutyflow-market-query-svc:local done
+#10 unpacking to docker.io/library/dutyflow-market-query-svc:local
+#10 unpacking to docker.io/library/dutyflow-market-query-svc:local done
+#10 DONE 0.1s
+[m4_k8s_prepare] [3/3] 构建 dutyflow-app:local（含 app/executors 与 kubernetes 包）...
+#0 building with "default" instance using docker driver
+
+#1 [internal] load build definition from Dockerfile
+#1 transferring dockerfile: 516B done
+#1 DONE 0.0s
+
+#2 [internal] load metadata for docker.io/library/python:3.11-slim
+#2 DONE 0.0s
+
+#3 [internal] load .dockerignore
+#3 transferring context: 213B done
+#3 DONE 0.0s
+
+#4 [internal] load build context
+#4 transferring context: 27.47kB done
+#4 DONE 0.0s
+
+#5 [1/9] FROM docker.io/library/python:3.11-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf
+#5 resolve docker.io/library/python:3.11-slim@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf 0.0s done
+#5 DONE 0.0s
+
+#6 [2/9] WORKDIR /app
+#6 CACHED
+
+#7 [3/9] COPY requirements.txt .
+#7 CACHED
+
+#8 [4/9] RUN pip install --no-cache-dir -r requirements.txt
+#8 CACHED
+
+#9 [5/9] COPY app ./app
+#9 DONE 0.0s
+
+#10 [6/9] COPY templates ./templates
+#10 DONE 0.0s
+
+#11 [7/9] COPY scripts ./scripts
+#11 DONE 0.0s
+
+#12 [8/9] COPY sql ./sql
+#12 DONE 0.0s
+
+#13 [9/9] COPY runbooks ./runbooks
+#13 DONE 0.0s
+
+#14 exporting to image
+#14 exporting layers
+#14 exporting layers 0.2s done
+#14 exporting manifest sha256:bf43b467573cadcee8f7afe1bc9260f0a0223d402ef6b1be69b9336d030a661d 0.0s done
+#14 exporting config sha256:59e02d0b2485c0c842096753552d0d05381f7adbadc8280589577bdd1492882b 0.0s done
+#14 exporting attestation manifest sha256:c10ea6dd415fcbb6f04ad3e180b3e24201efa4ce149faf3a3556335ac2ff33b4 0.0s done
+#14 exporting manifest list sha256:6eb07b9048dd89d043117b2553fb96db08d2fd3a3cf82ea74fb4d0e341a47a8a 0.0s done
+#14 naming to docker.io/library/dutyflow-app:local done
+#14 unpacking to docker.io/library/dutyflow-app:local 0.1s done
+#14 DONE 0.4s
+[m4_k8s_prepare] 本地镜像内容有变化（dutyflow-app / dutyflow-market-query-svc / nginx 至少一个 ID 改变）：apply 后将对已运行的 Deployment 执行 rollout restart 以加载新镜像
+[m4_k8s_prepare] 预检 dutyflow-app:local 内 executor 模块与 kubernetes 包 ...
+[m4_k8s_prepare] 镜像预检通过：kubernetes、app.executors.worker、app.executors.nginx_reloader 均可导入
+[m4_k8s_prepare] docker save 三个镜像 → k3s ctr images import -（约 300~600MB，需 1~3 分钟）...
+docker.io/library/nginx:1.27 alpine     	saved	
+application/vnd.oci.image.index.v1+json sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+Importing	elapsed: 4.1 s	total:   0.0 B	(0.0 B/s)	
+docker.io/library/nginx:1.27 alpine     	saved	
+docker.io/library/dutyflow market query 	saved	
+application/vnd.oci.image.index.v1+json sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+application/vnd.oci.image.index.v1+json sha256:773c9802ff3287846332ea35dd8538737c8637b90a9632c2a624b39f922aae63
+Importing	elapsed: 4.1 s	total:   0.0 B	(0.0 B/s)	
+docker.io/library/nginx:1.27 alpine     	saved	
+docker.io/library/dutyflow market query 	saved	
+docker.io/library/dutyflow app:local    	saved	
+application/vnd.oci.image.index.v1+json sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10
+application/vnd.oci.image.index.v1+json sha256:773c9802ff3287846332ea35dd8538737c8637b90a9632c2a624b39f922aae63
+application/vnd.oci.image.index.v1+json sha256:6eb07b9048dd89d043117b2553fb96db08d2fd3a3cf82ea74fb4d0e341a47a8a
+Importing	elapsed: 4.1 s	total:   0.0 B	(0.0 B/s)	
+[m4_k8s_prepare] 已导入 k3s containerd: docker.io/library/nginx:1.27-alpine
+[m4_k8s_prepare] 已导入 k3s containerd: docker.io/library/dutyflow-market-query-svc:local
+[m4_k8s_prepare] 已导入 k3s containerd: docker.io/library/dutyflow-app:local
+[m4_k8s_prepare] apply 00-namespace.yaml ...
+namespace/dutyflow unchanged
+[m4_k8s_prepare] Secret dutyflow-runtime 已创建/更新（DATABASE_URL、REDIS_URL；值不落盘、不打印）
+[m4_k8s_prepare] apply 10-rbac.yaml ...
+serviceaccount/dutyflow-executor unchanged
+role.rbac.authorization.k8s.io/dutyflow-executor unchanged
+rolebinding.rbac.authorization.k8s.io/dutyflow-executor unchanged
+serviceaccount/market-entry unchanged
+role.rbac.authorization.k8s.io/market-entry-reader unchanged
+rolebinding.rbac.authorization.k8s.io/market-entry-reader unchanged
+[m4_k8s_prepare] apply 30-market-query-svc.yaml（先于 market-entry 建 Service）...
+deployment.apps/market-query-svc unchanged
+service/market-query-svc unchanged
+[m4_k8s_prepare] apply deploy/k8s/ 其余资源（20-market-entry、40-executor 等）...
+namespace/dutyflow unchanged
+serviceaccount/dutyflow-executor unchanged
+role.rbac.authorization.k8s.io/dutyflow-executor unchanged
+rolebinding.rbac.authorization.k8s.io/dutyflow-executor unchanged
+serviceaccount/market-entry unchanged
+role.rbac.authorization.k8s.io/market-entry-reader unchanged
+rolebinding.rbac.authorization.k8s.io/market-entry-reader unchanged
+configmap/market-entry-conf unchanged
+deployment.apps/market-entry configured
+service/market-entry unchanged
+deployment.apps/market-query-svc unchanged
+service/market-query-svc unchanged
+deployment.apps/executor unchanged
+[m4_k8s_prepare] 镜像有变化，滚动重启 deploy/market-query-svc 以加载新镜像 ...
+deployment.apps/market-query-svc restarted
+[m4_k8s_prepare] 镜像有变化，滚动重启 deploy/market-entry 以加载新镜像（nginx / reloader）...
+deployment.apps/market-entry restarted
+[m4_k8s_prepare] 镜像有变化，滚动重启 deploy/executor 以加载新镜像 ...
+deployment.apps/executor restarted
+[m4_k8s_prepare] 等待 rollout: deploy/market-query-svc（timeout=120s）...
+Waiting for deployment "market-query-svc" rollout to finish: 1 old replicas are pending termination...
+Waiting for deployment "market-query-svc" rollout to finish: 1 old replicas are pending termination...
+deployment "market-query-svc" successfully rolled out
+[m4_k8s_prepare] PASS  rollout deploy/market-query-svc
+[m4_k8s_prepare] 等待 rollout: deploy/market-entry（timeout=120s）...
+deployment "market-entry" successfully rolled out
+[m4_k8s_prepare] PASS  rollout deploy/market-entry
+[m4_k8s_prepare] 等待 rollout: deploy/executor（timeout=120s）...
+deployment "executor" successfully rolled out
+[m4_k8s_prepare] PASS  rollout deploy/executor
+[m4_k8s_prepare] PASS  行情入口 normal 模式: GET http://127.0.0.1:30080/ → HTTP 200
+[m4_k8s_prepare] PASS  行情服务健康检查: GET http://127.0.0.1:30002/healthz → HTTP 200 body={"status":"ok","service":"market-query-svc","version":"v1-good"}
+[m4_k8s_prepare] PASS  RBAC: executor patch deployments -n dutyflow → yes
+[m4_k8s_prepare] PASS  RBAC: executor get secrets -n dutyflow → no
+[m4_k8s_prepare] PASS  RBAC: executor patch deployments -n default → no
+[m4_k8s_prepare] PASS  RBAC: executor get deployments -n kube-system → no（无跨 namespace 权限）
+[m4_k8s_prepare] PASS  RBAC: executor patch configmaps/market-entry-conf -n dutyflow → yes
+[m4_k8s_prepare] PASS  RBAC: executor patch configmaps/other-conf -n dutyflow → no（resourceNames 限制生效）
+[m4_k8s_prepare] PASS  RBAC: executor delete pods -n dutyflow → no
+[m4_k8s_prepare] PASS  RBAC: executor create pods --subresource=exec -n dutyflow → no
+[m4_k8s_prepare] PASS  RBAC: market-entry get configmaps/market-entry-conf -n dutyflow → yes
+[m4_k8s_prepare] PASS  RBAC: market-entry patch configmaps/market-entry-conf -n dutyflow → no
+[m4_k8s_prepare] PASS  executor → 10.0.2.1:3306（MySQL）与 :6379（Redis）连通
+
+[m4_k8s_prepare] ================ M4 部署结果 ================
+[m4_k8s_prepare] Namespace: dutyflow
+NAME                                    READY   STATUS    RESTARTS   AGE   IP           NODE                      NOMINATED NODE   READINESS GATES
+pod/executor-7b49b4c6c4-x4z8g           1/1     Running   0          20s   10.42.0.28   izwz9ff69wiv5x403z7jg6z   <none>           <none>
+pod/market-entry-79bf565f58-fdzw4       2/2     Running   0          21s   10.42.0.27   izwz9ff69wiv5x403z7jg6z   <none>           <none>
+pod/market-query-svc-7548864489-v2rgv   1/1     Running   0          21s   10.42.0.26   izwz9ff69wiv5x403z7jg6z   <none>           <none>
+
+NAME                       TYPE       CLUSTER-IP      EXTERNAL-IP   PORT(S)          AGE     SELECTOR
+service/market-entry       NodePort   10.43.205.140   <none>        80:30080/TCP     4h50m   app=market-entry
+service/market-query-svc   NodePort   10.43.228.224   <none>        9102:30002/TCP   4h50m   app=market-query-svc
+
+NAME                               READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS         IMAGES                                 SELECTOR
+deployment.apps/executor           1/1     1            1           4h50m   executor           dutyflow-app:local                     app=executor
+deployment.apps/market-entry       1/1     1            1           4h50m   nginx,reloader     nginx:1.27-alpine,dutyflow-app:local   app=market-entry
+deployment.apps/market-query-svc   1/1     1            1           4h50m   market-query-svc   dutyflow-market-query-svc:local        app=market-query-svc
+
+[m4_k8s_prepare] 自检汇总: PASS=16 FAIL=0
+[m4_k8s_prepare] 访问入口（需安全组放行入方向 TCP 30080）：http://47.106.37.90:30080/
+[m4_k8s_prepare] 本机入口: http://127.0.0.1:30080/ ；行情服务本机探测: http://127.0.0.1:30002/healthz（30002 不对外）
+[m4_k8s_prepare] 维护页自检（手工，可选）：kubectl -n dutyflow patch configmap market-entry-conf --type merge -p '{"data":{"mode":"maintenance"}}'；
+[m4_k8s_prepare]   curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:30080/   # 期望 503；恢复：patch 回 normal
+[m4_k8s_prepare] 如 30080 本机不通但集群内正常：确认阿里云安全组已放行 TCP 30080（0.0.0.0/0）后重试。

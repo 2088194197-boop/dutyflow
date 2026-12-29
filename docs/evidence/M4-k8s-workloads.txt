@@ -1,0 +1,13 @@
+NAME                                    READY   STATUS    RESTARTS   AGE     IP           NODE                      NOMINATED NODE   READINESS GATES
+pod/executor-7b49b4c6c4-x4z8g           1/1     Running   0          6m40s   10.42.0.28   izwz9ff69wiv5x403z7jg6z   <none>           <none>
+pod/market-entry-79bf565f58-fdzw4       2/2     Running   0          6m41s   10.42.0.27   izwz9ff69wiv5x403z7jg6z   <none>           <none>
+pod/market-query-svc-7548864489-8df9j   1/1     Running   0          3m24s   10.42.0.34   izwz9ff69wiv5x403z7jg6z   <none>           <none>
+
+NAME                       TYPE       CLUSTER-IP      EXTERNAL-IP   PORT(S)          AGE     SELECTOR
+service/market-entry       NodePort   10.43.205.140   <none>        80:30080/TCP     4h56m   app=market-entry
+service/market-query-svc   NodePort   10.43.228.224   <none>        9102:30002/TCP   4h56m   app=market-query-svc
+
+NAME                               READY   UP-TO-DATE   AVAILABLE   AGE     CONTAINERS         IMAGES                                 SELECTOR
+deployment.apps/executor           1/1     1            1           4h56m   executor           dutyflow-app:local                     app=executor
+deployment.apps/market-entry       1/1     1            1           4h56m   nginx,reloader     nginx:1.27-alpine,dutyflow-app:local   app=market-entry
+deployment.apps/market-query-svc   1/1     1            1           4h56m   market-query-svc   dutyflow-market-query-svc:local        app=market-query-svc

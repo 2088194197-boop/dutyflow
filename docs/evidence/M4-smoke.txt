@@ -1,0 +1,24 @@
+DutyFlow M4 smoke test -> http://127.0.0.1:8080 (k8s=dutyflow, query=http://10.0.2.1:30002, entry=http://10.0.2.1:30080, run=20261228070430)
+[1/10] healthz/readyz + anonymous gate
+    readyz ok (dedupe_backend=redis); anonymous gate ok
+[2/10] login + k3s baseline (4 runbooks, v1-good, entry 200)
+    logins ok; runbooks=4; baseline v1-good; entry 200
+[3/10] admin sets change-window override force_open
+    override saved: frozen=False reason=override_open (today=2026-12-28)
+[4/10] inject v2-bad-20261228070430 (1500ms) + traffic -> real Prometheus/Alertmanager incident
+    real incident INC-20261228-5F1753 (id=12, release=v2-bad-20261228070430) after 32 ok / 0 err /quote requests
+[5/10] plan rollback -> four-eyes -> concurrent execute (one wins) -> executor succeeds
+    run RB-20261228-F70360 succeeded: rev 14 -> 15 (v2-bad-20261228070430 -> v1-good), rollback step skipped
+[6/10] verify K8s rollback, run page, audit/timeline and alert recovery
+    /quote 1ms; Deployment v1-good; alert resolved, incident stays open; audit valid (entries=183)
+[7/10] failure drill: v3-bad-20261228070430 then v4-bad-20261228070430 -> verification fails -> auto rollback (503 maintenance)
+    bad releases alerted: v3=INC-20261228-9F8567 (id=13), v4=INC-20261228-8FD3C6 (id=14)
+    run RB-20261228-77ECB9 rolled_back: verify failed (响应耗时 1503ms 超过阈值 800ms（共尝试 3 次）), maintenance 503 (v3-bad-20261228070430), audit valid (entries=194)
+[8/10] recover: baseline v1-good + close-maintenance-page -> entry 200
+    entry 200 again; /quote 2ms; close-maintenance run RB-20261228-35507C succeeded
+[9/10] RBAC spot checks for executor ServiceAccount
+    RBAC ok: secrets denied, pods list ok, deployments patch ok, configmap scoped, cross-ns denied
+[10/10] clear override, logout, old-cookie replay blocked, final audit verify
+    override cleared (auto window: 非交易时段 · 可执行); logout revoked; replay blocked; audit valid (entries=203); traffic ok=427 err=15
+M4 SMOKE PASSED
+    cleanup: k8s baseline applied (entry normal, market-query v1-good)

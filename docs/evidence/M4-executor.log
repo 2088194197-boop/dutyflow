@@ -1,0 +1,10 @@
+2026-12-28 07:03:53,474 INFO __main__: executor worker starting: poll=2.0s lock_backend=redis
+2026-12-28 07:05:09,722 INFO __main__: claimed run RB-20261228-F70360 (rollback-market-query) attempt=1
+2026-12-28 07:05:15,798 INFO app.executors.engine: run RB-20261228-F70360 succeeded (attempts=1)
+2026-12-28 07:05:15,799 INFO __main__: run finished with status=succeeded
+2026-12-28 07:06:51,991 INFO __main__: claimed run RB-20261228-77ECB9 (rollback-market-query) attempt=1
+2026-12-28 07:07:04,691 WARNING app.executors.engine: run RB-20261228-77ECB9 rolled back: 响应耗时 1503ms 超过阈值 800ms（共尝试 3 次）
+2026-12-28 07:07:04,692 INFO __main__: run finished with status=rolled_back
+2026-12-28 07:07:14,721 INFO __main__: claimed run RB-20261228-35507C (close-maintenance-page) attempt=1
+2026-12-28 07:07:16,811 INFO app.executors.engine: run RB-20261228-35507C succeeded (attempts=1)
+2026-12-28 07:07:16,812 INFO __main__: run finished with status=succeeded

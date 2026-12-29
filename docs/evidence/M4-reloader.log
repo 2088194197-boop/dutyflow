@@ -1,0 +1,5 @@
+2026-12-28 07:03:52,038 INFO __main__: nginx reloader starting: configmap=dutyflow/market-entry-conf conf_dir=/etc/nginx/conf.d html_dir=/usr/share/nginx/html interval=2.0s
+2026-12-28 07:03:52,051 INFO __main__: market-entry mode -> normal (pid=None reloaded=False)
+2026-12-28 07:03:52,051 WARNING __main__: mode files updated but nginx master not ready yet; will reload on next change
+2026-12-28 07:07:06,455 INFO __main__: market-entry mode -> maintenance (pid=7 reloaded=True)
+2026-12-28 07:07:16,476 INFO __main__: market-entry mode -> normal (pid=7 reloaded=True)

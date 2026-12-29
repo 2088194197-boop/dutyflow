@@ -1,0 +1,545 @@
+{
+  "base": "http://47.106.37.90:8080",
+  "entry": "http://47.106.37.90:30080",
+  "shots": [
+    {
+      "name": "cloud-m4-01-login.png",
+      "bytes": 520716
+    },
+    {
+      "name": "cloud-m4-02-console.png",
+      "bytes": 484984
+    },
+    {
+      "name": "cloud-m4-03-console-mobile.png",
+      "bytes": 874345
+    },
+    {
+      "name": "cloud-m4-04-run-rollback-succeeded.png",
+      "bytes": 770944
+    },
+    {
+      "name": "cloud-m4-05-run-rollback-rolled-back.png",
+      "bytes": 820082
+    },
+    {
+      "name": "cloud-m4-06-runbooks.png",
+      "bytes": 615994
+    },
+    {
+      "name": "cloud-m4-07-open-maintenance-planned.png",
+      "bytes": 506929
+    },
+    {
+      "name": "cloud-m4-08-open-maintenance-pending.png",
+      "bytes": 520429
+    },
+    {
+      "name": "cloud-m4-09-approvals-approver-pending.png",
+      "bytes": 487101
+    },
+    {
+      "name": "cloud-m4-10-approvals-mobile.png",
+      "bytes": 862678
+    },
+    {
+      "name": "cloud-m4-11-open-maintenance-1of2.png",
+      "bytes": 539658
+    },
+    {
+      "name": "cloud-m4-12-approvals-admin.png",
+      "bytes": 506616
+    },
+    {
+      "name": "cloud-m4-13-open-maintenance-approved.png",
+      "bytes": 573000
+    },
+    {
+      "name": "cloud-m4-14-open-maintenance-executing.png",
+      "bytes": 599906
+    },
+    {
+      "name": "cloud-m4-15-open-maintenance-succeeded.png",
+      "bytes": 734173
+    },
+    {
+      "name": "cloud-m4-16-entry-maintenance-503.png",
+      "bytes": 166502
+    },
+    {
+      "name": "cloud-m4-17-entry-maintenance-mobile.png",
+      "bytes": 207980
+    },
+    {
+      "name": "cloud-m4-18-close-maintenance-succeeded.png",
+      "bytes": 760810
+    },
+    {
+      "name": "cloud-m4-19-entry-restored-200.png",
+      "bytes": 10763
+    },
+    {
+      "name": "cloud-m4-20-incident-detail.png",
+      "bytes": 1150544
+    }
+  ],
+  "steps": {
+    "login_oncall": "ok",
+    "dialogs": 2,
+    "openRunPath": "/runbook-runs/12",
+    "openRunId": "12",
+    "login_approver1": "ok",
+    "login_admin": "ok",
+    "login_approver2": "ok",
+    "closeRunPath": "/runbook-runs/13",
+    "closeRunId": "13"
+  },
+  "checks": {
+    "login": {
+      "title": "值班控制台登录 · DutyFlow",
+      "css": "http://47.106.37.90:8080/static/app.css?v=9"
+    },
+    "console": {
+      "stats": [
+        "14",
+        "11",
+        "1",
+        "2"
+      ],
+      "rows": 14,
+      "freezeChip": "非交易时段 · 可执行",
+      "syncText": "已同步 15:22:21 · 15s",
+      "banner": null
+    },
+    "consoleMobile": {
+      "scrollW": 390,
+      "clientW": 390,
+      "rows": 14
+    },
+    "runSucceeded": {
+      "title": "RB-20261228-F70360 · 处置计划 · DutyFlow",
+      "state": "PLAN STATE 已完成 已完成 执行与验证全部通过，证据已写入审计链；请到事故页确认止损并标记恢复。 完成于 2026-12-28 07:05:15 UTC",
+      "statePill": "已完成",
+      "actionTitle": "执行完成，验证通过",
+      "closed": "执行完成 · 验证通过 开始于 2026-12-28 07:05:09 UTC · 完成于 2026-12-28 07:05:15 UTC · 执行者 executor:dutyflow",
+      "forms": [],
+      "live": false,
+      "watchUrl": null,
+      "execPanel": true,
+      "verifyBadge": "验证通过",
+      "execSteps": [
+        {
+          "cls": "exec-step--succeeded",
+          "title": "记录回滚前发布状态",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "回滚到上一 revision",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "回滚后健康检查",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "验证 /healthz 恢复",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "验证 /quote 可查询",
+          "error": null
+        },
+        {
+          "cls": "exec-step--skipped",
+          "title": "验证失败时打开 Nginx 维护页",
+          "error": null
+        }
+      ],
+      "summary": [
+        "执行开始 2026-12-28 07:05:09 UTC",
+        "执行完成 2026-12-28 07:05:15 UTC",
+        "尝试次数 1 次",
+        "执行者 executor:dutyflow"
+      ],
+      "auditRows": 7,
+      "timeline": 7
+    },
+    "runRolledBack": {
+      "title": "RB-20261228-77ECB9 · 处置计划 · DutyFlow",
+      "state": "PLAN STATE 已回滚止损 已回滚止损 验证未通过，执行器已自动运行回滚步骤止损；请人工确认服务状态。 完成于 2026-12-28 07:07:04 UTC",
+      "statePill": "已回滚止损",
+      "actionTitle": "验证失败，已自动回滚止损",
+      "closed": "已自动回滚止损 失败原因：响应耗时 1503ms 超过阈值 800ms（共尝试 3 次） · 回滚完成于 2026-12-28 07:07:04 UTC 。",
+      "forms": [],
+      "live": false,
+      "watchUrl": null,
+      "execPanel": true,
+      "verifyBadge": "验证未通过",
+      "execSteps": [
+        {
+          "cls": "exec-step--succeeded",
+          "title": "记录回滚前发布状态",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "回滚到上一 revision",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "回滚后健康检查",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "验证 /healthz 恢复",
+          "error": null
+        },
+        {
+          "cls": "exec-step--failed",
+          "title": "验证 /quote 可查询",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "验证失败时打开 Nginx 维护页",
+          "error": null
+        }
+      ],
+      "summary": [
+        "执行开始 2026-12-28 07:06:51 UTC",
+        "执行完成 2026-12-28 07:07:04 UTC",
+        "尝试次数 1 次",
+        "执行者 executor:dutyflow",
+        "失败 / 回滚原因 响应耗时 1503ms 超过阈值 800ms（共尝试 3 次）"
+      ],
+      "auditRows": 8,
+      "timeline": 9
+    },
+    "runbooks": {
+      "cards": [
+        "关闭维护页恢复行情查询入口",
+        "只读排查行情查询服务",
+        "为行情服务打开 Nginx 维护页",
+        "回滚行情查询服务到上一版本"
+      ],
+      "recentRows": 11,
+      "windowText": "变更冻结窗口 非交易时段 · 可执行 当前不在交易时段；高风险处置仍需四眼审批，执行窗口默认 30 分钟。。明日 09:15（CST）进入冻结。交易时段（CST 周一至周五 09:15–11:30、13:00–15:00）默认冻结，破坏性预案需管理员人工覆盖或走 break-gl"
+    },
+    "incidentBefore": {
+      "title": "INC-20261228-8FD3C6 · DutyFlow",
+      "heading": "market-query-svc: 行情查询接口 P99 延迟超过 800ms",
+      "runbookCards": 4,
+      "planRows": [
+        "RB-20261228-35507C 关闭维护页恢复行情查询入口 user:oncall · 2026-12-28 07:07:13 UTC 已完成 查看",
+        "RB-20261228-77ECB9 回滚行情查询服务到上一版本 user:oncall · 2026-12-28 07:06:50 UTC 已回滚止损 查看"
+      ],
+      "timeline": 19,
+      "auditRows": 17
+    },
+    "openPlanned": {
+      "title": "RB-20261228-2A7479 · 处置计划 · DutyFlow",
+      "state": "PLAN STATE 已生成计划 待提交 计划只做了 dry-run 快照，尚未进入审批。 生成于 2026-12-28 07:22:32 UTC",
+      "statePill": "已生成计划",
+      "actionTitle": "提交四眼审批",
+      "closed": null,
+      "forms": [
+        "/runbook-runs/12/request-approval"
+      ],
+      "live": false,
+      "watchUrl": null,
+      "execPanel": false,
+      "verifyBadge": null,
+      "execSteps": [],
+      "summary": [],
+      "auditRows": 1,
+      "timeline": 1
+    },
+    "openPending0": {
+      "title": "RB-20261228-2A7479 · 处置计划 · DutyFlow",
+      "state": "PLAN STATE 待审批 审批中 已通过 0 / 2，还需 2 名审批人。 窗口截止 2026-12-28 07:52:33 UTC",
+      "statePill": "待审批",
+      "actionTitle": "等待审批人投票",
+      "closed": "四眼原则：发起人不能自审 你已提交或生成该计划，请由其他审批人账号投票。",
+      "forms": [],
+      "live": false,
+      "watchUrl": null,
+      "execPanel": false,
+      "verifyBadge": null,
+      "execSteps": [],
+      "summary": [],
+      "auditRows": 2,
+      "timeline": 2
+    },
+    "approverQueue": {
+      "stats": [
+        "1",
+        "0",
+        "0",
+        "10"
+      ],
+      "pendingCards": 1,
+      "approvedCards": 0,
+      "firstPending": "RB-20261228-2A7479 中风险 破坏性 查看计划 为行情服务打开 Nginx 维护页 INC-20261228-8FD3C6 · market-query-svc: 行情查询接口 P99 延迟超过 800ms 已通过 0/2 · 还差 2 票 截止 2026-12-28 07:52:33 UTC 发起人 user:oncall 提交于 2026-12-28 07:22:33 UTC 你可以审批：进入计划页投票 进入审批",
+      "historyRows": 10,
+      "freezeChip": "非交易时段 · 可执行",
+      "overrideForm": false,
+      "changeBadge": "可执行",
+      "changeLabel": "非交易时段 · 可执行"
+    },
+    "approvalsMobile": {
+      "scrollW": 390,
+      "clientW": 390,
+      "pendingCards": 1
+    },
+    "openPending1": {
+      "title": "RB-20261228-2A7479 · 处置计划 · DutyFlow",
+      "state": "PLAN STATE 待审批 审批中 已通过 1 / 2，还需 1 名审批人。 窗口截止 2026-12-28 07:52:33 UTC",
+      "statePill": "待审批",
+      "actionTitle": "等待审批人投票",
+      "closed": "你已完成投票 等待其他审批人；当前 1/2。",
+      "forms": [],
+      "live": false,
+      "watchUrl": null,
+      "execPanel": false,
+      "verifyBadge": null,
+      "execSteps": [],
+      "summary": [],
+      "auditRows": 3,
+      "timeline": 3
+    },
+    "adminQueue": {
+      "stats": [
+        "1",
+        "0",
+        "0",
+        "10"
+      ],
+      "pendingCards": 1,
+      "approvedCards": 0,
+      "firstPending": "RB-20261228-2A7479 中风险 破坏性 查看计划 为行情服务打开 Nginx 维护页 INC-20261228-8FD3C6 · market-query-svc: 行情查询接口 P99 延迟超过 800ms 已通过 1/2 · 还差 1 票 截止 2026-12-28 07:52:33 UTC user:approver1 通过 已核对维护窗口与影响范围：仅行情入口切 503，后端健康检查仍可达，同意打开维护页。 2026-12-28 07:22:44 发起人 user:oncall 提交于 2026-12-28 07:22:33 UTC",
+      "historyRows": 10,
+      "freezeChip": "非交易时段 · 可执行",
+      "overrideForm": true,
+      "changeBadge": "可执行",
+      "changeLabel": "非交易时段 · 可执行"
+    },
+    "openApproved": {
+      "title": "RB-20261228-2A7479 · 处置计划 · DutyFlow",
+      "state": "PLAN STATE 已通过 已获准 四眼审批通过，等待值班员发起执行请求。 窗口截止 2026-12-28 07:52:55 UTC",
+      "statePill": "已通过",
+      "actionTitle": "审批已通过，发起执行请求",
+      "closed": "当前角色无执行请求权限 审批人 不能发起执行请求；需要值班员或管理员账号。",
+      "forms": [],
+      "live": false,
+      "watchUrl": null,
+      "execPanel": false,
+      "verifyBadge": null,
+      "execSteps": [],
+      "summary": [],
+      "auditRows": 4,
+      "timeline": 4
+    },
+    "openOncallApproved": {
+      "forms": [
+        "/runbook-runs/12/execute"
+      ]
+    },
+    "openQueued": {
+      "title": "RB-20261228-2A7479 · 处置计划 · DutyFlow",
+      "state": "PLAN STATE 已请求执行 待执行 执行请求已入队，等待执行器领取并回写结果。 执行器处理中 · 本页每 3 秒自动刷新",
+      "statePill": "已请求执行",
+      "actionTitle": "执行请求已记录，等待执行器",
+      "closed": "执行请求已记录 · 等待执行器领取 请求人 user:oncall · 2026-12-28 07:23:01 UTC · 说明：审批完成，请执行器打开维护页并验证 503 入口。 · 执行器通常数秒内领取，本页自动刷新。",
+      "forms": [],
+      "live": true,
+      "watchUrl": "/api/v1/runbook-runs/12",
+      "execPanel": false,
+      "verifyBadge": null,
+      "execSteps": [],
+      "summary": [],
+      "auditRows": 5,
+      "timeline": 5
+    },
+    "openSucceeded": {
+      "title": "RB-20261228-2A7479 · 处置计划 · DutyFlow",
+      "state": "PLAN STATE 已完成 已完成 执行与验证全部通过，证据已写入审计链；请到事故页确认止损并标记恢复。 完成于 2026-12-28 07:23:04 UTC",
+      "statePill": "已完成",
+      "actionTitle": "执行完成，验证通过",
+      "closed": "执行完成 · 验证通过 开始于 2026-12-28 07:23:02 UTC · 完成于 2026-12-28 07:23:04 UTC · 执行者 executor:dutyflow",
+      "forms": [],
+      "live": false,
+      "watchUrl": null,
+      "execPanel": true,
+      "verifyBadge": "验证通过",
+      "execSteps": [
+        {
+          "cls": "exec-step--succeeded",
+          "title": "打开维护页",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "确认后端本身仍在运行",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "验证入口已切到 503 维护页",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "确认后端健康检查可访问",
+          "error": null
+        },
+        {
+          "cls": "exec-step--skipped",
+          "title": "关闭维护页恢复转发",
+          "error": null
+        }
+      ],
+      "summary": [
+        "执行开始 2026-12-28 07:23:02 UTC",
+        "执行完成 2026-12-28 07:23:04 UTC",
+        "尝试次数 1 次",
+        "执行者 executor:dutyflow"
+      ],
+      "auditRows": 7,
+      "timeline": 7
+    },
+    "entry503": {
+      "status": 503,
+      "contentType": "text/html",
+      "text": "<!DOCTYPE html>\n<html lang=\"zh-CN\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<meta name=\"robots\" content=\"noindex\">\n<title>服务维护中 · DutyFlow</title>\n<style>\n  :root { color-scheme: dark; }\n  * { box-sizi",
+      "isMaintenance": true
+    },
+    "maintenancePage": {
+      "title": "服务维护中 · DutyFlow",
+      "body": "D DutyFlow OPS LEDGER 503 SERVICE UNAVAILABLE 行情服务维护中 行情服务临时维护中，请稍后重试 值班员已把行情查询入口切到维护页，避免继续返回错误或超时结果。后端恢复并通过验证后，维护页会自动关闭；本次切换动作已写入 DutyFlow 审计链。 ALERT → INCIDENT → RUNBOOK → EXECUTION → EVIDENCE DutyFlow M4 · 自动止损维护页",
+      "scrollW": 1440,
+      "clientW": 1440
+    },
+    "maintenanceMobile": {
+      "scrollW": 390,
+      "clientW": 390
+    },
+    "closeSucceeded": {
+      "title": "RB-20261228-93BA69 · 处置计划 · DutyFlow",
+      "state": "PLAN STATE 已完成 已完成 执行与验证全部通过，证据已写入审计链；请到事故页确认止损并标记恢复。 完成于 2026-12-28 07:23:38 UTC",
+      "statePill": "已完成",
+      "actionTitle": "执行完成，验证通过",
+      "closed": "执行完成 · 验证通过 开始于 2026-12-28 07:23:36 UTC · 完成于 2026-12-28 07:23:38 UTC · 执行者 executor:dutyflow",
+      "forms": [],
+      "live": false,
+      "watchUrl": null,
+      "execPanel": true,
+      "verifyBadge": "验证通过",
+      "execSteps": [
+        {
+          "cls": "exec-step--succeeded",
+          "title": "关闭维护页",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "确认入口恢复正常",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "确认行情查询接口恢复",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "复核入口恢复正常",
+          "error": null
+        },
+        {
+          "cls": "exec-step--succeeded",
+          "title": "复核 /quote 延迟恢复",
+          "error": null
+        },
+        {
+          "cls": "exec-step--skipped",
+          "title": "恢复入口失败时重新打开维护页",
+          "error": null
+        }
+      ],
+      "summary": [
+        "执行开始 2026-12-28 07:23:36 UTC",
+        "执行完成 2026-12-28 07:23:38 UTC",
+        "尝试次数 1 次",
+        "执行者 executor:dutyflow"
+      ],
+      "auditRows": 7,
+      "timeline": 7
+    },
+    "entry200": {
+      "status": 200,
+      "contentType": "application/json",
+      "text": "{\"service\":\"market-query-svc\",\"version\":\"v1-good\",\"description\":\"合成行情演示服务：数据纯合成，不接真实行情、不访问外部网络。\",\"endpoints\":{\"healthz\":\"GET /healthz\",\"quote\":\"GET /quote?symbol=600519.SH\",\"get_latency\":\"GET /admin/latency\",\"set_latency\":\"POST /admin/latency?ms=900\",\"metrics\"",
+      "isMaintenance": false
+    },
+    "entryPage": {
+      "title": "",
+      "body": "{\"service\":\"market-query-svc\",\"version\":\"v1-good\",\"description\":\"合成行情演示服务：数据纯合成，不接真实行情、不访问外部网络。\",\"endpoints\":{\"healthz\":\"GET /healthz\",\"quote\":\"GET /quote?symbol=600519.SH\",\"get_latency\":\"GET /admin/latency\",\"set_latency\":\"POST /admin/latency?ms=900\",\"metrics\":\"GET /metrics\"}}",
+      "scrollW": 1440,
+      "clientW": 1440,
+      "bytes": 10763,
+      "version": "v1-good",
+      "contentType": "application/json",
+      "method": "recapture-entry.mjs：全新 Edge profile + ?from=cloud-m4-restored 缓存穿透",
+      "image": "cloud-m4-19-entry-restored-200.png"
+    },
+    "incidentAfter": {
+      "title": "INC-20261228-8FD3C6 · DutyFlow",
+      "heading": "market-query-svc: 行情查询接口 P99 延迟超过 800ms",
+      "runbookCards": 4,
+      "planRows": [
+        "RB-20261228-93BA69 关闭维护页恢复行情查询入口 user:oncall · 2026-12-28 07:23:15 UTC 已完成 查看",
+        "RB-20261228-2A7479 为行情服务打开 Nginx 维护页 user:oncall · 2026-12-28 07:22:32 UTC 已完成 查看",
+        "RB-20261228-35507C 关闭维护页恢复行情查询入口 user:oncall · 2026-12-28 07:07:13 UTC 已完成 查看",
+        "RB-20261228-77ECB9 回滚行情查询服务到上一版本 user:oncall · 2026-12-28 07:06:50 UTC 已回滚止损 查看"
+      ],
+      "timeline": 33,
+      "auditRows": 31
+    },
+    "consoleAfter": {
+      "stats": [
+        "14",
+        "11",
+        "1",
+        "2"
+      ],
+      "rows": 14,
+      "freezeChip": "非交易时段 · 可执行",
+      "auditBadge": "校验通过",
+      "auditCount": null
+    },
+    "entryPageOriginalStaleCache": {
+      "title": "服务维护中 · DutyFlow",
+      "body": "D DutyFlow OPS LEDGER 503 SERVICE UNAVAILABLE 行情服务维护中 行情服务临时维护中，请稍后重试 值班员已把行情查询入口切到维护页，避免继续返回错误或超时结果。后端恢复并通过验证后，维护页会自动关闭；本次切换动作已写入 DutyFlow 审计链。 ALERT → INCIDENT → RUNBOOK → EXECUTION → EVIDENCE DutyFlow M4 · 自动止损维护页",
+      "note": "首次采集被浏览器缓存/bfcache 复用，取到旧 503 维护页；仅作留档，以 entryPage 为准"
+    }
+  },
+  "consoleIssues": [],
+  "failedRequests": [
+    "http://47.106.37.90:30080/",
+    "http://47.106.37.90:30080/favicon.ico",
+    "http://47.106.37.90:30080/",
+    "http://47.106.37.90:30080/favicon.ico",
+    "http://47.106.37.90:30080/",
+    "http://47.106.37.90:30080/favicon.ico"
+  ],
+  "notes": [
+    "cloud-m4-19-entry-restored-200.png 为缓存穿透后重截：30080 响应未带 Cache-Control，首次导航复用了旧 503 页面（166502 字节）；重截体为 v1-good JSON（10763 字节），见 checks.entryPage。",
+    "30080 是 k3s NodePort → market-entry(nginx+reloader) → market-query-svc 的演示行情入口，正常模式根路径返回 JSON；8080 才是 DutyFlow 控制台。"
+  ]
+}

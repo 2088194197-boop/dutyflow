@@ -1,0 +1,2 @@
+NAME                      STATUS   ROLES           AGE    VERSION        INTERNAL-IP   EXTERNAL-IP   OS-IMAGE                      KERNEL-VERSION                         CONTAINER-RUNTIME
+izwz9ff69wiv5x403z7jg6z   Ready    control-plane   5h8m   v1.37.4+k3s1   10.0.2.1      <none>        Rocky Linux 9.8 (Blue Onyx)   5.14.0-687.57.1.el9_8.x86_64 (amd64)   containerd://2.3.8-k3s1

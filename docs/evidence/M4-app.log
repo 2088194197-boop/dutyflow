@@ -1,0 +1,100 @@
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /api/v1/incidents/13 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39698 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | 2026-12-28 07:06:49,228 INFO pika.adapters.utils.connection_workflow Pika version 1.5.2 connecting to ('172.18.0.6', 5672)
+dutyflow-app  | 2026-12-28 07:06:49,228 INFO pika.adapters.utils.io_services_utils Socket connected: <socket.socket fd=22, family=2, type=1, proto=6, laddr=('172.18.0.3', 42190), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-28 07:06:49,229 INFO pika.adapters.utils.connection_workflow Streaming transport linked up: (<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7f5c34602410>, _StreamingProtocolShim: <SelectConnection PROTOCOL transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7f5c34602410> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>).
+dutyflow-app  | 2026-12-28 07:06:49,231 INFO pika.adapters.utils.connection_workflow AMQPConnector - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7f5c34602410> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-28 07:06:49,232 INFO pika.adapters.utils.connection_workflow AMQPConnectionWorkflow - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7f5c34602410> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-28 07:06:49,232 INFO pika.adapters.blocking_connection Connection workflow succeeded: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7f5c34602410> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-28 07:06:49,232 INFO pika.adapters.blocking_connection Created channel=1
+dutyflow-app  | 2026-12-28 07:06:49,236 INFO pika.adapters.blocking_connection Closing connection (200): Normal shutdown
+dutyflow-app  | 2026-12-28 07:06:49,236 INFO pika.channel Closing channel (200): 'Normal shutdown' on <Channel number=1 OPEN conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7f5c34602410> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-28 07:06:49,236 INFO pika.channel Received <Channel.CloseOk> on <Channel number=1 CLOSING conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7f5c34602410> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-28 07:06:49,237 INFO pika.connection Closing connection (200): 'Normal shutdown'
+dutyflow-app  | 2026-12-28 07:06:49,237 INFO pika.adapters.utils.io_services_utils Aborting transport connection: state=1; <socket.socket fd=22, family=2, type=1, proto=6, laddr=('172.18.0.3', 42190), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-28 07:06:49,237 INFO pika.adapters.utils.io_services_utils _AsyncTransportBase._initate_abort(): Initiating abrupt asynchronous transport shutdown: state=1; error=None; <socket.socket fd=22, family=2, type=1, proto=6, laddr=('172.18.0.3', 42190), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-28 07:06:49,237 INFO pika.adapters.utils.io_services_utils Deactivating transport: state=1; <socket.socket fd=22, family=2, type=1, proto=6, laddr=('172.18.0.3', 42190), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-28 07:06:49,237 INFO pika.connection AMQP stack terminated, failed to connect, or aborted: opened=True, error-arg=None; pending-error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-28 07:06:49,237 INFO pika.connection Stack terminated due to ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-28 07:06:49,237 INFO pika.adapters.utils.io_services_utils Closing transport socket and unlinking: state=3; <socket.socket fd=22, family=2, type=1, proto=6, laddr=('172.18.0.3', 42190), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-28 07:06:49,238 INFO pika.adapters.blocking_connection User-initiated close: result=_OnClosedArgs(connection=<SelectConnection CLOSED transport=None params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>, error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672))
+dutyflow-app  | INFO:     172.18.0.4:45120 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /api/v1/incidents?limit=200 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /api/v1/incidents/14 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "POST /api/v1/incidents/14/runbooks/rollback-market-query/plan HTTP/1.1" 201 Created
+dutyflow-app  | INFO:     172.18.0.4:45134 - "POST /api/v1/runbook-runs/10/request-approval HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "POST /api/v1/runbook-runs/10/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "POST /api/v1/runbook-runs/10/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45134 - "GET /api/v1/runbook-runs/10 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "POST /api/v1/runbook-runs/10/execute HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /api/v1/runbook-runs/10 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /api/v1/runbook-runs/10 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /api/v1/runbook-runs/10 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /api/v1/runbook-runs/10 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /api/v1/runbook-runs/10 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /api/v1/runbook-runs/10 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /api/v1/runbook-runs/10 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45120 - "GET /api/v1/runbook-runs/10 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:56926 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:56926 - "GET /runbook-runs/10 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:56926 - "GET /api/v1/incidents/14 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:56926 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51958 - "POST /api/v1/incidents/14/runbooks/close-maintenance-page/plan HTTP/1.1" 201 Created
+dutyflow-app  | INFO:     172.18.0.4:51958 - "POST /api/v1/runbook-runs/11/request-approval HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51958 - "POST /api/v1/runbook-runs/11/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51958 - "POST /api/v1/runbook-runs/11/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51958 - "GET /api/v1/runbook-runs/11 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51958 - "POST /api/v1/runbook-runs/11/execute HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51958 - "GET /api/v1/runbook-runs/11 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51958 - "GET /api/v1/runbook-runs/11 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51958 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51958 - "GET /api/v1/runbook-runs/11 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51972 - "GET /runbook-runs/11 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51972 - "GET /api/v1/incidents/14 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51972 - "DELETE /api/v1/config/change-window/override?effective_date=2026-12-28 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51972 - "GET /api/v1/config/change-window HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51972 - "GET /logout HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:51972 - "GET /approvals HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:51972 - "GET /api/v1/runbooks HTTP/1.1" 401 Unauthorized
+dutyflow-app  | INFO:     172.18.0.4:51972 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51986 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51986 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52040 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:58000 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:58006 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:54956 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:59672 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39160 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:33588 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:42976 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:40796 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:36544 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:36544 - "GET / HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:36544 - "GET /login HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:33026 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:58982 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:58366 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:49114 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:55924 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:53086 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:40310 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:47670 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:37044 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:47912 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:47912 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:47912 - "GET /readyz HTTP/1.1" 200 OK

@@ -1,8 +1,8 @@
 # M4：K8s/Nginx 真实执行器、RBAC 与并发安全
 
-> 状态：**已实现并在本地完成验证（2026-12-25）**；本地 `pytest` 129 passed、`smoke_m4.py` 静态校验通过、本地 14 张界面截图审阅通过；**云上 k3s 部署验收待执行**（步骤见第 12 节，验收结果验收后补入本节与 `docs/evidence/M4-cloud-acceptance.md`）。
+> 状态：**已实现并完成云端验收（2026-12-28）**；本地 `pytest` 141 passed、本地 14 张界面截图审阅通过；云上 `109ac6b`（Compose 控制面 + 单节点 k3s 执行面）通过 `m4_k8s_prepare.sh` PASS=16 FAIL=0、`smoke_m4.py` 10/10 `M4 SMOKE PASSED` 与 20 步公网 UI 重放，记录见 [evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)，当天 E1–E11 故障复盘见 [M4-CLOUD-INCIDENT-REVIEW.md](M4-CLOUD-INCIDENT-REVIEW.md)。
 >
-> 关联文档：[M3 Runbook 与审批](M3-RUNBOOK-APPROVAL.md)、[M4 k3s 部署与运维手册](M4-K3S-INSTALL.md)、[M2 告警与状态机](M2-ALERT-ACTION.md)、[ROADMAP](ROADMAP.md)。
+> 关联文档：[M3 Runbook 与审批](M3-RUNBOOK-APPROVAL.md)、[M4 k3s 部署与运维手册](M4-K3S-INSTALL.md)、[M2 告警与状态机](M2-ALERT-ACTION.md)、[M4 云端验收记录](evidence/M4-cloud-acceptance.md)、[M4 上云故障复盘](M4-CLOUD-INCIDENT-REVIEW.md)、[ROADMAP](ROADMAP.md)。
 
 ---
 

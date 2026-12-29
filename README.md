@@ -3,7 +3,7 @@
 > **面向金融值班的可执行 Runbook 与应急审计平台**
 > 告警不是终点：从「告警 → 建单 → 定级 → 双人审批 → K8s/Nginx 止损 → 验证 → 证据链 → 回放复盘」，把值班处置变成可审计、可回滚、可演练的工程流程。
 
-当前状态（2026-12-25）：**M1「告警 → 事故 → 去重 → 审计链」、M1.5「单用户登录 + 界面重做」、M2「真实 Prometheus/Alertmanager 告警 + 值班状态机（ack/resolve）+ RabbitMQ 通知」与 M3「Runbook DSL + 多角色 RBAC + 四眼审批 + 交易时段冻结 + dry-run 处置计划」均已在阿里云主机完成验收**（记录见 [M1.5](docs/evidence/M1.5-cloud-acceptance.md)、[M2](docs/evidence/M2-cloud-acceptance.md)、[M3](docs/evidence/M3-cloud-acceptance.md)；步骤见 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md)、[docs/M2-ALERT-ACTION.md](docs/M2-ALERT-ACTION.md)、[docs/M3-RUNBOOK-APPROVAL.md](docs/M3-RUNBOOK-APPROVAL.md)）；云上 `main` 为 M3 验收版本 `931597f`。**M4「k3s 执行器 + K8s 回滚/Nginx 维护页 + 验证与失败自动回滚 + RBAC + 审计并发安全」已完成本地实现与验证**（`pytest` 129 passed、本地 14 张 `m4-*.png` 截图、`check_k8s.py` 459 项检查通过），**云上 k3s 部署验收待执行**，步骤见 [docs/M4-EXECUTOR.md](docs/M4-EXECUTOR.md) 第 12 节与 [docs/M4-K3S-INSTALL.md](docs/M4-K3S-INSTALL.md)；验收后补 `docs/evidence/M4-cloud-acceptance.md`。完整目标架构、M1–M6 里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)。
+当前状态（2026-12-28）：**M1「告警 → 事故 → 去重 → 审计链」、M1.5「单用户登录 + 界面重做」、M2「真实 Prometheus/Alertmanager 告警 + 值班状态机（ack/resolve）+ RabbitMQ 通知」、M3「Runbook DSL + 多角色 RBAC + 四眼审批 + 交易时段冻结 + dry-run 处置计划」与 M4「k3s 执行器 + K8s 回滚/Nginx 维护页 + 验证与失败自动回滚 + RBAC + 审计并发安全」均已在阿里云主机完成验收**（M4 云验收见 [docs/evidence/M4-cloud-acceptance.md](docs/evidence/M4-cloud-acceptance.md)，当天上云故障复盘见 [docs/M4-CLOUD-INCIDENT-REVIEW.md](docs/M4-CLOUD-INCIDENT-REVIEW.md)，其余见 [M1.5](docs/evidence/M1.5-cloud-acceptance.md)、[M2](docs/evidence/M2-cloud-acceptance.md)、[M3](docs/evidence/M3-cloud-acceptance.md)；步骤见 [docs/M1.5-AUTH-UI.md](docs/M1.5-AUTH-UI.md)、[docs/M2-ALERT-ACTION.md](docs/M2-ALERT-ACTION.md)、[docs/M3-RUNBOOK-APPROVAL.md](docs/M3-RUNBOOK-APPROVAL.md)、[docs/M4-EXECUTOR.md](docs/M4-EXECUTOR.md)、[docs/M4-K3S-INSTALL.md](docs/M4-K3S-INSTALL.md)）。云上 `main` 为 M4 验收版本 `109ac6b`（`smoke_m4.py` 10/10、`m4_k8s_prepare.sh` PASS=16 FAIL=0、20 张云端重放截图、审计链 entries=239）；`61adc18` 的登录页/文案更新尚未上云（见验收记录 §9）。**下一步 M5：事故回放与复盘导出**；完整目标架构、M1–M6 里程碑与验收标准见 [docs/ROADMAP.md](docs/ROADMAP.md)。
 
 ---
 
@@ -95,7 +95,7 @@ DutyFlow 把**验证结果当作发布与处置的闸门**，把**Runbook 当作
 - `scripts/seed_users.py`：创建/重置演示角色账号（`--demo` 默认复用 `deploy/demo_users.txt` 中已有密码，保持固定；文件不存在才随机生成；`--rotate` 才轮换；600 权限、已 gitignore）；`scripts/validate_runbooks.py`：校验预案并输出 `sha256`；`scripts/m3_prepare.sh`：云端迁移 + 复用/生成演示账号 + 拷回凭据文件（默认不轮换）；
 - `scripts/set_admin_password.py`：生成/重置管理员密码；`scripts/m2_prepare.sh`：从 `.env` 派生 Alertmanager token 文件；`scripts/migrate.py`：迁移记账（001–004）；`scripts/m2_trigger_latency.py`：注入延迟并压测 `/quote`；`scripts/send_test_alert.sh`：手工模拟告警；
 - `scripts/m4_k3s_install.sh`：Rocky 9 上安装固定版本 k3s（`--disable traefik`、镜像加速、`--dry-run`）；`scripts/m4_k8s_prepare.sh`：构建/导入镜像、生成 Secret `dutyflow-runtime`、apply `deploy/k8s`、rollout、10 条 can-i 与连通性自检；`scripts/validate_runbooks.py` 覆盖 4 个预案；
-- 自动化测试：`pytest` 129 passed（M1/M1.5 15 + M2 24 + M3 12（含演示凭据固定性 3）+ M4 78（审计并发 6 + 执行器/DSL 60 + 引擎/并发/页面 12））。
+- 自动化测试：`pytest` 141 passed（M1 6 + M1.5 9 + M2 24 + M3 13（含演示凭据固定性 3）+ M4 89（审计并发 6 + 执行器/DSL 65 + 引擎/并发/页面 18））。
 
 > 尚未实现（按路线图推进）：事故回放与复盘导出（M5）、Grafana/Loki 与真实 IM 通知（M6 可选）。M4 已落地 k3s 执行面（`market-query-svc`、`market-entry`、`executor`）；控制面（FastAPI/控制台）、数据面（MySQL/Redis/RabbitMQ）与 Prometheus/Alertmanager 仍在 Compose（见 4.1/4.2）。
 
@@ -158,7 +158,7 @@ Compose 仍为 9 个服务（mysql/redis/rabbitmq/app/nginx/notifier/prometheus/
 | **Redis 7** | 多角色会话（`dutyflow:session:<sid>`）、告警去重（SET NX EX）、执行器运行锁（`dutyflow:executor:lock:<run_id>`）、后续限流 | 已用于去重 + 会话（M3）+ 运行锁（M4，`LOCK_BACKEND=redis`） | M6 可选限流 |
 | **RabbitMQ** | 事件总线：事故事件、通知、异步消费者；比 Kafka 更省资源，适合 4C8G | **M2 已接主链路**（`dutyflow.events` + notifier）；M3/M4 的计划/审批/执行事件只进时间线与审计，未发 MQ | M5 可选复用事件流 |
 | **Docker / Compose** | 构建镜像、控制面/数据面/观测一键部署；执行面镜像经 `docker save → k3s ctr images import` 导入 k3s | Compose 8+1 服务（含 M2 回归用 Compose `market-query-svc`）+ k3s 3 工作负载；M4 新增 `DUTYFLOW_DATA_BIND` 绑定私网 | M6 作品包固化 |
-| **Kubernetes** | 执行面：`market-query-svc`、`market-entry`、`executor`；ServiceAccount + RBAC 限定执行器只能操作指定资源；rollout undo / 维护页真实止损 | **M4 已接入**（云上单节点 k3s，验收待执行；本地 3 节点 kubeadm 未用于本轮验收） | M5/M6 保持 |
+| **Kubernetes** | 执行面：`market-query-svc`、`market-entry`、`executor`；ServiceAccount + RBAC 限定执行器只能操作指定资源；rollout undo / 维护页真实止损 | **M4 已接入并完成云端验收**（2026-12-28，云上单节点 k3s v1.37.4+k3s1；本地 3 节点 kubeadm 未用于本轮验收） | M5/M6 保持 |
 | **Prometheus + Alertmanager** | 采集 Compose 与 K8s 两处指标、触发/恢复 `HighLatency` 告警并回调 DutyFlow；按 `release` 分组 | **M2 已接入**；**M4 扩展** job `market-query-k8s`（`10.0.2.1:30002`）、`release` 标签聚合、`group_by` 加 `release` | M6 可选加 Grafana |
 | **market-query-svc** | 合成行情演示服务：`/quote`、`/admin/latency`、`/metrics`、`/healthz`；`APP_VERSION` 作 `release` 标签、`DEFAULT_LATENCY_MS` 可配；K8s 内可切版本/延迟 | M2 Compose（127.0.0.1:9102，回归用）；**M4 k3s Deployment** + NodePort 30002（仅内网/本机） | 被测服务 |
 | **notifier** | 独立消费者：消费 `notifications` 队列，幂等落库并打印模拟值班群消息 | **M2 已接入**；M3/M4 计划/执行事件暂未发 MQ | M6 可接真实 IM webhook |
@@ -302,6 +302,7 @@ $env:DUTYFLOW_ADMIN_PASSWORD='<你刚设置的登录密码>'
 ```powershell
 .\.venv\Scripts\python.exe -m pytest -q
 # 2026-12-25：129 passed, 1 warning（StarletteDeprecationWarning: httpx → httpx2，可忽略）
+# 2026-12-28：141 passed, 1 warning（含上云后加固：plan API 空 body、worker 读事务、K8s 序列化与错误详情）
 ```
 
 测试环境：SQLite 临时库 + 内存去重/会话/事件总线 + 测试 token；覆盖建单/去重、webhook 401、resolved-only 忽略、不同告警组建两单、审计篡改检测、health/ready、登录/登出、匿名拦截与 401、`next` 站内校验、旧 Cookie 重放、登录登出审计、404 页、安全头与 CSP、静态资源缓存，M2 的状态机（ack/resolve/409/隐式确认/备注/actor 不可伪造/审计/事件）、告警恢复（更新告警、事件、审计、不自动关单、幂等）、通知消费幂等与坏消息处理、事件发布失败不影响业务、迁移脚本、演示服务接口与延迟注入，以及 M3 的 Runbook DSL 校验（非法动作/越界参数/必填验证与回滚/步骤 id 唯一）、冻结窗口（交易时段边界/周末/覆盖优先级）、计划生成与前置条件、四眼审批（自审禁止/重复投票/驳回/过期/break-glass）、角色 API 边界（403/409）、计划详情页与审批队列页面、审计与时间线事件，演示凭据固定性（`--demo` 复用不轮换 / 自定义文件 / `--rotate` / 短密码拒绝），以及 M4 的执行器/回滚/并发：审计 20 线程并发、删尾与状态行不一致、payload 篡改；`http.check` 重试与耗时阈值、动作白名单；K8s fake 的 revision 选择/回滚 patch/越界；Nginx 维护页渲染/patch 与 reloader 同步；engine 成功 / 验证失败自动回滚 / 回滚也失败 / 无回滚 failed / 步骤失败跳过；worker 并发只成功一次、孤儿回收、请求过期；审批与执行请求并发（行锁）；计划页 `data-watch-url` 自动刷新与终态移除；审批队列统计与历史。
@@ -411,8 +412,8 @@ dutyflow/
 │   └── k8s/                  # 00-namespace / 10-rbac / 20-market-entry / 30-market-query-svc / 40-executor
 ├── sql/                      # 001_init.sql / 002_m2_notifications.sql / 003_m3_runbooks.sql / 004_m4_executor.sql
 ├── scripts/                  # smoke_m1..m4.py / migrate.py / m2_prepare.sh / m3_prepare.sh / m4_k3s_install.sh / m4_k8s_prepare.sh / m2_trigger_latency.py / set_admin_password.py / seed_users.py / validate_runbooks.py / send_test_alert.sh / init_db.py
-├── tests/                    # pytest 测试（129 例）
-├── docs/                     # DAY1 / ROADMAP / TECH-STACK / M1.5-AUTH-UI / M2-ALERT-ACTION / M3-RUNBOOK-APPROVAL / M4-EXECUTOR / M4-K3S-INSTALL / 证据目录
+├── tests/                    # pytest 测试（141 例）
+├── docs/                     # DAY1 / ROADMAP / TECH-STACK / M1.5-AUTH-UI / M2-ALERT-ACTION / M3-RUNBOOK-APPROVAL / M4-EXECUTOR / M4-K3S-INSTALL / M4-CLOUD-INCIDENT-REVIEW / 证据目录
 ├── docker-compose.yml        # Compose 控制面：9 服务（app/nginx/notifier/数据面/Prometheus/Alertmanager/演示服务）
 ├── Dockerfile
 └── requirements*.txt
@@ -427,6 +428,8 @@ dutyflow/
 - [docs/M3-RUNBOOK-APPROVAL.md](docs/M3-RUNBOOK-APPROVAL.md)：多角色 RBAC、Runbook DSL 与动作白名单、处置计划状态机、四眼审批、交易时段冻结与 break-glass、数据模型、页面、本地验证、云主机部署验收、排障与已知限制；
 - [docs/M4-EXECUTOR.md](docs/M4-EXECUTOR.md)：M4 执行器——混合部署架构、DSL 扩展、异步执行状态机、动作后端与 RBAC、验证失败自动回滚、release 告警、并发与审计链完整性、数据模型、本地验证、云端部署验收与回滚；
 - [docs/M4-K3S-INSTALL.md](docs/M4-K3S-INSTALL.md)：云上单节点 k3s 安装、安全组、镜像导入、`m4_k8s_prepare.sh`、排障与卸载；
+- [docs/M4-CLOUD-INCIDENT-REVIEW.md](docs/M4-CLOUD-INCIDENT-REVIEW.md)：2026-12-28 M4 上云故障复盘——E1–E11（现象 / 根因 / 修复 / 验证 / 教训）与「如果重来一次」检查清单；
+- [docs/evidence/M4-cloud-acceptance.md](docs/evidence/M4-cloud-acceptance.md)：M4 云端验收记录——k3s 执行面、`smoke_m4.py` 10/10、20 张公网重放截图、公网复核、最终状态与遗留；
 - [docs/TECH-STACK.md](docs/TECH-STACK.md)：技术栈全景——框架/库/平台/自研四层、9 个容器逐层讲清、登录/告警/Runbook 三条链路串讲、面试问法与学习顺序；
 - [docs/ROADMAP.md](docs/ROADMAP.md)：完整目标架构、M1–M6 阶段拆分、验收、风险、技能与展示方式；
 - [docs/evidence/](docs/evidence/)：截图、验收输出等证据（M1 起逐步积累）。
@@ -439,7 +442,7 @@ dutyflow/
 | M1.5 | 12/23 | 单用户登录 + Redis 会话 + 登录/登出审计 + 值班台界面重做（已完成云端验收） | 未登录被拦；登录后可用；旧 Cookie 重放失效；`smoke_m1.py` 10 步通过；15 个测试通过 |
 | M2 | 12/23–12/24 | 真实 Alertmanager + 演示服务 + ack/resolve + MQ 通知（已完成云端验收） | 真实告警自动建单；状态流转；告警恢复不自动关单；重复通知只落一条；`smoke_m2.py` 12/12 通过；39 个测试通过 |
 | M3 | 12/24–12/25 | Runbook DSL + dry-run + 多角色 RBAC + 四眼审批 + 交易时段冻结（已完成云端验收） | 无审批不能执行；自审批被拒；冻结时段被拒；全程审计；`smoke_m3.py` 14/14；51 个测试通过；云上 12 张截图与审计链 entries=115 |
-| M4 | 12/25–1/5 | K8s/Nginx 真实执行器 + RBAC + 回滚 + 审计并发安全（本地已完成，云上待验收） | 真实告警→计划→双人审批→执行器回滚/维护页→验证回写；失败自动回滚；并发只执行一次；`smoke_m4.py` 10 步；129 个测试通过 |
+| M4 | 12/25–12/28 | K8s/Nginx 真实执行器 + RBAC + 回滚 + 审计并发安全（已完成云端验收） | 真实告警→计划→双人审批→执行器回滚/维护页→验证回写；失败自动回滚；并发只执行一次；`smoke_m4.py` 10/10；141 个测试通过；云上 20 张重放截图、audit entries=239；见 [M4 验收](docs/evidence/M4-cloud-acceptance.md) |
 | M5 | 1/11–1/25 | 事故回放 + 复盘生成 + 证据导出 | 从事件/审计还原时间线；导出复盘包；篡改可发现 |
 | 缓冲 | 2/8–2/14 | 春节缓冲/收尾 | 只修不扩 |
 | M6 | 2/15–2/20 | 云上最终部署、监控、演示视频、简历与面试 | 公网可演示；5–8 分钟视频；README/简历定稿 |
@@ -458,4 +461,4 @@ dutyflow/
 - 告警恢复不自动关单（有意设计），事故 resolved 后不可重开；无「误报/忽略」分支；
 - 未做 Grafana/Loki 看板与日志聚合、未做事故回放与复盘导出（M5/M6）；本地 3 节点 kubeadm 集群未用于本次验收（M4 按云上单节点 k3s 主路线完成，kubeadm 仅保留为练习）；
 - 无域名/HTTPS，先用 `http://<公网IP>:8080`（`COOKIE_SECURE=false`，上 HTTPS 后改 `true`）；
-- Docker Compose 已在云主机实际运行并通过 M1、M1.5、M2、M3 验收（M1.5 于 2026-12-23 更新到 `be53fa0`，见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)；M2 于 2026-12-24 更新到 `442ba72`，见 [docs/evidence/M2-cloud-acceptance.md](docs/evidence/M2-cloud-acceptance.md)；M3 于 2026-12-25 更新到 `931597f`：9 服务、迁移 001–003、多角色审批/冻结/执行请求经用户人工验收与助手 12 步自动化重放通过，12 张云截图见 `docs/evidence/ui/cloud-m3/`，记录见 [docs/evidence/M3-cloud-acceptance.md](docs/evidence/M3-cloud-acceptance.md)）；**M4 目前完成了代码、129 个测试、本地页面截图与云端部署脚本，云上 k3s 安装、`smoke_m4.py` 与截图验收待进行**（云上仍为 M3 的 `931597f` + Compose 9 服务），验收记录将写入 `docs/evidence/M4-cloud-acceptance.md`。
+- Docker Compose 已在云主机实际运行并通过 M1、M1.5、M2、M3 验收（M1.5 于 2026-12-23 更新到 `be53fa0`，见 [docs/evidence/M1.5-cloud-acceptance.md](docs/evidence/M1.5-cloud-acceptance.md)；M2 于 2026-12-24 更新到 `442ba72`，见 [docs/evidence/M2-cloud-acceptance.md](docs/evidence/M2-cloud-acceptance.md)；M3 于 2026-12-25 更新到 `931597f`：9 服务、迁移 001–003、多角色审批/冻结/执行请求经用户人工验收与助手 12 步自动化重放通过，12 张云截图见 `docs/evidence/ui/cloud-m3/`，记录见 [docs/evidence/M3-cloud-acceptance.md](docs/evidence/M3-cloud-acceptance.md)）；**M4 于 2026-12-28 在云上完成升级与验收**（云上 `109ac6b`：Compose 9 服务 + 单节点 k3s 执行面（`executor`、`market-entry`、`market-query-svc`）；`m4_k8s_prepare.sh` PASS=16 FAIL=0、`smoke_m4.py` 10/10 `M4 SMOKE PASSED`、用户实操与助手无头 Edge 20 步公网重放通过，20 张云截图见 `docs/evidence/ui/cloud-m4/`，记录见 [docs/evidence/M4-cloud-acceptance.md](docs/evidence/M4-cloud-acceptance.md)；当天 E1–E11 故障与修复见 [docs/M4-CLOUD-INCIDENT-REVIEW.md](docs/M4-CLOUD-INCIDENT-REVIEW.md)；`61adc18` 的登录页/文案更新待重建 app 后上云）。

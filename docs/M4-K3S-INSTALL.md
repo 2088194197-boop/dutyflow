@@ -1,6 +1,6 @@
 # M4：k3s 部署与运维手册（K8s 部署包）
 
-> 状态：部署包已完成并通过离线校验（YAML/脚本/文档）；云上执行待 Lead 安排。
+> 状态：部署包已完成并通过离线校验；云上实际部署与验收于 2026-12-28 完成（云上 `109ac6b`，`m4_k8s_prepare.sh` PASS=16 FAIL=0、`smoke_m4.py` 10/10），记录见 [evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)，当天 E1–E11 故障复盘见 [M4-CLOUD-INCIDENT-REVIEW.md](M4-CLOUD-INCIDENT-REVIEW.md)。
 > 适用范围：阿里云 ECS（Rocky Linux 9.8，4 vCPU / 8 GiB / 60 GiB，公网 `47.106.37.90`，私网 `10.0.2.1`，root SSH，代码在 `/opt/dutyflow`）。
 > 关联文档：[M3 Runbook 与四眼审批](M3-RUNBOOK-APPROVAL.md) · [M2 告警与状态机](M2-ALERT-ACTION.md) · [路线图](ROADMAP.md)
 
@@ -96,7 +96,7 @@ M4 把 M3 的「审批通过 → 执行」链路落到真实基础设施上：**
 | `.env` | 含 `MYSQL_PASSWORD`（与 Compose mysql 一致）与 `DUTYFLOW_DATA_BIND=10.0.2.1` | `grep -c '^DUTYFLOW_DATA_BIND=10.0.2.1$' .env`（**不要打印 `.env` 内容**） |
 | Compose 数据面 | mysql 绑定 `10.0.2.1:3306`、redis 绑定 `10.0.2.1:6379` | `ss -lntp | grep -E ':3306|:6379'` → 应显示 `10.0.2.1` |
 | 现有栈 | 9 个 Compose 服务运行正常 | `docker compose ps` |
-| 安全组 | 已放行 22、8080；**待加 30080**；**不要放行 30002** | 阿里云控制台 → ECS → 安全组 → 入方向 |
+| 安全组 | 已放行 22、8080、**30080**（2026-12-28 验收时已加，0.0.0.0/0）；**不要放行 30002/3306/6379/6443** | 阿里云控制台 → ECS → 安全组 → 入方向 |
 
 ### 3.2 部署前必须由 Lead 完成的两处改动
 
