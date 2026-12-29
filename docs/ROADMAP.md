@@ -223,11 +223,11 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 
 ### M5｜事故回放、复盘生成与证据导出（1/11–1/25，约 24h）
 
-**状态（2026-12-29）：本地完成，云上待验收。**
+**状态（2026-12-29）：已完成云端验收。**
 
 - 已落地：回放五层时间线（事件/审批/执行/治理/审计，UTC + CST 双时区，只读不重新执行）、纯前端播放器（上一步/播放/下一步/显示全部/层过滤/键盘/点击跳转/无 JS 降级）、复盘台账 `/replay`、人工复盘 5 字段（缺失标「待补充」不编造；仅 requester/admin 可写；写 `postmortem.updated` 审计、无变化不写）、Markdown 8 节、证据包 7 文件 + `manifest.json`（逐文件 SHA-256、`bundle_sha256`、`manifest_sha256`、`audit_valid_at_export`、`broken_at`）、导出时重校验整链 + 导出记录 + `evidence.exported` 审计、篡改后 `invalid+broken_at`、状态行缺失 `audit_append_skipped`；新增 `app/services/{replay,postmortem,evidence}.py`、`app/api/replay.py`、`app/timeutil.py`、`sql/005`（`incident_postmortems`、`evidence_exports`）、`templates/{replay,replay_index}.html`、`scripts/smoke_m5.py`、`tests/test_m5_replay.py`；
-- 验证：`pytest` **154 passed**（M5 13 例）；本地 `smoke_m5.py` 10/10（`M5 SMOKE PASSED`，两轮：incident #1 成功链路 + 自动挑选 #3 failed 链路）；11 张 `docs/evidence/ui/m5-*.png`（台账、回放 step / audit 层、复盘、证据包、只读复盘、移动端）审阅通过；文档 [M5-REPLAY-POSTMORTEM.md](M5-REPLAY-POSTMORTEM.md)；
-- 未做：云上部署与验收（云上仍为 M4 版本 `109ac6b`；升级命令见 README 5.1 与 M5 文档第 11 节）；M5 不改 k3s 清单、无新服务/端口/环境变量；
+- 验证：`pytest` **154 passed**（M5 13 例）；本地 `smoke_m5.py` 10/10（`M5 SMOKE PASSED`，两轮：incident #1 成功链路 + 自动挑选 #3 failed 链路）；11 张 `docs/evidence/ui/m5-*.png`（台账、回放 step / audit 层、复盘、证据包、只读复盘、移动端）审阅通过；文档 [M5-REPLAY-POSTMORTEM.md](M5-REPLAY-POSTMORTEM.md)；**2026-12-29 云上验收**：云上 `a3e0865`（仅重建 `app` + 重启 `nginx` + 迁移 005；升级前备份 `/opt/dutyflow-backup/dutyflow-m4-20261229-1000.sql`）；`smoke_m5.py` 10/10 `M5 SMOKE PASSED`（事故 14；回放 90 = 叙事 59 + 审计 31；复盘补齐；JSON `EV-20261229-EAB34A` / ZIP `EV-20261229-4DF870`；audit entries=247）；助手无头 Edge 13 步公网重放通过（含一次真实复盘编辑，`postmortem.updated` +1，审计 259→260、本事故 34→35；复核 entries=264、整链 valid），13 张截图与 `capture-report.json` 存 `docs/evidence/ui/cloud-m5/`；记录见 [evidence/M5-cloud-acceptance.md](evidence/M5-cloud-acceptance.md)；
+- 未做/遗留：`M5-*` 5 个云端主机证据（smoke、compose ps、app 日志、healthz/readyz）已采集于云上，待 scp 回传本地归档（回传后补入验收记录 §6.1）；M5 不改 k3s 清单、无新服务/端口/环境变量；无改动保存复盘的 notice 文案（仍写「追加 postmortem.updated 审计」）为已知小项；
 - 砍单未触发：动画播放、ZIP、回放 API/Markdown/证据校验均保留；
 
 **目标**：把「事故过程」变成可重看、可导出、可校验的证据资产；这是面试展示的收尾高光。
@@ -280,11 +280,11 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 | 证据 | 内容 | 阶段 |
 | --- | --- | --- |
 | 架构图 | M1 Compose 与 M4 K8s 各一张 | M1/M4 |
-| 截图 | 登录页、事故台、事故详情、404、移动端（M1.5 已存 `docs/evidence/ui/`）；M2 处置态已存 `docs/evidence/ui/m2-*.png`；M3 预案库/计划详情/审批队列已存 `docs/evidence/ui/m3-*.png`；云端 M3 12 张验收截图与 `capture-report.json` 已存 `docs/evidence/ui/cloud-m3/`；**M4 执行页（已完成/已自动回滚止损/执行失败/待执行/已通过但冻结/待审批）、审批队列（审批人/管理员/移动端）、控制台、预案库、事故详情、移动端共 14 张已存 `docs/evidence/ui/m4-*.png`**；云端 M4 20 张验收截图与 `capture-report.json` 已存 `docs/evidence/ui/cloud-m4/`；**M5 回放台账、回放逐步/审计层、复盘、证据包、只读复盘与移动端共 11 张已存 `docs/evidence/ui/m5-*.png`**；Grafana（可选） | M1–M6 |
+| 截图 | 登录页、事故台、事故详情、404、移动端（M1.5 已存 `docs/evidence/ui/`）；M2 处置态已存 `docs/evidence/ui/m2-*.png`；M3 预案库/计划详情/审批队列已存 `docs/evidence/ui/m3-*.png`；云端 M3 12 张验收截图与 `capture-report.json` 已存 `docs/evidence/ui/cloud-m3/`；**M4 执行页（已完成/已自动回滚止损/执行失败/待执行/已通过但冻结/待审批）、审批队列（审批人/管理员/移动端）、控制台、预案库、事故详情、移动端共 14 张已存 `docs/evidence/ui/m4-*.png`**；云端 M4 20 张验收截图与 `capture-report.json` 已存 `docs/evidence/ui/cloud-m4/`；**M5 回放台账、回放逐步/审计层、复盘、证据包、只读复盘与移动端共 11 张已存 `docs/evidence/ui/m5-*.png`**；云端 M5 13 张验收截图与 `capture-report.json` 已存 `docs/evidence/ui/cloud-m5/`；Grafana（可选） | M1–M6 |
 | 终端输出 | `smoke_m1.py`、`pytest`、`docker compose ps`、`kubectl get pods`、`audit/verify` | 各阶段 |
 | 录屏 | 5–8 分钟完整演示 | M6 |
-| 复盘样例 | 一次演练事故的 Markdown/JSON 证据包（**已产出**：`GET /postmortem.md` + 证据包 JSON/ZIP，manifest 与哈希校验见 [M5-REPLAY-POSTMORTEM.md](M5-REPLAY-POSTMORTEM.md) 第 5 节；M6 归档终选样例） | M5/M6 |
-| 文档 | README、ROADMAP、DAY1、TECH-STACK、M1.5-AUTH-UI、M2-ALERT-ACTION、M3-RUNBOOK-APPROVAL、M4-EXECUTOR、M4-K3S-INSTALL、M4-CLOUD-INCIDENT-REVIEW、M4 云端验收记录、M5-REPLAY-POSTMORTEM、POSTMORTEM_SAMPLE | 全程 |
+| 复盘样例 | 一次演练事故的 Markdown/JSON 证据包（**已产出**：`GET /postmortem.md` + 证据包 JSON/ZIP，manifest 与哈希校验见 [M5-REPLAY-POSTMORTEM.md](M5-REPLAY-POSTMORTEM.md) 第 5 节；云端样例为事故 14 `INC-20261228-8FD3C6`：`EV-20261229-EAB34A` JSON / `EV-20261229-4DF870` ZIP，复盘已完成；M6 归档终选样例） | M5/M6 |
+| 文档 | README、ROADMAP、DAY1、TECH-STACK、M1.5-AUTH-UI、M2-ALERT-ACTION、M3-RUNBOOK-APPROVAL、M4-EXECUTOR、M4-K3S-INSTALL、M4-CLOUD-INCIDENT-REVIEW、M4 云端验收记录、M5-REPLAY-POSTMORTEM、M5 云端验收记录、POSTMORTEM_SAMPLE | 全程 |
 | 简历 | 3–4 条 bullet + 项目一页纸 | M6 |
 
 ## 6. 主要难点与风险
@@ -395,5 +395,5 @@ DSL 只支持**白名单动作**；解析后生成 `plan` 给审批人预览，�
 8. ~~M4 本地实现与验证~~ **已完成（2026-12-25）**：执行器（`app/executors/`：engine/worker/k8s/nginx/nginx_reloader/httpcheck/locks）、4 个预案（新增 `close-maintenance-page`）、K8s manifests 与 RBAC、`sql/004`、`audit_chain_state` 并发审计、`http.check` 门槛/重试、失败自动回滚演练；`pytest` 129 passed（上云加固后 **141 passed**）、`smoke_m4.py`（10 步）、14 张 `m4-*.png` 审阅通过；文档 `docs/M4-EXECUTOR.md`、`docs/M4-K3S-INSTALL.md`；
 9. ~~M4 云上部署与验收~~ **已完成（2026-12-28）**：云上 `109ac6b`（Compose 9 服务 + 单节点 k3s v1.37.4+k3s1 执行面）；`m4_k8s_prepare.sh` PASS=16 FAIL=0、`smoke_m4.py` 10/10 `M4 SMOKE PASSED`（run=20261228070430，真实事故 id=12 回滚成功、自动回滚 + 503 维护页、close-maintenance 恢复 200、RBAC 8 项、audit entries=203）；用户实操与助手无头 Edge 20 步公网重放（run 12/13 打开/关闭维护页，503→200）通过并留存 20 张截图 `docs/evidence/ui/cloud-m4/` + `capture-report.json`；最终审计链 entries=239、公网复核 8080 匿名 303/401、30080 200 JSON、30002/3306/6379/6443 不可达；`M4-*` 证据 11 个文件已回传；记录见 [evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)，当天 E1–E11 见 [M4-CLOUD-INCIDENT-REVIEW.md](M4-CLOUD-INCIDENT-REVIEW.md)；`61adc18` 登录页/文案待重建 app 后上云；
 10. ~~M5 本地实现与验证~~ **已完成（2026-12-29）**：回放五层时间线 + 双时区 + 播放器、复盘台账、人工复盘 5 字段与「待补充」、Markdown 8 节、证据包 7 文件 + manifest 哈希 + 导出时整链校验/篡改检测/状态行缺失、`/replay` 与回放页、迁移 005、`tests/test_m5_replay.py` 13 例、`scripts/smoke_m5.py` 10 步；`pytest` **154 passed**，本地 `smoke_m5.py` 10/10 `M5 SMOKE PASSED`，11 张 `docs/evidence/ui/m5-*.png` 审阅通过；文档 [M5-REPLAY-POSTMORTEM.md](M5-REPLAY-POSTMORTEM.md)；
-11. **M5 云上部署与验收（下一步）**：按 [M5-REPLAY-POSTMORTEM.md](M5-REPLAY-POSTMORTEM.md) 第 11 节与 README 5.1「从 M4 升级到 M5」执行：备份 MySQL → 同步代码 → 仅重建 `app` + 重启 `nginx` → `migrate.py`（005）→ `python3 scripts/smoke_m5.py`（期望 `M5 SMOKE PASSED`）→ 人工验收 6 条（回放页、/replay 台账、复盘保存、导出 ZIP/JSON、只读账号、登录页 M5 文案）→ 归档 `M5-*` 证据 + 云端截图（`docs/evidence/ui/cloud-m5/`）→ 写 `docs/evidence/M5-cloud-acceptance.md` → README/ROADMAP 收尾；不跑 `smoke_m3.py`/`smoke_m4.py`；
-12. **M6（再下一步）**：云上最终形态与演示数据重置脚本、Prometheus 指标补强 / Grafana（可选）/ Loki（可选）、安全收尾（SQS/HTTP 收紧、登录限流、备份演练）、演示视频 5–8 分钟、简历/一页纸/作品包。
+11. ~~M5 云上部署与验收~~ **已完成（2026-12-29）**：云上 `a3e0865`（M4 备份 `/opt/dutyflow-backup/dutyflow-m4-20261229-1000.sql` → 同步代码 → 仅重建 `app` + 重启 `nginx` → 迁移 005）；`smoke_m5.py` 10/10 `M5 SMOKE PASSED`（事故 14；回放 90 = 59 + 31；补齐复盘；JSON `EV-20261229-EAB34A` / ZIP `EV-20261229-4DF870`；audit entries=247）；助手无头 Edge 13 步公网重放通过并留存 13 张截图 `docs/evidence/ui/cloud-m5/` + `capture-report.json`（含一次真实复盘编辑，`postmortem.updated` +1，审计 259→260、本事故 34→35；复核 entries=264、整链 valid）；公网复核 8080 匿名 303/401、30080 200 JSON `v1-good`、30002/3306/6379/6443 无应用层响应；记录见 [evidence/M5-cloud-acceptance.md](evidence/M5-cloud-acceptance.md)；`M5-*` 5 个主机证据待 scp 回传归档；
+12. **M6（下一步）**：云上最终形态与演示数据重置脚本、Prometheus 指标补强 / Grafana（可选）/ Loki（可选）、安全收尾（SQS/HTTP 收紧、登录限流、备份演练）、演示视频 5–8 分钟、简历/一页纸/作品包。

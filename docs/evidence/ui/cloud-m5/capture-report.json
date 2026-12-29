@@ -1,0 +1,583 @@
+{
+  "shots": [
+    {
+      "name": "cloud-m5-01-login.png",
+      "bytes": 525109,
+      "width": 1440,
+      "height": 1000
+    },
+    {
+      "name": "cloud-m5-02-console.png",
+      "bytes": 485927,
+      "width": 1440,
+      "height": 1724
+    },
+    {
+      "name": "cloud-m5-03-replay-index.png",
+      "bytes": 475310,
+      "width": 1440,
+      "height": 1892
+    },
+    {
+      "name": "cloud-m5-04-incident-detail.png",
+      "bytes": 1181313,
+      "width": 1440,
+      "height": 5591
+    },
+    {
+      "name": "cloud-m5-05-replay-step.png",
+      "bytes": 809078,
+      "width": 1440,
+      "height": 3284
+    },
+    {
+      "name": "cloud-m5-06-replay-audit-layer.png",
+      "bytes": 1131037,
+      "width": 1440,
+      "height": 6491
+    },
+    {
+      "name": "cloud-m5-07-postmortem.png",
+      "bytes": 224219,
+      "width": 1136,
+      "height": 1320,
+      "mode": "element",
+      "selector": "#postmortem"
+    },
+    {
+      "name": "cloud-m5-08-evidence.png",
+      "bytes": 125788,
+      "width": 1136,
+      "height": 645,
+      "mode": "element",
+      "selector": "#evidence"
+    },
+    {
+      "name": "cloud-m5-09-postmortem-saved.png",
+      "bytes": 356273,
+      "mode": "viewport"
+    },
+    {
+      "name": "cloud-m5-10-postmortem-readonly.png",
+      "bytes": 230571,
+      "width": 1136,
+      "height": 1320,
+      "mode": "element",
+      "selector": "#postmortem"
+    },
+    {
+      "name": "cloud-m5-11-replay-index-mobile.png",
+      "bytes": 866840,
+      "width": 390,
+      "height": 4612
+    },
+    {
+      "name": "cloud-m5-12-replay-mobile.png",
+      "bytes": 238664,
+      "mode": "viewport"
+    },
+    {
+      "name": "cloud-m5-13-evidence-mobile.png",
+      "bytes": 259123,
+      "width": 362,
+      "height": 1182,
+      "mode": "element",
+      "selector": "#evidence"
+    }
+  ],
+  "steps": {
+    "login": {
+      "title": "值班控制台登录 · DutyFlow",
+      "css": "http://47.106.37.90:8080/static/app.css?v=10",
+      "proofRows": 5,
+      "artTag": "M5",
+      "sub": "输入控制台账号，继续处理事故、审批放行与复盘取证。",
+      "foot": "DutyFlow M5 · 回放 · 复盘 · 证据包 2026 · UTC",
+      "scrollW": 1440,
+      "clientW": 1440
+    },
+    "login_admin": "ok",
+    "console": {
+      "stats": [
+        "14",
+        "11",
+        "1",
+        "2"
+      ],
+      "rows": 14,
+      "nav": [
+        "值班台",
+        "处置预案",
+        "审批队列",
+        "回放与复盘",
+        "审计链"
+      ],
+      "activeNav": "值班台",
+      "mobileNav": [
+        "值班台",
+        "处置预案",
+        "审批队列",
+        "回放与复盘",
+        "审计链"
+      ],
+      "freezeChip": "交易时段冻结中"
+    },
+    "replayIndex": {
+      "title": "复盘台账",
+      "stats": [
+        "14",
+        "13",
+        "1",
+        "2"
+      ],
+      "rows": 14,
+      "pmCells": [
+        "已完成",
+        "未填写",
+        "未填写",
+        "未填写",
+        "未填写",
+        "未填写",
+        "未填写",
+        "未填写",
+        "未填写",
+        "未填写",
+        "未填写",
+        "未填写",
+        "未填写",
+        "未填写"
+      ],
+      "exportCells": [
+        "EV-20261229-4DF870 12-29 02:15 UTC · 共 2 次",
+        "未导出",
+        "未导出",
+        "未导出",
+        "未导出",
+        "未导出",
+        "未导出",
+        "未导出",
+        "未导出",
+        "未导出",
+        "未导出",
+        "未导出",
+        "未导出",
+        "未导出"
+      ],
+      "navActive": "回放与复盘",
+      "activeNav": "回放与复盘",
+      "scrollW": 1440,
+      "clientW": 1440
+    },
+    "incident": {
+      "title": "market-query-svc: 行情查询接口 P99 延迟超过 800ms",
+      "replayLink": true,
+      "detailActions": [
+        "回放与复盘",
+        "刷新本页",
+        "原始 JSON"
+      ]
+    },
+    "replayAll": {
+      "total": 96,
+      "visible": 62,
+      "visibleLayers": [
+        "event",
+        "approval",
+        "execution",
+        "governance"
+      ],
+      "pos": "62",
+      "denom": "62",
+      "currentTitle": null,
+      "past": 0,
+      "chips": [
+        {
+          "key": "all",
+          "label": "全部",
+          "count": "62",
+          "active": true
+        },
+        {
+          "key": "event",
+          "label": "事件",
+          "count": "3",
+          "active": false
+        },
+        {
+          "key": "approval",
+          "label": "审批",
+          "count": "20",
+          "active": false
+        },
+        {
+          "key": "execution",
+          "label": "执行",
+          "count": "35",
+          "active": false
+        },
+        {
+          "key": "governance",
+          "label": "治理",
+          "count": "4",
+          "active": false
+        },
+        {
+          "key": "audit",
+          "label": "审计",
+          "count": "34",
+          "active": false
+        }
+      ],
+      "note": "「全部」显示事件、审批、执行与治理层（62 条）；审计层（34 条）单独查看，避免哈希明细淹没处置叙事。",
+      "foot": "回放到此结束 · 共 96 条记录（含审计层）",
+      "prevDisabled": false,
+      "nextDisabled": false,
+      "allDisabled": true
+    },
+    "replayHead": {
+      "title": "market-query-svc: 行情查询接口 P99 延迟超过 800ms",
+      "disclaimer": "回放是记录重放，不是重新执行。 页面只读取已落库的事件、审批、执行步骤、治理与审计记录，不会触发任何 K8s / Nginx 动作；需要再次处置，请回到事故档案发起新的计划。 READ-ONLY REPLAY",
+      "watchUrl": ""
+    },
+    "clickedIndex": 4,
+    "replayStep": {
+      "total": 96,
+      "visible": 4,
+      "visibleLayers": [
+        "event",
+        "approval"
+      ],
+      "pos": "4",
+      "denom": "62",
+      "currentTitle": "提交四眼审批",
+      "past": 3,
+      "chips": [
+        {
+          "key": "all",
+          "label": "全部",
+          "count": "62",
+          "active": true
+        },
+        {
+          "key": "event",
+          "label": "事件",
+          "count": "3",
+          "active": false
+        },
+        {
+          "key": "approval",
+          "label": "审批",
+          "count": "20",
+          "active": false
+        },
+        {
+          "key": "execution",
+          "label": "执行",
+          "count": "35",
+          "active": false
+        },
+        {
+          "key": "governance",
+          "label": "治理",
+          "count": "4",
+          "active": false
+        },
+        {
+          "key": "audit",
+          "label": "审计",
+          "count": "34",
+          "active": false
+        }
+      ],
+      "note": "「全部」显示事件、审批、执行与治理层（62 条）；审计层（34 条）单独查看，避免哈希明细淹没处置叙事。",
+      "foot": "已回放至第 4 / 62 步 · 共 96 条记录（含审计层）",
+      "prevDisabled": false,
+      "nextDisabled": false,
+      "allDisabled": false
+    },
+    "replayAudit": {
+      "total": 96,
+      "visible": 34,
+      "visibleLayers": [
+        "audit"
+      ],
+      "pos": "34",
+      "denom": "34",
+      "currentTitle": null,
+      "past": 0,
+      "chips": [
+        {
+          "key": "all",
+          "label": "全部",
+          "count": "62",
+          "active": false
+        },
+        {
+          "key": "event",
+          "label": "事件",
+          "count": "3",
+          "active": false
+        },
+        {
+          "key": "approval",
+          "label": "审批",
+          "count": "20",
+          "active": false
+        },
+        {
+          "key": "execution",
+          "label": "执行",
+          "count": "35",
+          "active": false
+        },
+        {
+          "key": "governance",
+          "label": "治理",
+          "count": "4",
+          "active": false
+        },
+        {
+          "key": "audit",
+          "label": "审计",
+          "count": "34",
+          "active": true
+        }
+      ],
+      "note": "当前只显示审计层（34 条，含哈希明细）；点「全部」回到事件、审批、执行与治理叙事。",
+      "foot": "当前仅显示「审计」层 34 条 · 共 96 条记录（含审计层）",
+      "prevDisabled": false,
+      "nextDisabled": false,
+      "allDisabled": true
+    },
+    "postmortem": {
+      "state": "复盘已完成",
+      "mdBtn": "/api/v1/incidents/14/postmortem.md?download=1",
+      "hasForm": true,
+      "formAction": "/incidents/14/postmortem",
+      "inputs": [
+        {
+          "name": "impact_note",
+          "len": 102,
+          "head": "行情查询接口 P99 延迟在 800ms 阈值上方持续约 15 秒，期间"
+        },
+        {
+          "name": "root_cause",
+          "len": 86,
+          "head": "演示服务 market-query-svc 新版本将默认延迟注入调高（如"
+        },
+        {
+          "name": "response_review",
+          "len": 162,
+          "head": "Alertmanager 告警自动建档后，值班员确认接手；按 rollb"
+        },
+        {
+          "name": "action_items",
+          "len": 65,
+          "head": "1) 发布流水线增加 P99 延迟基线门禁；2) 新版本发布后自动执行 "
+        },
+        {
+          "name": "owner",
+          "len": 6,
+          "head": "oncall"
+        }
+      ],
+      "runs": 4,
+      "checks": 12,
+      "briefFacts": 6,
+      "readonlyNote": "",
+      "saveHint": "保存只写入复盘记录与 postmortem.updated 审计，不改事故状态。"
+    },
+    "evidence": {
+      "badge": "整链校验通过",
+      "countTag": "本事故 34 条审计",
+      "metrics": [
+        "整链记录 259 audit_logs 全部条目",
+        "本事故绑定 34 incident_id = 14",
+        "链尾条目 #0259 2026-12-29 02:25:20 UTC",
+        "链尾哈希 e5f5a0ca1007… audit_chain_state.last_hash"
+      ],
+      "checked": "校验时间 2026-12-29 02:25:27 UTC / CST 2026-12-29 10:25:27 · 逐条复算并核对状态行 entries 与 last_hash",
+      "exports": [
+        "EV-20261229-4DF870 整链通过 2026-12-29 02:15:01 UTC CST 2026-12-29 10:15:01 user:oncall ZIP · 7 文件 · 587.2 KB BUNDLE 78802c885befd546… MANIFEST 14b7e27387",
+        "EV-20261229-EAB34A 整链通过 2026-12-29 02:15:00 UTC CST 2026-12-29 10:15:00 user:oncall JSON · 7 文件 · 581.7 KB BUNDLE 3534b2a59101f118… MANIFEST b67790b2f"
+      ],
+      "files": 7,
+      "exportForms": [
+        "/api/v1/incidents/14/evidence?format=zip&download=1",
+        "/api/v1/incidents/14/evidence?format=json&download=1"
+      ],
+      "broken": 0
+    },
+    "postmortemEdit": {
+      "ok": true,
+      "already": false,
+      "beforeLen": 65,
+      "afterLen": 96,
+      "tail": "60 秒金丝雀观察；3) 将延迟注入开关纳入变更审批清单。\n4) 为维护页切换补充预发演练与值班速查，缩短故障确认路径。"
+    },
+    "postmortemSaved": {
+      "url": "/incidents/14/replay?notice=postmortem_saved#postmortem",
+      "notice": "复盘已保存 人工复盘字段已写入复盘记录，并追加 postmortem.updated 审计；缺项会在 Markdown 与证据包中标记为「待补充」。",
+      "state": "复盘已完成",
+      "evidenceAfterSave": {
+        "badge": "整链校验通过",
+        "countTag": "本事故 35 条审计",
+        "metrics": [
+          "整链记录 260 audit_logs 全部条目",
+          "本事故绑定 35 incident_id = 14",
+          "链尾条目 #0260 2026-12-29 02:25:35 UTC",
+          "链尾哈希 9ea99998575d… audit_chain_state.last_hash"
+        ],
+        "checked": "校验时间 2026-12-29 02:25:35 UTC / CST 2026-12-29 10:25:35 · 逐条复算并核对状态行 entries 与 last_hash",
+        "exports": [
+          "EV-20261229-4DF870 整链通过 2026-12-29 02:15:01 UTC CST 2026-12-29 10:15:01 user:oncall ZIP · 7 文件 · 587.2 KB BUNDLE 78802c885befd546… MANIFEST 14b7e27387",
+          "EV-20261229-EAB34A 整链通过 2026-12-29 02:15:00 UTC CST 2026-12-29 10:15:00 user:oncall JSON · 7 文件 · 581.7 KB BUNDLE 3534b2a59101f118… MANIFEST b67790b2f"
+        ],
+        "files": 7,
+        "exportForms": [
+          "/api/v1/incidents/14/evidence?format=zip&download=1",
+          "/api/v1/incidents/14/evidence?format=json&download=1"
+        ],
+        "broken": 0
+      }
+    },
+    "login_approver2": "ok",
+    "readonly": {
+      "state": "复盘已完成",
+      "mdBtn": "/api/v1/incidents/14/postmortem.md?download=1",
+      "hasForm": false,
+      "formAction": null,
+      "inputs": [],
+      "runs": 4,
+      "checks": 12,
+      "briefFacts": 6,
+      "readonlyNote": "当前角色只读查看；保存复盘需要值班员或管理员。",
+      "saveHint": ""
+    },
+    "readonlyEvidence": {
+      "badge": "整链校验通过",
+      "countTag": "本事故 35 条审计",
+      "metrics": [
+        "整链记录 262 audit_logs 全部条目",
+        "本事故绑定 35 incident_id = 14",
+        "链尾条目 #0262 2026-12-29 02:25:39 UTC",
+        "链尾哈希 d681f45874a7… audit_chain_state.last_hash"
+      ],
+      "checked": "校验时间 2026-12-29 02:25:40 UTC / CST 2026-12-29 10:25:40 · 逐条复算并核对状态行 entries 与 last_hash",
+      "exports": [
+        "EV-20261229-4DF870 整链通过 2026-12-29 02:15:01 UTC CST 2026-12-29 10:15:01 user:oncall ZIP · 7 文件 · 587.2 KB BUNDLE 78802c885befd546… MANIFEST 14b7e27387",
+        "EV-20261229-EAB34A 整链通过 2026-12-29 02:15:00 UTC CST 2026-12-29 10:15:00 user:oncall JSON · 7 文件 · 581.7 KB BUNDLE 3534b2a59101f118… MANIFEST b67790b2f"
+      ],
+      "files": 7,
+      "exportForms": [
+        "/api/v1/incidents/14/evidence?format=zip&download=1",
+        "/api/v1/incidents/14/evidence?format=json&download=1"
+      ],
+      "broken": 0
+    },
+    "mobileIndex": {
+      "rows": 14,
+      "scrollW": 390,
+      "clientW": 390,
+      "mobileNav": [
+        "值班台",
+        "处置预案",
+        "审批队列",
+        "回放与复盘",
+        "审计链"
+      ]
+    },
+    "mobileReplay": {
+      "scrollW": 390,
+      "clientW": 390,
+      "scrollY": 723,
+      "total": 98,
+      "visible": 63,
+      "visibleLayers": [
+        "event",
+        "approval",
+        "execution",
+        "governance"
+      ],
+      "pos": "63",
+      "denom": "63",
+      "currentTitle": null,
+      "past": 0,
+      "chips": [
+        {
+          "key": "all",
+          "label": "全部",
+          "count": "63",
+          "active": true
+        },
+        {
+          "key": "event",
+          "label": "事件",
+          "count": "3",
+          "active": false
+        },
+        {
+          "key": "approval",
+          "label": "审批",
+          "count": "20",
+          "active": false
+        },
+        {
+          "key": "execution",
+          "label": "执行",
+          "count": "35",
+          "active": false
+        },
+        {
+          "key": "governance",
+          "label": "治理",
+          "count": "5",
+          "active": false
+        },
+        {
+          "key": "audit",
+          "label": "审计",
+          "count": "35",
+          "active": false
+        }
+      ],
+      "note": "「全部」显示事件、审批、执行与治理层（63 条）；审计层（35 条）单独查看，避免哈希明细淹没处置叙事。",
+      "foot": "回放到此结束 · 共 98 条记录（含审计层）",
+      "prevDisabled": false,
+      "nextDisabled": false,
+      "allDisabled": true
+    },
+    "mobileEvidence": {
+      "scrollW": 390,
+      "clientW": 390,
+      "badge": "整链校验通过",
+      "countTag": "本事故 35 条审计",
+      "metrics": [
+        "整链记录 262 audit_logs 全部条目",
+        "本事故绑定 35 incident_id = 14",
+        "链尾条目 #0262 2026-12-29 02:25:39 UTC",
+        "链尾哈希 d681f45874a7… audit_chain_state.last_hash"
+      ],
+      "checked": "校验时间 2026-12-29 02:25:45 UTC / CST 2026-12-29 10:25:45 · 逐条复算并核对状态行 entries 与 last_hash",
+      "exports": [
+        "EV-20261229-4DF870 整链通过 2026-12-29 02:15:01 UTC CST 2026-12-29 10:15:01 user:oncall ZIP · 7 文件 · 587.2 KB BUNDLE 78802c885befd546… MANIFEST 14b7e27387",
+        "EV-20261229-EAB34A 整链通过 2026-12-29 02:15:00 UTC CST 2026-12-29 10:15:00 user:oncall JSON · 7 文件 · 581.7 KB BUNDLE 3534b2a59101f118… MANIFEST b67790b2f"
+      ],
+      "files": 7,
+      "exportForms": [
+        "/api/v1/incidents/14/evidence?format=zip&download=1",
+        "/api/v1/incidents/14/evidence?format=json&download=1"
+      ],
+      "broken": 0
+    },
+    "guard": {
+      "anonReplayPath": "/login",
+      "anonReplaySearch": "?next=%2Freplay",
+      "anonReplayApi": 401
+    }
+  },
+  "consoleIssues": [],
+  "failedRequests": [
+    "http://47.106.37.90:8080/api/v1/incidents/14/replay"
+  ]
+}
