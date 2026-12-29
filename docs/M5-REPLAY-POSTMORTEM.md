@@ -1,6 +1,6 @@
 # M5：事故回放、复盘生成与证据包导出
 
-> 阶段：M5｜日期：2026-12-29｜状态：本地实现、测试、截图与 `smoke_m5.py` 全部通过；云端部署与验收待执行（见第 11 节）
+> 阶段：M5｜日期：2026-12-29｜状态：本地实现、测试、截图与 `smoke_m5.py` 全部通过；云端部署与验收已通过（云上 `a3e0865`；见第 11 节与 [M5 云端验收](evidence/M5-cloud-acceptance.md)）
 > 前置：M1–M4 已交付并完成云端验收（见 [M4-EXECUTOR.md](M4-EXECUTOR.md)、[evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)）。
 
 ## 1. 这一阶段解决了什么

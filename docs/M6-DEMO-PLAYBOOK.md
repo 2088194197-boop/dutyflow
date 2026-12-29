@@ -280,12 +280,14 @@ bash scripts/backup_mysql.sh --tag m6-demo 2>&1 | tee docs/evidence/M6-backup.tx
 
 ## 9. 本地验证记录（2026-12-29）
 
-- `pytest -q`：**174 passed, 1 warning**（20.3s；SQLite + 内存后端，不依赖云上服务）。
+- `pytest -q`：**177 passed, 1 warning**（20.1s；SQLite + 内存后端，不依赖云上服务）。
   - `tests/test_m6_demo_reset.py` 9 例：DB 清空/保留 users+migrations/审计状态行回 GENESIS/自增重置/Redis/MQ/演示服务 stub/`--yes`/`--dry-run`/`--skip-*`；
-  - `tests/test_m6_demo_seed.py` 11 例：短文本/静默等待三路/预检 fail-fast/`--dry-run`/A-B-C 编排（fake API）/cleanup 复位/静默创建删除/告警恢复后事故必须保持 `acknowledged`（2026-12-29 云端首跑失败回归）；
+  - `tests/test_m6_demo_seed.py` 12 例：短文本/静默等待三路/预检 fail-fast/`--dry-run`/A-B-C 编排（fake API）/cleanup 复位/静默创建删除/告警恢复后事故必须保持 `acknowledged`（首跑失败回归）/`entry_ready` 入口恢复 200 且版本匹配（二次重跑失败回归）；
+  - `tests/test_m6_demo_seed_e2e.py` 2 例（内存端到端，0.2s）：`FakeWorld` 模拟登录/webhook/事故/审批/执行/回放接口 + `FakeKubectl` 模拟 K8s 基线/版本注入，完整跑通 `demo_seed.main()` 并断言 A/B/C 终态与导出、以及中途失败时 `finally` 清理复位——可捕获首跑 A 步断言错与二次重跑 C 步入口探测 lambda 错；
   - 既有 M1–M5 用例全部保持通过（含 M5 复盘 Markdown 表格完整性回归：步骤表必须连续，验证样本在表后独立成段）。
 - shell 脚本：`bash -n` 三个脚本通过；WSL 桩测试（假 docker/curl）验证 backup 输出 12 表/600 权限/SHA、restore 无 `--yes` 拒绝、restore 全流程（安全备份→停服务→导入→计数→清 Redis→起服务→restart nginx→healthz/readyz）、demo_reset `--help` 与风险提示。
-- 本地 `demo_seed.py` 的完整 K8s 端到端未在 Windows 本机执行（无 k3s/kubectl 环境）；编排逻辑由 `tests/test_m6_demo_seed.py` 的 fake API 覆盖，真实链路留待云端首跑（见第 7 节）。
+- 本地 `demo_seed.py` 的完整 K8s 端到端未在 Windows 本机执行（无 k3s/kubectl 环境）；编排逻辑由 `tests/test_m6_demo_seed.py` 与 `tests/test_m6_demo_seed_e2e.py` 的 fake 后端覆盖，真实链路留待云端重跑（见第 7 节）。
+- **2026-12-29 云端造数两次失败的回归**：① 首跑 A 步 ack 后断言事故仍为 `open`，误报「告警恢复不应自动关单」→ 改为断言保持 `acknowledged`（`check_alert_recovery_keeps_acknowledged`，`b3afdc5`）；② 二次重跑 A/B/C 与 `[清理]` 均成功，但 C 末尾等待入口恢复的 lambda 把 `entry_info()` 三元组当单参数传入而 `TypeError`，导致 C 复盘/JSON 导出与 `final_verify` 未执行 → 抽出 `entry_ready()` 并加 `test_entry_ready_checks_status_and_version`，同时补 `tests/test_m6_demo_seed_e2e.py` 全链路回归。两次失败证据留档在本地 `.preview/m6-first-run-failed/` 与 `.preview/m6-second-run-failed/`（不进仓库）。
 - 复盘 Markdown 修复：`app/services/postmortem.py::_run_step_sections` 原先在每个带样本的步骤后插入「验证样本：…」行，会截断 5.3 的 Markdown 表格；现改为先输出完整表格，再在表后以 `**验证样本：**` 列出每步样本（`- 步骤名：#1 HTTP 200 / 118ms / 通过`），完整样本仍在 `runs.json`。样例见 [POSTMORTEM_SAMPLE.md](POSTMORTEM_SAMPLE.md)。
 
 ---
@@ -312,7 +314,7 @@ bash scripts/backup_mysql.sh --tag m6-demo 2>&1 | tee docs/evidence/M6-backup.tx
 | `scripts/demo_seed.py`（宿主机） | 重建 A/B/C 三事故的真实链路；静默/冻结覆盖/基线复位/finally。 |
 | `scripts/backup_mysql.sh` | 逻辑备份 + 校验 + SHA-256 + 600。 |
 | `scripts/restore_mysql.sh` | 安全备份 → 停 → 导入 → 计数 → 清 Redis 去重 → 起 → 健康检查。 |
-| `tests/test_m6_demo_reset.py` / `tests/test_m6_demo_seed.py` | 20 例自动化测试（合计）。 |
+| `tests/test_m6_demo_reset.py` / `test_m6_demo_seed.py` / `test_m6_demo_seed_e2e.py` | 23 例自动化测试（合计：重置 9 + 造数 12 + 内存端到端 2）。 |
 | `docs/M6-DEMO-PLAYBOOK.md` | 本文件。 |
 | `docs/POSTMORTEM_SAMPLE.md` | 真实复盘 Markdown 导出样例（本地演示库事故）。 |
 | `docs/portfolio/ONE-PAGER.md` / `RESUME-BULLETS.md` / `INTERVIEW-QA.md` | 求职作品包：一页纸 / 简历 bullet / 面试问答。 |
@@ -322,4 +324,4 @@ bash scripts/backup_mysql.sh --tag m6-demo 2>&1 | tee docs/evidence/M6-backup.tx
 
 ---
 
-*最后更新：2026-12-29（M6 本地实现与测试完成；云端首跑与证据归档待执行）。*
+*最后更新：2026-12-29（M6 本地实现与测试完成，177 passed；云端造数两次失败的缺陷已修并补端到端回归，待云端重跑通过、验收与录屏）。*

@@ -370,6 +370,15 @@ def health_version(query_base: str) -> Optional[str]:
     return data.get("version")
 
 
+def entry_ready(entry_base: str, version: str = "v1-good") -> bool:
+    """入口返回 200 且 JSON 中 version 为期望值（容忍 JSON 空格差异）。"""
+    status, _ct, payload = entry_info(entry_base)
+    if status != 200:
+        return False
+    compact = payload.replace(b" ", b"")
+    return (('"version":"%s"' % version).encode("utf-8")) in compact
+
+
 def entry_info(entry_base: str) -> Tuple[int, str, bytes]:
     status, headers, payload = http_get(entry_base.rstrip("/") + "/", timeout=6.0)
     return status, header(headers, "content-type"), payload
@@ -772,7 +781,7 @@ def seed_c(
         raise SeedFailure("[C] 关闭维护页 run 状态 succeeded 但 verification_passed 不为 True")
     wait_for(
         "入口恢复 200 且版本为 v1-good",
-        lambda: (lambda s, _ct, b: s == 200 and b"\"version\":\"v1-good\"" in b.replace(b" ", b""))(entry_info(args.entry_base)),
+        lambda: entry_ready(args.entry_base, "v1-good"),
         timeout=60.0,
         interval=2.0,
     )

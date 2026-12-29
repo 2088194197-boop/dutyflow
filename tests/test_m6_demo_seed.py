@@ -124,6 +124,22 @@ def test_health_version_and_entry_info_parse(monkeypatch):
     assert demo_seed.entry_info("http://entry:30080")[0] == 503
 
 
+def test_entry_ready_checks_status_and_version(monkeypatch):
+    """入口就绪探针：200 且 version=v1-good 才算就绪（容忍 JSON 空格；503/其它版本/非 JSON 均否）。"""
+    monkeypatch.setattr(
+        demo_seed, "http_get",
+        lambda url, timeout=8.0: (200, {"Content-Type": "application/json"}, b'{"service":"market-query-svc", "version": "v1-good"}'),
+    )
+    assert demo_seed.entry_ready("http://entry:30080", "v1-good") is True
+    assert demo_seed.entry_ready("http://entry:30080", "v2-bad") is False
+
+    monkeypatch.setattr(demo_seed, "http_get", lambda url, timeout=8.0: (503, {"Content-Type": "text/html"}, b'{"version":"v1-good"}'))
+    assert demo_seed.entry_ready("http://entry:30080", "v1-good") is False
+
+    monkeypatch.setattr(demo_seed, "http_get", lambda url, timeout=8.0: (200, {}, b"<html>not json</html>"))
+    assert demo_seed.entry_ready("http://entry:30080", "v1-good") is False
+
+
 def test_prom_active_alerts_filters_and_handles_errors(monkeypatch):
     payload = {
         "status": "success",
