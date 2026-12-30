@@ -1,0 +1,5 @@
+[backup_mysql] 开始导出：dutyflow -> /opt/dutyflow-backup/dutyflow-m6-demo-20261230-103014.sql
+[backup_mysql] 完成：/opt/dutyflow-backup/dutyflow-m6-demo-20261230-103014.sql
+[backup_mysql] 大小：128058 字节；表数量：14；SHA-256：fe652ceb9ac89a76787ae9cde0caa1da510b50e66bf20a1e422927509ceaf11d
+[backup_mysql] 权限：600 ✓
+[backup_mysql] 恢复演练：bash scripts/restore_mysql.sh "/opt/dutyflow-backup/dutyflow-m6-demo-20261230-103014.sql" --yes（先阅读 docs/M6-DEMO-PLAYBOOK.md 第 4 节）

@@ -1,0 +1,1 @@
+{"service":"market-query-svc","version":"v1-good","description":"合成行情演示服务：数据纯合成，不接真实行情、不访问外部网络。","endpoints":{"healthz":"GET /healthz","quote":"GET /quote?symbol=600519.SH","get_latency":"GET /admin/latency","set_latency":"POST /admin/latency?ms=900","metrics":"GET /metrics"}}

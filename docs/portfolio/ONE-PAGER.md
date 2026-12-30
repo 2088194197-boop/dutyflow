@@ -77,12 +77,12 @@ DutyFlow 把这三件事做成系统能力：指纹去重 + 状态机；Runbook 
 3. **并发安全的审计链**：事务内单行锁 + 条件更新 + 逐条复算；导出证据包时重新校验整链，篡改/状态行缺失能定位 `broken_at` 或标记 `audit_append_skipped`。
 4. **五层回放 + 人工复盘 + 证据包**：回放是**记录重放，不是重新执行**；复盘自动事实 + 人工字段，缺项标「待补充」；证据包 7 文件 + manifest（逐文件 SHA-256 / bundle 摘要 / audit 校验时间），ZIP 可下载。
 
-## 6. 数字与验收（2026-12-25 至 2026-12-29 云端实测）
+## 6. 数字与验收（2026-12-25 至 2026-12-30 云端实测）
 
-- **M1–M5 六个阶段**（含 M1.5）全部完成并在阿里云 ECS 验收（M1 告警建档/审计链、M1.5 登录/界面、M2 真实告警+ack/resolve+RabbitMQ 通知、M3 DSL/四眼/冻结、M4 k3s/Nginx 执行/自动回滚、M5 回放/复盘/证据包）；**M6 演示收尾包**本地完成（一键重置/造数、MySQL 备份恢复、演示分镜、作品包、CI），云端造数已完成两轮演练、脚本缺陷修复后待重跑验收与录屏。
+- **M1–M6 七个阶段**（含 M1.5）全部完成并在阿里云 ECS 验收（M1 告警建档/审计链、M1.5 登录/界面、M2 真实告警+ack/resolve+RabbitMQ 通知、M3 DSL/四眼/冻结、M4 k3s/Nginx 执行/自动回滚、M5 回放/复盘/证据包、M6 演示基线与收尾包）。M6 于 2026-12-30 在云上完成验收：`demo_reset.sh --yes` 第四次成功，重建 A 已恢复 / B 0/2 待审批 / C 自动回滚+恢复三个事故（`INC-20261230-2FF4FA` / `34A1EE` / `8F83A6`，审计链 41 条 valid，入口 `v1-good`）；8 个主机证据与 16 张只读公网重放截图已归档。尚余 5–8 分钟演示视频、安全组收紧、`git tag v1.0` 与简历定稿。
 - **自动化测试 177 passed**（SQLite + 内存后端，CI 可跑）；`smoke_m1`(10 步)/`smoke_m2`(12 步)/`smoke_m3`(14 步)/`smoke_m4`(10 步)/`smoke_m5`(10 步) 全部在云端通过。
 - **云端真实演练**：真实事故 INC-20261228-5F1753 回滚成功（rev 14→15）；故障演练 INC-20261228-8FD3C6 自动回滚止损（响应 1503ms 超 800ms 阈值、3 次尝试），维护入口 503，随后 close 计划恢复 200；事故 14 回放 96 条（叙事 62 + 审计 34），审计链 265 条 `valid=true`。
-- **证据**：`docs/evidence/` 下 M1–M5 云端验收记录、12 份主机证据、11 张本地 `m5-*.png` + 13 张云端 `cloud-m5/*.png`（真实事故 14 的逐步回放、复盘保存 +1 审计、证据包导出、只读边界、移动端）。
+- **证据**：`docs/evidence/` 下 M1–M6 云端验收记录、`M5-*`/`M6-*` 主机证据、11 张本地 `m5-*.png` + 13 张云端 `cloud-m5/*.png`（真实事故 14 的逐步回放、复盘保存 +1 审计、证据包导出、只读边界、移动端）+ 16 张云端 `cloud-m6/*.png`（M6 演示基线：控制台 3/1/1/1、审批队列 `[1,0,0,3]`、A/B/C 三事故、回放步进/审计层、A 复盘与 ZIP、C 只读复盘与 JSON、移动端）。
 - **工程规模**：FastAPI + SQLAlchemy + Jinja2 原生前端（无框架），约 3 万行代码/脚本（Python 约 1.7 万行，含测试）；4 份 Runbook YAML；5 个 SQL 迁移（001–005）；全部在 4C8G 单机 ECS 上跑通（预算约 ¥180/年）。
 
 ## 7. 三件最值得讲的工程问题（面试主打）
@@ -96,19 +96,19 @@ DutyFlow 把这三件事做成系统能力：指纹去重 + 状态机；Runbook 
 - 单节点 k3s、单机 Compose，定位是「可演示、可审计的应急闭环」，不是生产级高可用；执行器只支持白名单动作（K8s rollout undo、Nginx ConfigMap、HTTP 校验），不是通用远程执行。
 - 公网入口做了登录 + 会话 + CSP/安全头 + 安全组最小开放，但未做限流/验证码；演示账号密码只放服务器与本机，不进仓库。
 - 回放只读、不重放动作；导出非幂等（每次导出追加 `evidence.exported` 审计）；证据包含敏感操作记录，不能公开上传。
-- 演示数据由 `scripts/demo_reset.sh --yes` 一键重置为 3 个事故基线（A 已恢复 / B 待审批 / C 自动回滚恢复），见 [M6 演示手册](M6-DEMO-PLAYBOOK.md)。
+- 演示数据由 `scripts/demo_reset.sh --yes` 一键重置为 3 个事故基线（A 已恢复 / B 待审批 / C 自动回滚恢复），见 [M6 演示手册](../M6-DEMO-PLAYBOOK.md)。
 
 ## 9. 60 秒口播版
 
-「我做了一个面向金融值班的应急平台 DutyFlow。它把告警到事故、四眼审批、K8s/Nginx 执行验证、自动回滚、回放复盘、证据包做成闭环，全程写入一条 SHA-256 审计链。架构是 Compose 控制面 + k3s 执行面：MySQL 存事实与审计，Redis 做去重/会话/锁，RabbitMQ 做通知，Prometheus+Alertmanager 产生真实告警。最能体现价值的是验证失败自动回滚：演练里回滚后 /quote 仍 1500ms 超 800ms 阈值，执行器自动打开 Nginx 维护页止损并记录原因；之后可回放 96 条时间线、人工补复盘、导出带 manifest 哈希的证据包。项目 177 个测试，M1–M5 都在阿里云 4C8G 上验收，M6 的演示脚本也已就绪。」
+「我做了一个面向金融值班的应急平台 DutyFlow。它把告警到事故、四眼审批、K8s/Nginx 执行验证、自动回滚、回放复盘、证据包做成闭环，全程写入一条 SHA-256 审计链。架构是 Compose 控制面 + k3s 执行面：MySQL 存事实与审计，Redis 做去重/会话/锁，RabbitMQ 做通知，Prometheus+Alertmanager 产生真实告警。最能体现价值的是验证失败自动回滚：演练里回滚后 /quote 仍 1500ms 超 800ms 阈值，执行器自动打开 Nginx 维护页止损并记录原因；之后可回放 96 条时间线、人工补复盘、导出带 manifest 哈希的证据包。项目 177 个测试，M1–M6 都在阿里云 4C8G 上验收；演示前一键重置就能得到三个事故基线：一个已恢复、一个待审批、一个自动回滚后恢复，还带 16 张公网验收截图和一份云端验收记录。」
 
 ## 10. 索引
 
 - 仓库：<https://github.com/2088194197-boop/dutyflow>
-- 架构与运维：[README](../README.md) · [TECH-STACK](TECH-STACK.md) · [ROADMAP](ROADMAP.md)
-- 里程碑：[M4 执行器](M4-EXECUTOR.md) · [M5 回放/复盘/证据包](M5-REPLAY-POSTMORTEM.md) · [M6 演示手册](M6-DEMO-PLAYBOOK.md)
-- 云端验收：[M5 云端验收](evidence/M5-cloud-acceptance.md) · [M4 云端验收](evidence/M4-cloud-acceptance.md) · [M4 上云故障复盘](M4-CLOUD-INCIDENT-REVIEW.md)
-- 样例：[复盘 Markdown 样例](POSTMORTEM_SAMPLE.md) · 截图 `docs/evidence/ui/`（本地 M5 11 张、云端 M5 13 张、云端 M4 20 张、云端 M3 12 张）
-- 求职材料：[简历 bullet](RESUME-BULLETS.md) · [面试 20 问](INTERVIEW-QA.md)
+- 架构与运维：[README](../../README.md) · [TECH-STACK](../TECH-STACK.md) · [ROADMAP](../ROADMAP.md)
+- 里程碑：[M4 执行器](../M4-EXECUTOR.md) · [M5 回放/复盘/证据包](../M5-REPLAY-POSTMORTEM.md) · [M6 演示手册](../M6-DEMO-PLAYBOOK.md)
+- 云端验收：[M6 云端验收](../evidence/M6-cloud-acceptance.md) · [M5 云端验收](../evidence/M5-cloud-acceptance.md) · [M4 云端验收](../evidence/M4-cloud-acceptance.md) · [M4 上云故障复盘](../M4-CLOUD-INCIDENT-REVIEW.md)
+- 样例：[复盘 Markdown 样例](../POSTMORTEM_SAMPLE.md) · 截图 `docs/evidence/ui/`（本地 M5 11 张、云端 M6 16 张、云端 M5 13 张、云端 M4 20 张、云端 M3 12 张）
+- 求职材料：[简历 bullet](RESUME-BULLETS.md) · [面试 22 问](INTERVIEW-QA.md)
 
-*最后更新：2026-12-29。*
+*最后更新：2026-12-30（M6 云端验收通过；待录屏、安全组收紧、v1.0、简历定稿）。*

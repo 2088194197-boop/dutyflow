@@ -1,0 +1,300 @@
+dutyflow-app  | 2026-12-30 02:15:39,393 INFO pika.adapters.blocking_connection Connection workflow succeeded: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaedca990> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:15:39,394 INFO pika.adapters.blocking_connection Created channel=1
+dutyflow-app  | 2026-12-30 02:15:39,397 INFO pika.adapters.blocking_connection Closing connection (200): Normal shutdown
+dutyflow-app  | 2026-12-30 02:15:39,398 INFO pika.channel Closing channel (200): 'Normal shutdown' on <Channel number=1 OPEN conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaedca990> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:15:39,398 INFO pika.channel Received <Channel.CloseOk> on <Channel number=1 CLOSING conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaedca990> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:15:39,399 INFO pika.connection Closing connection (200): 'Normal shutdown'
+dutyflow-app  | 2026-12-30 02:15:39,399 INFO pika.adapters.utils.io_services_utils Aborting transport connection: state=1; <socket.socket fd=22, family=2, type=1, proto=6, laddr=('172.18.0.3', 46764), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:15:39,399 INFO pika.adapters.utils.io_services_utils _AsyncTransportBase._initate_abort(): Initiating abrupt asynchronous transport shutdown: state=1; error=None; <socket.socket fd=22, family=2, type=1, proto=6, laddr=('172.18.0.3', 46764), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:15:39,399 INFO pika.adapters.utils.io_services_utils Deactivating transport: state=1; <socket.socket fd=22, family=2, type=1, proto=6, laddr=('172.18.0.3', 46764), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:15:39,399 INFO pika.connection AMQP stack terminated, failed to connect, or aborted: opened=True, error-arg=None; pending-error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:15:39,399 INFO pika.connection Stack terminated due to ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:15:39,399 INFO pika.adapters.utils.io_services_utils Closing transport socket and unlinking: state=3; <socket.socket fd=22, family=2, type=1, proto=6, laddr=('172.18.0.3', 46764), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:15:39,400 INFO pika.adapters.blocking_connection User-initiated close: result=_OnClosedArgs(connection=<SelectConnection CLOSED transport=None params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>, error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672))
+dutyflow-app  | INFO:     172.18.0.4:44950 - "POST /api/v1/incidents/3/acknowledge HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44934 - "POST /api/v1/incidents/3/runbooks/rollback-market-query/plan HTTP/1.1" 201 Created
+dutyflow-app  | INFO:     172.18.0.4:44934 - "POST /api/v1/runbook-runs/3/request-approval HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44934 - "POST /api/v1/runbook-runs/3/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44934 - "POST /api/v1/runbook-runs/3/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44934 - "POST /api/v1/runbook-runs/3/execute HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44934 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44934 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44950 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44950 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44950 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44950 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44950 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44950 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44950 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44950 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44950 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44950 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44950 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52218 - "POST /api/v1/incidents/3/runbooks/close-maintenance-page/plan HTTP/1.1" 201 Created
+dutyflow-app  | INFO:     172.18.0.4:52218 - "POST /api/v1/runbook-runs/4/request-approval HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52218 - "POST /api/v1/runbook-runs/4/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52218 - "POST /api/v1/runbook-runs/4/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52224 - "POST /api/v1/runbook-runs/4/execute HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52224 - "GET /api/v1/runbook-runs/4 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52224 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52224 - "GET /api/v1/runbook-runs/4 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52224 - "GET /api/v1/runbook-runs/4 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52224 - "GET /api/v1/runbook-runs/4 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52224 - "DELETE /api/v1/config/change-window/override HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52224 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:40290 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:43436 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:35548 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51198 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:49922 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:32866 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:35296 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:54286 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:54704 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34020 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:58426 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:58628 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:55752 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52326 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:42368 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51858 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:56446 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34110 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39730 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:43452 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45866 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:40508 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:57110 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:41438 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34470 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39950 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:53226 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:59998 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50958 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51896 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:49240 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:47506 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:53030 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45830 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:41086 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:33580 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:60248 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:37100 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34356 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:38126 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:46068 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:35068 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34248 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:32900 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:38308 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:53900 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:59968 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:53336 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:39202 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:51732 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:40474 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:49888 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:56836 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:40222 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34092 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:40644 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:55378 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:59048 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44440 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44440 - "POST /login HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:44440 - "POST /login HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:44440 - "POST /login HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:44440 - "POST /login HTTP/1.1" 303 See Other
+dutyflow-app  | INFO:     172.18.0.4:44440 - "GET /api/v1/incidents HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44440 - "GET /api/v1/config/change-window HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44440 - "PUT /api/v1/config/change-window/override HTTP/1.1" 200 OK
+dutyflow-app  | 2026-12-30 02:26:12,493 INFO pika.adapters.utils.connection_workflow Pika version 1.5.2 connecting to ('172.18.0.6', 5672)
+dutyflow-app  | 2026-12-30 02:26:12,494 INFO pika.adapters.utils.io_services_utils Socket connected: <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 57004), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:12,494 INFO pika.adapters.utils.connection_workflow Streaming transport linked up: (<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0210>, _StreamingProtocolShim: <SelectConnection PROTOCOL transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0210> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>).
+dutyflow-app  | 2026-12-30 02:26:12,496 INFO pika.adapters.utils.connection_workflow AMQPConnector - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0210> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:12,497 INFO pika.adapters.utils.connection_workflow AMQPConnectionWorkflow - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0210> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:12,497 INFO pika.adapters.blocking_connection Connection workflow succeeded: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0210> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:12,497 INFO pika.adapters.blocking_connection Created channel=1
+dutyflow-app  | 2026-12-30 02:26:12,500 INFO pika.adapters.blocking_connection Closing connection (200): Normal shutdown
+dutyflow-app  | 2026-12-30 02:26:12,500 INFO pika.channel Closing channel (200): 'Normal shutdown' on <Channel number=1 OPEN conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0210> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:12,500 INFO pika.channel Received <Channel.CloseOk> on <Channel number=1 CLOSING conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0210> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:12,501 INFO pika.connection Closing connection (200): 'Normal shutdown'
+dutyflow-app  | 2026-12-30 02:26:12,501 INFO pika.adapters.utils.io_services_utils Aborting transport connection: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 57004), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:12,501 INFO pika.adapters.utils.io_services_utils _AsyncTransportBase._initate_abort(): Initiating abrupt asynchronous transport shutdown: state=1; error=None; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 57004), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:12,501 INFO pika.adapters.utils.io_services_utils Deactivating transport: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 57004), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:12,501 INFO pika.connection AMQP stack terminated, failed to connect, or aborted: opened=True, error-arg=None; pending-error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:12,502 INFO pika.connection Stack terminated due to ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:12,502 INFO pika.adapters.utils.io_services_utils Closing transport socket and unlinking: state=3; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 57004), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:12,502 INFO pika.adapters.blocking_connection User-initiated close: result=_OnClosedArgs(connection=<SelectConnection CLOSED transport=None params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>, error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672))
+dutyflow-app  | INFO:     172.18.0.4:44440 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | 2026-12-30 02:26:12,519 INFO pika.adapters.utils.connection_workflow Pika version 1.5.2 connecting to ('172.18.0.6', 5672)
+dutyflow-app  | 2026-12-30 02:26:12,519 INFO pika.adapters.utils.io_services_utils Socket connected: <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 57018), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:12,520 INFO pika.adapters.utils.connection_workflow Streaming transport linked up: (<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0350>, _StreamingProtocolShim: <SelectConnection PROTOCOL transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0350> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>).
+dutyflow-app  | 2026-12-30 02:26:12,522 INFO pika.adapters.utils.connection_workflow AMQPConnector - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0350> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:12,522 INFO pika.adapters.utils.connection_workflow AMQPConnectionWorkflow - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0350> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:12,522 INFO pika.adapters.blocking_connection Connection workflow succeeded: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0350> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:12,522 INFO pika.adapters.blocking_connection Created channel=1
+dutyflow-app  | 2026-12-30 02:26:12,525 INFO pika.adapters.blocking_connection Closing connection (200): Normal shutdown
+dutyflow-app  | 2026-12-30 02:26:12,525 INFO pika.channel Closing channel (200): 'Normal shutdown' on <Channel number=1 OPEN conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0350> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:12,525 INFO pika.channel Received <Channel.CloseOk> on <Channel number=1 CLOSING conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeda0350> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:12,526 INFO pika.connection Closing connection (200): 'Normal shutdown'
+dutyflow-app  | 2026-12-30 02:26:12,526 INFO pika.adapters.utils.io_services_utils Aborting transport connection: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 57018), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:12,526 INFO pika.adapters.utils.io_services_utils _AsyncTransportBase._initate_abort(): Initiating abrupt asynchronous transport shutdown: state=1; error=None; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 57018), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:12,526 INFO pika.adapters.utils.io_services_utils Deactivating transport: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 57018), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:12,526 INFO pika.connection AMQP stack terminated, failed to connect, or aborted: opened=True, error-arg=None; pending-error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:12,526 INFO pika.connection Stack terminated due to ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:12,526 INFO pika.adapters.utils.io_services_utils Closing transport socket and unlinking: state=3; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 57018), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:12,526 INFO pika.adapters.blocking_connection User-initiated close: result=_OnClosedArgs(connection=<SelectConnection CLOSED transport=None params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>, error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672))
+dutyflow-app  | INFO:     172.18.0.4:44440 - "POST /api/v1/incidents/1/acknowledge HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44440 - "POST /api/v1/incidents/1/runbooks/rollback-market-query/plan HTTP/1.1" 201 Created
+dutyflow-app  | INFO:     172.18.0.4:44440 - "POST /api/v1/runbook-runs/1/request-approval HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44440 - "POST /api/v1/runbook-runs/1/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44440 - "POST /api/v1/runbook-runs/1/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "POST /api/v1/runbook-runs/1/execute HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "GET /api/v1/runbook-runs/1 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "GET /api/v1/runbook-runs/1 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "GET /api/v1/runbook-runs/1 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "GET /api/v1/runbook-runs/1 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "GET /api/v1/runbook-runs/1 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "GET /api/v1/runbook-runs/1 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "GET /api/v1/incidents/1 HTTP/1.1" 200 OK
+dutyflow-app  | 2026-12-30 02:26:20,257 INFO pika.adapters.utils.connection_workflow Pika version 1.5.2 connecting to ('172.18.0.6', 5672)
+dutyflow-app  | 2026-12-30 02:26:20,257 INFO pika.adapters.utils.io_services_utils Socket connected: <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 54180), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:20,258 INFO pika.adapters.utils.connection_workflow Streaming transport linked up: (<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaedc8450>, _StreamingProtocolShim: <SelectConnection PROTOCOL transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaedc8450> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>).
+dutyflow-app  | 2026-12-30 02:26:20,260 INFO pika.adapters.utils.connection_workflow AMQPConnector - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaedc8450> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:20,260 INFO pika.adapters.utils.connection_workflow AMQPConnectionWorkflow - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaedc8450> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:20,260 INFO pika.adapters.blocking_connection Connection workflow succeeded: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaedc8450> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:20,260 INFO pika.adapters.blocking_connection Created channel=1
+dutyflow-app  | 2026-12-30 02:26:20,264 INFO pika.adapters.blocking_connection Closing connection (200): Normal shutdown
+dutyflow-app  | 2026-12-30 02:26:20,264 INFO pika.channel Closing channel (200): 'Normal shutdown' on <Channel number=1 OPEN conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaedc8450> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:20,264 INFO pika.channel Received <Channel.CloseOk> on <Channel number=1 CLOSING conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaedc8450> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:20,265 INFO pika.connection Closing connection (200): 'Normal shutdown'
+dutyflow-app  | 2026-12-30 02:26:20,265 INFO pika.adapters.utils.io_services_utils Aborting transport connection: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 54180), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:20,265 INFO pika.adapters.utils.io_services_utils _AsyncTransportBase._initate_abort(): Initiating abrupt asynchronous transport shutdown: state=1; error=None; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 54180), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:20,265 INFO pika.adapters.utils.io_services_utils Deactivating transport: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 54180), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:20,265 INFO pika.connection AMQP stack terminated, failed to connect, or aborted: opened=True, error-arg=None; pending-error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:20,265 INFO pika.connection Stack terminated due to ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:20,265 INFO pika.adapters.utils.io_services_utils Closing transport socket and unlinking: state=3; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 54180), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:20,265 INFO pika.adapters.blocking_connection User-initiated close: result=_OnClosedArgs(connection=<SelectConnection CLOSED transport=None params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>, error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672))
+dutyflow-app  | INFO:     172.18.0.4:44442 - "POST /api/v1/incidents/1/resolve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "PUT /api/v1/incidents/1/postmortem HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "GET /api/v1/incidents/1/evidence?format=zip HTTP/1.1" 200 OK
+dutyflow-app  | 2026-12-30 02:26:20,346 INFO pika.adapters.utils.connection_workflow Pika version 1.5.2 connecting to ('172.18.0.6', 5672)
+dutyflow-app  | 2026-12-30 02:26:20,347 INFO pika.adapters.utils.io_services_utils Socket connected: <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 54182), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:20,347 INFO pika.adapters.utils.connection_workflow Streaming transport linked up: (<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1b010>, _StreamingProtocolShim: <SelectConnection PROTOCOL transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1b010> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>).
+dutyflow-app  | 2026-12-30 02:26:20,349 INFO pika.adapters.utils.connection_workflow AMQPConnector - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1b010> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:20,349 INFO pika.adapters.utils.connection_workflow AMQPConnectionWorkflow - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1b010> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:20,350 INFO pika.adapters.blocking_connection Connection workflow succeeded: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1b010> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:20,350 INFO pika.adapters.blocking_connection Created channel=1
+dutyflow-app  | 2026-12-30 02:26:20,353 INFO pika.adapters.blocking_connection Closing connection (200): Normal shutdown
+dutyflow-app  | 2026-12-30 02:26:20,353 INFO pika.channel Closing channel (200): 'Normal shutdown' on <Channel number=1 OPEN conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1b010> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:20,353 INFO pika.channel Received <Channel.CloseOk> on <Channel number=1 CLOSING conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1b010> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:20,354 INFO pika.connection Closing connection (200): 'Normal shutdown'
+dutyflow-app  | 2026-12-30 02:26:20,354 INFO pika.adapters.utils.io_services_utils Aborting transport connection: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 54182), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:20,354 INFO pika.adapters.utils.io_services_utils _AsyncTransportBase._initate_abort(): Initiating abrupt asynchronous transport shutdown: state=1; error=None; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 54182), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:20,354 INFO pika.adapters.utils.io_services_utils Deactivating transport: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 54182), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:20,354 INFO pika.connection AMQP stack terminated, failed to connect, or aborted: opened=True, error-arg=None; pending-error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:20,354 INFO pika.connection Stack terminated due to ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:20,354 INFO pika.adapters.utils.io_services_utils Closing transport socket and unlinking: state=3; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 54182), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:20,354 INFO pika.adapters.blocking_connection User-initiated close: result=_OnClosedArgs(connection=<SelectConnection CLOSED transport=None params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>, error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672))
+dutyflow-app  | INFO:     172.18.0.4:44442 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:44442 - "POST /api/v1/incidents/2/runbooks/open-maintenance-page/plan HTTP/1.1" 201 Created
+dutyflow-app  | INFO:     172.18.0.4:44442 - "POST /api/v1/runbook-runs/2/request-approval HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:42518 - "GET /api/v1/runbook-runs/2 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:42518 - "GET /api/v1/incidents/2 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:42518 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:48032 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | 2026-12-30 02:26:36,559 INFO pika.adapters.utils.connection_workflow Pika version 1.5.2 connecting to ('172.18.0.6', 5672)
+dutyflow-app  | 2026-12-30 02:26:36,560 INFO pika.adapters.utils.io_services_utils Socket connected: <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 43192), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:36,560 INFO pika.adapters.utils.connection_workflow Streaming transport linked up: (<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeddcb90>, _StreamingProtocolShim: <SelectConnection PROTOCOL transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeddcb90> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>).
+dutyflow-app  | 2026-12-30 02:26:36,562 INFO pika.adapters.utils.connection_workflow AMQPConnector - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeddcb90> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:36,563 INFO pika.adapters.utils.connection_workflow AMQPConnectionWorkflow - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeddcb90> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:36,563 INFO pika.adapters.blocking_connection Connection workflow succeeded: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeddcb90> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:36,563 INFO pika.adapters.blocking_connection Created channel=1
+dutyflow-app  | 2026-12-30 02:26:36,566 INFO pika.adapters.blocking_connection Closing connection (200): Normal shutdown
+dutyflow-app  | 2026-12-30 02:26:36,566 INFO pika.channel Closing channel (200): 'Normal shutdown' on <Channel number=1 OPEN conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeddcb90> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:36,566 INFO pika.channel Received <Channel.CloseOk> on <Channel number=1 CLOSING conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaeddcb90> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:36,566 INFO pika.connection Closing connection (200): 'Normal shutdown'
+dutyflow-app  | 2026-12-30 02:26:36,567 INFO pika.adapters.utils.io_services_utils Aborting transport connection: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 43192), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:36,567 INFO pika.adapters.utils.io_services_utils _AsyncTransportBase._initate_abort(): Initiating abrupt asynchronous transport shutdown: state=1; error=None; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 43192), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:36,567 INFO pika.adapters.utils.io_services_utils Deactivating transport: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 43192), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:36,567 INFO pika.connection AMQP stack terminated, failed to connect, or aborted: opened=True, error-arg=None; pending-error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:36,567 INFO pika.connection Stack terminated due to ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:36,567 INFO pika.adapters.utils.io_services_utils Closing transport socket and unlinking: state=3; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 43192), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:36,567 INFO pika.adapters.blocking_connection User-initiated close: result=_OnClosedArgs(connection=<SelectConnection CLOSED transport=None params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>, error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672))
+dutyflow-app  | INFO:     172.18.0.4:48032 - "POST /api/v1/webhooks/alertmanager HTTP/1.1" 200 OK
+dutyflow-app  | 2026-12-30 02:26:36,583 INFO pika.adapters.utils.connection_workflow Pika version 1.5.2 connecting to ('172.18.0.6', 5672)
+dutyflow-app  | 2026-12-30 02:26:36,583 INFO pika.adapters.utils.io_services_utils Socket connected: <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 43206), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:36,583 INFO pika.adapters.utils.connection_workflow Streaming transport linked up: (<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1a050>, _StreamingProtocolShim: <SelectConnection PROTOCOL transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1a050> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>).
+dutyflow-app  | 2026-12-30 02:26:36,586 INFO pika.adapters.utils.connection_workflow AMQPConnector - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1a050> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:36,586 INFO pika.adapters.utils.connection_workflow AMQPConnectionWorkflow - reporting success: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1a050> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:36,586 INFO pika.adapters.blocking_connection Connection workflow succeeded: <SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1a050> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>
+dutyflow-app  | 2026-12-30 02:26:36,586 INFO pika.adapters.blocking_connection Created channel=1
+dutyflow-app  | 2026-12-30 02:26:36,589 INFO pika.adapters.blocking_connection Closing connection (200): Normal shutdown
+dutyflow-app  | 2026-12-30 02:26:36,589 INFO pika.channel Closing channel (200): 'Normal shutdown' on <Channel number=1 OPEN conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1a050> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:36,590 INFO pika.channel Received <Channel.CloseOk> on <Channel number=1 CLOSING conn=<SelectConnection OPEN transport=<pika.adapters.utils.io_services_utils._AsyncPlaintextTransport object at 0x7fdaaed1a050> params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>>
+dutyflow-app  | 2026-12-30 02:26:36,590 INFO pika.connection Closing connection (200): 'Normal shutdown'
+dutyflow-app  | 2026-12-30 02:26:36,590 INFO pika.adapters.utils.io_services_utils Aborting transport connection: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 43206), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:36,591 INFO pika.adapters.utils.io_services_utils _AsyncTransportBase._initate_abort(): Initiating abrupt asynchronous transport shutdown: state=1; error=None; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 43206), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:36,591 INFO pika.adapters.utils.io_services_utils Deactivating transport: state=1; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 43206), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:36,591 INFO pika.connection AMQP stack terminated, failed to connect, or aborted: opened=True, error-arg=None; pending-error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:36,591 INFO pika.connection Stack terminated due to ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672)
+dutyflow-app  | 2026-12-30 02:26:36,591 INFO pika.adapters.utils.io_services_utils Closing transport socket and unlinking: state=3; <socket.socket fd=21, family=2, type=1, proto=6, laddr=('172.18.0.3', 43206), raddr=('172.18.0.6', 5672)>
+dutyflow-app  | 2026-12-30 02:26:36,591 INFO pika.adapters.blocking_connection User-initiated close: result=_OnClosedArgs(connection=<SelectConnection CLOSED transport=None params=<URLParameters host=rabbitmq port=5672 virtual_host=/ ssl=False>>, error=ConnectionClosedByClient: (200) 'Normal shutdown' (host='rabbitmq', port=5672))
+dutyflow-app  | INFO:     172.18.0.4:48032 - "POST /api/v1/incidents/3/acknowledge HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:48032 - "POST /api/v1/incidents/3/runbooks/rollback-market-query/plan HTTP/1.1" 201 Created
+dutyflow-app  | INFO:     172.18.0.4:48032 - "POST /api/v1/runbook-runs/3/request-approval HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:48032 - "POST /api/v1/runbook-runs/3/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:48032 - "POST /api/v1/runbook-runs/3/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:48032 - "POST /api/v1/runbook-runs/3/execute HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:48032 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:48032 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:48032 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:48032 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:48032 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "POST /api/v1/incidents/3/runbooks/close-maintenance-page/plan HTTP/1.1" 201 Created
+dutyflow-app  | INFO:     172.18.0.4:50494 - "POST /api/v1/runbook-runs/4/request-approval HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "POST /api/v1/runbook-runs/4/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "POST /api/v1/runbook-runs/4/approve HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "POST /api/v1/runbook-runs/4/execute HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "GET /api/v1/runbook-runs/4 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "GET /api/v1/runbook-runs/4 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "PUT /api/v1/incidents/3/postmortem HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50494 - "GET /api/v1/incidents/3/evidence?format=json HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:58398 - "DELETE /api/v1/config/change-window/override HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:46458 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50430 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50430 - "GET /api/v1/incidents HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50430 - "GET /api/v1/runbook-runs/2 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50430 - "GET /api/v1/runbook-runs/1 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50430 - "GET /api/v1/runbook-runs/3 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50430 - "GET /api/v1/runbook-runs/4 HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:50430 - "GET /api/v1/audit/verify HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:33666 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:34582 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:59304 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:46532 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:58538 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:45882 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:37492 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:36088 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:53746 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:37456 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:43220 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:53204 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:33738 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:37172 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:55908 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:55454 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:54388 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52620 - "GET /healthz HTTP/1.1" 200 OK
+dutyflow-app  | INFO:     172.18.0.4:52620 - "GET /readyz HTTP/1.1" 200 OK

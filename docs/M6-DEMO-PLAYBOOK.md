@@ -43,7 +43,7 @@
 | 复盘台账 `/replay` | 事故 3 / 待补充 2 / 复盘已完成 1 / 证据包导出 2；A「已完成 + 已导出」、C「待补充 3 项 + 已导出」、B「未填写 + 未导出」 |
 | 事故 A 回放 | 含事件 / 审批 / 执行 / 治理 / 审计五层；验证样本显示「HTTP 200 / 耗时 118ms 左右 / 通过」；审计链 `valid` |
 | 事故 C 回放 | 执行层含「验证未通过，自动回滚止损」、r1「验证失败时打开 Nginx 维护页」成功、`/quote` 验证失败样本 3 次（1500ms 左右）；后期 close 计划 succeeded |
-| 审计链 | `GET /api/v1/audit/verify` → `valid=true`；条数约 35–37（取决于是否交易时段触发临时冻结覆盖 2 条） |
+| 审计链 | `GET /api/v1/audit/verify` → `valid=true`；非交易时段约 39 条；交易时段多 2 条临时冻结覆盖/清除（2026-12-30 10:30 CST 第四次云上造数实测 41 条） |
 | 行情入口 `http://<公网IP>:30080/` | HTTP 200，`application/json`，`version=v1-good`；维护页已恢复 normal（503 已解除） |
 | k3s | `market-query-svc` 镜像/环境回到基线（`APP_VERSION=v1-good`、`DEFAULT_LATENCY_MS=0`）；`market-entry` ConfigMap `data.mode=normal` |
 | 冻结覆盖 | 已清空（`GET /api/v1/config/change-window` 的 `override_mode=null`），恢复按交易时段自动冻结 |
@@ -208,9 +208,11 @@ bash scripts/restore_mysql.sh /opt/dutyflow-backup/dutyflow-drill-before-<时间
 
 ---
 
-## 7. 云端执行步骤（M6 首次上线）
+## 7. 云端执行步骤（M6 上线；2026-12-30 已完成）
 
-当前云上 `/opt/dutyflow` 初始为 M5 验收版本 `a3e0865`（`c2b9a52` 为验收文档/证据提交）；M6 上线（含首跑修复）需同步到最新 `main`：
+> **已验收**：2026-12-30 云上 `/opt/dutyflow` 已到 `2809470`，仅同步代码后重跑 `demo_reset.sh --yes`（无 rebuild/迁移）即成功；8 个主机证据、16 张只读公网重放截图与验收记录见 [M6 云端验收](evidence/M6-cloud-acceptance.md)。以下步骤保留为首次上线/下次重置与升级参考；本次首跑曾需 `docker compose up -d --build app`，后续 M6 修复只改脚本，无需重建。
+
+云上原本为 M5 验收版本 `a3e0865`（`c2b9a52` 为验收文档/证据提交）；M6 上线（含首跑修复）需同步到最新 `main`（本次最终到 `2809470`）：
 
 ```bash
 cd /opt/dutyflow
@@ -286,7 +288,8 @@ bash scripts/backup_mysql.sh --tag m6-demo 2>&1 | tee docs/evidence/M6-backup.tx
   - `tests/test_m6_demo_seed_e2e.py` 2 例（内存端到端，0.2s）：`FakeWorld` 模拟登录/webhook/事故/审批/执行/回放接口 + `FakeKubectl` 模拟 K8s 基线/版本注入，完整跑通 `demo_seed.main()` 并断言 A/B/C 终态与导出、以及中途失败时 `finally` 清理复位——可捕获首跑 A 步断言错与二次重跑 C 步入口探测 lambda 错；
   - 既有 M1–M5 用例全部保持通过（含 M5 复盘 Markdown 表格完整性回归：步骤表必须连续，验证样本在表后独立成段）。
 - shell 脚本：`bash -n` 三个脚本通过；WSL 桩测试（假 docker/curl）验证 backup 输出 12 表/600 权限/SHA、restore 无 `--yes` 拒绝、restore 全流程（安全备份→停服务→导入→计数→清 Redis→起服务→restart nginx→healthz/readyz）、demo_reset `--help` 与风险提示。
-- 本地 `demo_seed.py` 的完整 K8s 端到端未在 Windows 本机执行（无 k3s/kubectl 环境）；编排逻辑由 `tests/test_m6_demo_seed.py` 与 `tests/test_m6_demo_seed_e2e.py` 的 fake 后端覆盖，真实链路留待云端重跑（见第 7 节）。
+- 本地 `demo_seed.py` 的完整 K8s 端到端未在 Windows 本机执行（无 k3s/kubectl 环境）；编排逻辑由 `tests/test_m6_demo_seed.py` 与 `tests/test_m6_demo_seed_e2e.py` 的 fake 后端覆盖，真实链路由云端造数与验收覆盖（见 [M6 云端验收](evidence/M6-cloud-acceptance.md)）。
+- **2026-12-30 云端造数最终结果**：第三次重跑（09:56 CST）因云上仍在旧 `b3afdc5` 上复现同一 C 步 lambda 崩溃；改用本地增量 bundle 把云上同步到 `2809470` 后第四次重跑成功（10:30 CST，stamp `261230022557`）：A `INC-20261230-2FF4FA` + `EV-20261230-CAB596` ZIP（24315 字节）、B `INC-20261230-34A1EE`（0/2 待审批）、C `INC-20261230-8F83A6` 自动回滚（1504ms / 3 次）+ close 恢复 + `EV-20261230-C54768` JSON；核对控制台 3/1/1/1、待审批 1、审计链 41 条 valid、入口 200 `v1-good`、临时覆盖/静默已清，无 Traceback。完整证据与截图见 [M6 云端验收](evidence/M6-cloud-acceptance.md)。
 - **2026-12-29 云端造数两次失败的回归**：① 首跑 A 步 ack 后断言事故仍为 `open`，误报「告警恢复不应自动关单」→ 改为断言保持 `acknowledged`（`check_alert_recovery_keeps_acknowledged`，`b3afdc5`）；② 二次重跑 A/B/C 与 `[清理]` 均成功，但 C 末尾等待入口恢复的 lambda 把 `entry_info()` 三元组当单参数传入而 `TypeError`，导致 C 复盘/JSON 导出与 `final_verify` 未执行 → 抽出 `entry_ready()` 并加 `test_entry_ready_checks_status_and_version`，同时补 `tests/test_m6_demo_seed_e2e.py` 全链路回归。两次失败证据留档在本地 `.preview/m6-first-run-failed/` 与 `.preview/m6-second-run-failed/`（不进仓库）。
 - 复盘 Markdown 修复：`app/services/postmortem.py::_run_step_sections` 原先在每个带样本的步骤后插入「验证样本：…」行，会截断 5.3 的 Markdown 表格；现改为先输出完整表格，再在表后以 `**验证样本：**` 列出每步样本（`- 步骤名：#1 HTTP 200 / 118ms / 通过`），完整样本仍在 `runs.json`。样例见 [POSTMORTEM_SAMPLE.md](POSTMORTEM_SAMPLE.md)。
 
@@ -320,8 +323,8 @@ bash scripts/backup_mysql.sh --tag m6-demo 2>&1 | tee docs/evidence/M6-backup.tx
 | `docs/portfolio/ONE-PAGER.md` / `RESUME-BULLETS.md` / `INTERVIEW-QA.md` | 求职作品包：一页纸 / 简历 bullet / 面试问答。 |
 | `.github/workflows/tests.yml` | GitHub Actions：push/PR 跑 `pytest -q`（无外部服务依赖）。 |
 
-关联：[README](../README.md) · [ROADMAP](ROADMAP.md) · [M4-EXECUTOR](M4-EXECUTOR.md) · [M5-REPLAY-POSTMORTEM](M5-REPLAY-POSTMORTEM.md) · [M5 云端验收](evidence/M5-cloud-acceptance.md) · [M4 上云故障复盘](M4-CLOUD-INCIDENT-REVIEW.md)。
+关联：[README](../README.md) · [ROADMAP](ROADMAP.md) · [M4-EXECUTOR](M4-EXECUTOR.md) · [M5-REPLAY-POSTMORTEM](M5-REPLAY-POSTMORTEM.md) · [M5 云端验收](evidence/M5-cloud-acceptance.md) · [M6 云端验收](evidence/M6-cloud-acceptance.md) · [M4 上云故障复盘](M4-CLOUD-INCIDENT-REVIEW.md)。
 
 ---
 
-*最后更新：2026-12-29（M6 本地实现与测试完成，177 passed；云端造数两次失败的缺陷已修并补端到端回归，待云端重跑通过、验收与录屏）。*
+*最后更新：2026-12-30（M6 云端验收通过：云上 `2809470`、`demo_reset.sh --yes` 第四次成功、A/B/C 就绪、审计链 41 条 valid、8 个主机证据与 16 张只读公网重放截图已归档，见 [M6 云端验收](evidence/M6-cloud-acceptance.md)；剩余：5–8 分钟演示视频、安全组收紧、`git tag v1.0`、简历定稿）。*
