@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DutyFlow M1.5 端到端验收脚本（仅用标准库，可在云主机或本机运行）。
+"""DutyFlow 端到端验收脚本（仅用标准库，可在云主机或本机运行）。
 
 用法：
   python3 scripts/smoke_m1.py                         # 默认访问 http://127.0.0.1:8080，交互式输入值班员密码
@@ -164,13 +164,13 @@ def build_payload(run_id: str) -> dict:
         "receiver": "dutyflow",
         "groupLabels": {"alertname": "HighLatency", "service": "market-query-svc"},
         "commonLabels": labels,
-        "commonAnnotations": {"summary": summary, "description": "M1 验收脚本生成的模拟告警"},
+        "commonAnnotations": {"summary": summary, "description": "验收脚本生成的模拟告警"},
         "externalURL": "http://alertmanager:9093",
         "alerts": [
             {
                 "status": "firing",
                 "labels": {**labels, "instance": "market-query-svc-7d9c:9102"},
-                "annotations": {"summary": summary, "description": "M1 验收脚本生成的模拟告警"},
+                "annotations": {"summary": summary, "description": "验收脚本生成的模拟告警"},
                 "startsAt": now,
                 "endsAt": "0001-01-01T00:00:00Z",
                 "generatorURL": "http://prometheus:9090/graph",
@@ -182,7 +182,7 @@ def build_payload(run_id: str) -> dict:
 
 def main() -> int:
     run_id = datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S")
-    print(f"DutyFlow M1.5 smoke test -> {BASE_URL} (run={run_id})")
+    print(f"DutyFlow smoke test -> {BASE_URL} (run={run_id})")
 
     # 1. 健康检查（公开）
     _, _, health, _ = request("GET", "/healthz")
@@ -311,7 +311,7 @@ def main() -> int:
     request("GET", "/api/v1/incidents", cookie=cookie_pair, expected=401)
     print("[10/10] logout revoked session; old cookie replay blocked (page 303, API 401)")
 
-    print("M1 SMOKE PASSED")
+    print("SMOKE PASSED")
     return 0
 
 
@@ -319,5 +319,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except CheckFailure as exc:
-        print(f"M1 SMOKE FAILED: {exc}", file=sys.stderr)
+        print(f"SMOKE FAILED: {exc}", file=sys.stderr)
         sys.exit(1)

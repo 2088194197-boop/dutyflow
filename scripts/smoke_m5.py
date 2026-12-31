@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DutyFlow M5 端到端验收脚本（仅标准库；可在云主机 /opt/dutyflow 或本地运行）。
+"""DutyFlow 端到端验收脚本（仅标准库；可在云主机 /opt/dutyflow 或本地运行）。
 
 覆盖链路（10 步，约 40–90 秒，不触发任何 K8s / Nginx 动作）：
   1) healthz / readyz 与匿名拦截（/replay 页面、回放 API、证据 API、复盘 Markdown）；
@@ -13,7 +13,7 @@
   9) 非法 format 422、缺失事故 404；
  10) 登出 → 旧 Cookie 被拦 → 最终审计链校验（篡改定位与缺失状态行由 pytest 覆盖，云端不做破坏性测试）。
 
-用法（云主机 /opt/dutyflow，app 已升级到 M5 并完成迁移 005）：
+用法（云主机 /opt/dutyflow，app 已包含回放与复盘功能并完成迁移 005）：
   python3 scripts/smoke_m5.py
   DUTYFLOW_ADMIN_PASSWORD=xxx python3 scripts/smoke_m5.py
   BASE_URL=http://127.0.0.1:8080 python3 scripts/smoke_m5.py --incident-id 14
@@ -254,7 +254,7 @@ def _check_manifest_hashes(manifest: dict, files: dict) -> None:
 
 def main(argv=None) -> int:
     global BASE_URL
-    parser = argparse.ArgumentParser(description="DutyFlow M5 end-to-end smoke test (replay -> postmortem -> evidence bundle)")
+    parser = argparse.ArgumentParser(description="DutyFlow end-to-end smoke test (replay -> postmortem -> evidence bundle)")
     parser.add_argument("--demo-users", default=DEMO_USERS_ENV or str(ROOT / "deploy" / "demo_users.txt"),
                         help="演示凭据文件（默认 deploy/demo_users.txt）")
     parser.add_argument("--base-url", default=BASE_URL, help="控制台地址，默认 %s" % BASE_URL)
@@ -275,7 +275,7 @@ def main(argv=None) -> int:
     for name in ("oncall", "approver2"):
         check(name in demo_users, "演示账号文件缺少 %s；请重新执行 bash scripts/m3_prepare.sh" % name)
     admin_password = _resolve_admin_password()
-    print("DutyFlow M5 smoke test -> %s (run=%s)" % (BASE_URL, run_stamp), flush=True)
+    print("DutyFlow smoke test -> %s (run=%s)" % (BASE_URL, run_stamp), flush=True)
 
     admin_cookie = ""
     try:
@@ -418,7 +418,7 @@ def main(argv=None) -> int:
                           "发布前未在预发环境执行延迟基线检查。",
             "response_review": "Alertmanager 告警自动建档后，值班员确认接手；按 rollback-market-query 预案完成 dry-run、双人四眼审批，"
                                "执行器回滚 K8s Deployment 并验证 /healthz 与 /quote；验证失败时自动打开 Nginx 维护页止损。"
-                               "（M5 验收轮次 %s）" % run_stamp,
+                               "（验收轮次 %s）" % run_stamp,
             "action_items": "1) 发布流水线增加 P99 延迟基线门禁；2) 新版本发布后自动执行 60 秒金丝雀观察；3) 将延迟注入开关纳入变更审批清单。",
             "owner": "oncall",
         }
@@ -591,7 +591,7 @@ def main(argv=None) -> int:
         print("    logout revoked sessions; old cookies blocked (page 303 + API 401); audit valid entries=%d"
               % verify.get("entries"), flush=True)
 
-        print("M5 SMOKE PASSED", flush=True)
+        print("SMOKE PASSED", flush=True)
         print("    事故 %s (#%d)：回放 %d 条（叙事 %d + 审计 %d）；复盘已补齐；JSON %s / ZIP %s 导出并校验通过"
               % (incident_no, incident_id, len(timeline), narrative, len(by_layer["audit"]), export_no, zip_export_no), flush=True)
         return 0

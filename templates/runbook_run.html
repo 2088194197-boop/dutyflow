@@ -427,7 +427,7 @@
   </div>
   {% endif %}
   {% endfor %}
-  <div class="note-foot"><span class="mono">M4</span> 执行器只按审批时固化的步骤快照与动作白名单执行；每个步骤的执行结果、验证样本与回滚记录都会写入审计链与时间线。</div>
+  <div class="note-foot"><span class="mono">说明</span> 执行器只按审批时固化的步骤快照与动作白名单执行；每个步骤的执行结果、验证样本与回滚记录都会写入审计链与时间线。</div>
 </section>
 {% endif %}
 
@@ -551,7 +551,7 @@
         <summary>{{ icon("hash", 12) }}查看完整预案快照（生成时的不可变副本）</summary>
         <pre class="code-block mono">{{ run.snapshot_pretty }}</pre>
       </details>
-      <div class="note-foot"><span class="mono">M4</span> 计划在生成时固化为快照并计算 SHA-256；执行器只按快照与动作白名单执行，执行前会重新校验 Runbook 未改动；真实执行结果见上方「执行与验证记录」。</div>
+      <div class="note-foot"><span class="mono">说明</span> 计划在生成时固化为快照并计算 SHA-256；执行器只按快照与动作白名单执行，执行前会重新校验 Runbook 未改动；真实执行结果见上方「执行与验证记录」。</div>
     </section>
 
     <section class="panel" aria-labelledby="run-audit-heading">
@@ -678,7 +678,7 @@
       {% elif run.execution_expires_at and st == "approved" %}
       <div class="deadline-row{% if run.is_expired %} is-expired{% endif %}">{{ icon("clock", 13) }}<span>执行窗口截止 <span class="mono">{{ run.execution_expires_at|iso_dt }} UTC</span></span></div>
       {% endif %}
-      <div class="note-foot"><span class="mono">M4</span> 自审拦截在服务端执行：发起人与生成人不能审批；同一审批人重复投票返回 409。</div>
+      <div class="note-foot"><span class="mono">说明</span> 自审拦截在服务端执行：发起人与生成人不能审批；同一审批人重复投票返回 409。</div>
     </section>
 
     <section class="panel side-panel" aria-labelledby="run-timeline-heading">
@@ -714,7 +714,7 @@
       {% else %}
       <p class="side-empty">暂无与本计划绑定的流转事件。</p>
       {% endif %}
-      <div class="note-foot"><span class="mono">M4</span> 计划生成、审批、执行请求、执行开始/完成/失败与回滚止损都会同时写入事故时间线与审计链。</div>
+      <div class="note-foot"><span class="mono">说明</span> 计划生成、审批、执行请求、执行开始/完成/失败与回滚止损都会同时写入事故时间线与审计链。</div>
     </section>
 
     <section class="panel side-panel" aria-labelledby="run-profile-heading">
@@ -740,7 +740,7 @@
         {% if run.verification_passed is not none %}<div><dt>验证结论</dt><dd>{% if run.verification_passed %}通过{% else %}未通过{% endif %}</dd></div>{% endif %}
         <div><dt>Break-glass</dt><dd>{% if run.break_glass %}是 · {{ run.break_glass_reason or "未填写原因" }}{% else %}否{% endif %}</dd></div>
       </dl>
-      <div class="note-foot"><span class="mono">M4</span> 计划一旦生成，快照与 SHA-256 固化；审批、请求执行与执行器接管前都会重新校验磁盘上的 Runbook 未改动。</div>
+      <div class="note-foot"><span class="mono">说明</span> 计划一旦生成，快照与 SHA-256 固化；审批、请求执行与执行器接管前都会重新校验磁盘上的 Runbook 未改动。</div>
     </section>
   </aside>
 </div>

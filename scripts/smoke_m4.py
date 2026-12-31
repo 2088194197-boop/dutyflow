@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DutyFlow M4 端到端验收脚本（仅标准库 + 本机 kubectl；在云主机 /opt/dutyflow 运行）。
+"""DutyFlow 端到端验收脚本（仅标准库 + 本机 kubectl；在云主机 /opt/dutyflow 运行）。
 
 覆盖链路（10 步，约 4–6 分钟）：
   1) healthz / readyz 与匿名拦截；
@@ -495,7 +495,7 @@ def concurrent_execute(cookie: str, run_id: int, note: str):
 
 def main(argv=None) -> int:
     global BASE_URL, QUERY_BASE, ENTRY_BASE, KUBECTL
-    parser = argparse.ArgumentParser(description="DutyFlow M4 end-to-end smoke test (real alert -> runbook -> k3s executor)")
+    parser = argparse.ArgumentParser(description="DutyFlow end-to-end smoke test (real alert -> runbook -> k3s executor)")
     parser.add_argument("--demo-users", default=DEMO_USERS_ENV or str(ROOT / "deploy" / "demo_users.txt"),
                         help="演示凭据文件（默认 deploy/demo_users.txt）")
     parser.add_argument("--base-url", default=BASE_URL, help="控制台地址，默认 %s" % BASE_URL)
@@ -533,7 +533,7 @@ def main(argv=None) -> int:
         check(name in demo_users, "演示账号文件缺少 %s；请重新执行 bash scripts/m3_prepare.sh" % name)
     admin_password = _resolve_admin_password()
 
-    print("DutyFlow M4 smoke test -> %s (k8s=%s, query=%s, entry=%s, run=%s)"
+    print("DutyFlow smoke test -> %s (k8s=%s, query=%s, entry=%s, run=%s)"
           % (BASE_URL, NAMESPACE, QUERY_BASE, ENTRY_BASE, run_stamp), flush=True)
 
     traffic = None
@@ -579,7 +579,7 @@ def main(argv=None) -> int:
         check(bool(today), "未取得今日 CST 日期：%s" % window)
         _, _, saved, _ = request(
             "PUT", "/api/v1/config/change-window/override", cookie=admin_cookie,
-            body={"effective_date": today, "mode": "force_open", "note": "M4 smoke %s 放行" % run_stamp},
+            body={"effective_date": today, "mode": "force_open", "note": "smoke %s 放行" % run_stamp},
         )
         cw = saved.get("change_window") or {}
         check(saved.get("override", {}).get("mode") == "force_open", "force_open 覆盖未生效：%s" % saved)
@@ -619,10 +619,10 @@ def main(argv=None) -> int:
         start("plan rollback -> four-eyes -> concurrent execute (one wins) -> executor succeeds")
         run_v2_id = plan_and_approve(
             oncall_cookie, approver1_cookie, approver2_cookie, incident_v2_id, "rollback-market-query",
-            request_note="M4 smoke：P99 超过 800ms，按预案回滚到上一版本",
-            approve_note="已核对爆炸半径与回滚步骤，同意执行（M4 smoke）",
+            request_note="执行器 smoke：P99 超过 800ms，按预案回滚到上一版本",
+            approve_note="已核对爆炸半径与回滚步骤，同意执行（执行器 smoke）",
         )
-        results = concurrent_execute(oncall_cookie, run_v2_id, "M4 smoke 并发执行请求")
+        results = concurrent_execute(oncall_cookie, run_v2_id, "执行器 smoke 并发执行请求")
         statuses = [status for status, _ in results]
         check(statuses == [200, 409], "并发 execute 期望 [200, 409]，实际：%s" % statuses)
         conflict_detail = str((results[1][1] or {}).get("detail", ""))
@@ -712,12 +712,12 @@ def main(argv=None) -> int:
 
         run_v4_id = plan_and_approve(
             oncall_cookie, approver1_cookie, approver2_cookie, incident_v4_id, "rollback-market-query",
-            request_note="M4 smoke 故障演练：回滚到上一版（仍为坏版）",
-            approve_note="已核对演练影响与回滚步骤，同意执行（M4 smoke）",
+            request_note="执行器 smoke 故障演练：回滚到上一版（仍为坏版）",
+            approve_note="已核对演练影响与回滚步骤，同意执行（执行器 smoke）",
         )
         _, _, requested, _ = request(
             "POST", "/api/v1/runbook-runs/%d/execute" % run_v4_id, cookie=oncall_cookie,
-            body={"note": "M4 smoke 故障演练：按审批计划执行"},
+            body={"note": "执行器 smoke 故障演练：按审批计划执行"},
         )
         check(requested.get("status") == "execution_requested", "故障演练 execute 状态异常：%s" % requested.get("status"))
         run_v4 = wait_run_terminal(oncall_cookie, run_v4_id, args.exec_timeout)
@@ -763,12 +763,12 @@ def main(argv=None) -> int:
         health = wait_for("NodePort /healthz 返回 v1-good", lambda: (lambda d: d if d and d.get("version") == "v1-good" else None)(query_healthz()), 45, 2.0)
         run_close_id = plan_and_approve(
             oncall_cookie, approver1_cookie, approver2_cookie, incident_v4_id, "close-maintenance-page",
-            request_note="M4 smoke：坏版本已清除，关闭维护页恢复行情入口",
-            approve_note="已确认行情服务恢复 v1-good，同意关闭维护页（M4 smoke）",
+            request_note="执行器 smoke：坏版本已清除，关闭维护页恢复行情入口",
+            approve_note="已确认行情服务恢复 v1-good，同意关闭维护页（执行器 smoke）",
         )
         _, _, requested, _ = request(
             "POST", "/api/v1/runbook-runs/%d/execute" % run_close_id, cookie=oncall_cookie,
-            body={"note": "M4 smoke 恢复：按审批计划关闭维护页"},
+            body={"note": "执行器 smoke 恢复：按审批计划关闭维护页"},
         )
         check(requested.get("status") == "execution_requested", "关闭维护页 execute 状态异常：%s" % requested.get("status"))
         run_close = wait_run_terminal(oncall_cookie, run_close_id, args.exec_timeout)
@@ -837,7 +837,7 @@ def main(argv=None) -> int:
         print("    override cleared (auto window: %s); logout revoked; replay blocked; audit valid (entries=%d); traffic ok=%d err=%d"
               % (window_after.get("label"), verify.get("entries"), ok_count, err_count), flush=True)
 
-        print("M4 SMOKE PASSED", flush=True)
+        print("SMOKE PASSED", flush=True)
         return 0
     finally:
         if traffic is not None:

@@ -1,4 +1,4 @@
--- DutyFlow M3 schema: users / runbook_runs / runbook_approvals / freeze_overrides
+-- DutyFlow schema: users / runbook_runs / runbook_approvals / freeze_overrides
 -- 说明：MySQL 8.0 / utf8mb4。
 -- 设计要点：
 --   1) users 是控制台角色账号（requester/approver/admin）；环境管理员 opsadmin 仍走 ADMIN_* 环境变量，不落本表。

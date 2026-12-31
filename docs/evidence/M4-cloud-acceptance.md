@@ -21,7 +21,7 @@
 | 审计链 | 全程 `valid=true`；最终 entries=239，无断链 | `M4-smoke.txt` + 复核脚本 |
 | K8s 执行面 | 3 个 Pod Running；`market-entry` 2/2；NodePort 30080 / 30002 | `M4-k8s-workloads.txt`、`M4-k8s-nodes.txt` |
 
-当天实际发生的故障与修复（E1–E11）已单独整理在 [docs/M4-CLOUD-INCIDENT-REVIEW.md](../M4-CLOUD-INCIDENT-REVIEW.md)，本文 §8 只列摘要。
+当天实际发生的故障与修复（E1–E11）已单独整理在 [docs/CLOUD-INCIDENT-REVIEW.md](../CLOUD-INCIDENT-REVIEW.md)，本文 §8 只列摘要。
 
 ---
 
@@ -207,7 +207,7 @@ executor（k3s Deployment，dutyflow-app:local）── 调 K8s API 滚动回滚
 ### 6.3 代码与文档
 
 - 提交：`5a58a30`（M4 执行器/回滚/审计/UI，12-25）、`f8833cc`、`183d979`、`35fde73`、`3846d75`、`57e69f8`、`109ac6b`（12-28，云上验收版本）；`61adc18`（12-28 文案修复，**未上云**，见 §9）。
-- 文档：`docs/M4-EXECUTOR.md`、`docs/M4-K3S-INSTALL.md`、`docs/M4-CLOUD-INCIDENT-REVIEW.md`（当天故障复盘）、`docs/evidence/M3-cloud-acceptance.md`（上一里程碑）。
+- 文档：`docs/EXECUTOR.md`、`docs/K3S-INSTALL.md`、`docs/CLOUD-INCIDENT-REVIEW.md`（当天故障复盘）、`docs/evidence/M3-cloud-acceptance.md`（上一阶段）。
 
 ---
 

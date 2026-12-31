@@ -1,4 +1,4 @@
--- DutyFlow M2 schema: notifications（MQ 消费幂等账本）
+-- DutyFlow schema: notifications（MQ 消费幂等账本）
 -- 说明：MySQL 8.0 / utf8mb4；event_key 唯一，保证同一条事件重复投递时只落一条通知。
 SET NAMES utf8mb4;
 

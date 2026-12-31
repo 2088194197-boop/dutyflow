@@ -43,7 +43,7 @@ def _material(
 
 
 def _chain_head(db: Session) -> Tuple[str, int, int]:
-    """从现有审计记录推算链头（兼容 M4 之前已存在、尚未建状态行的数据库）。"""
+    """从现有审计记录推算链头（兼容早期已存在、尚未建状态行的数据库）。"""
     last = db.execute(
         select(AuditLog).order_by(AuditLog.id.desc()).limit(1)
     ).scalar_one_or_none()
@@ -63,7 +63,7 @@ def _lock_chain_state(db: Session) -> AuditChainState:
 
     last_hash, last_id, count = _chain_head(db)
     if count > 0:
-        # M4 起状态行是防删尾的锚点：004 迁移会为历史记录回填状态行；
+        # 状态行是防删尾的锚点：004 迁移会为历史记录回填状态行；
         # 运行期若状态行消失且库里仍有记录，宁可失败也不按现存记录重建链头。
         raise AuditChainIntegrityError(
             f"审计链状态行缺失，但已存在 {count} 条审计记录；拒绝重建链头，请排查状态行是否被删除"
@@ -97,7 +97,7 @@ def append_audit(
 ) -> AuditLog:
     """追加一条 hash-chain 审计记录；调用方负责 commit。
 
-    M4 起在写入前锁定 audit_chain_state 单行（MySQL: SELECT ... FOR UPDATE；
+    写入前锁定 audit_chain_state 单行（MySQL: SELECT ... FOR UPDATE；
     SQLite: BEGIN IMMEDIATE），确保并发写入时 prev_hash 一定指向真正的链尾，
     不会出现两条记录引用同一个前驱的“分叉链”。"""
     state = _lock_chain_state(db)

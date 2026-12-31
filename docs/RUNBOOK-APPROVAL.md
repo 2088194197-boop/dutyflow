@@ -1,11 +1,11 @@
-# M3：Runbook DSL、四眼审批与交易时段冻结
+# 审批与冻结：Runbook DSL、四眼审批与交易时段冻结
 
 > 状态：2026-12-24 本地完成（`pytest` 48 passed；14 步 `scripts/smoke_m3.py` 通过；11 张界面截图审阅通过）；2026-12-25 演示账号改为固定密码并新增 3 个用例（`pytest` 51 passed）；**2026-12-25 云主机验收通过**（云上 `931597f`，12 张云验收截图 `docs/evidence/ui/cloud-m3/`，记录见 [evidence/M3-cloud-acceptance.md](evidence/M3-cloud-acceptance.md)）。云主机步骤见第 10 节。
-> 关联文档：[M1.5 登录与界面](M1.5-AUTH-UI.md) · [M2 告警与状态机](M2-ALERT-ACTION.md) · [路线图](ROADMAP.md)
+> 关联文档：[登录与界面：单用户登录与值班台界面重做](AUTH-UI.md) · [告警与通知：告警与值班状态机](ALERT-ACTION.md) · [README](../README.md)
 
 ## 1. 这一阶段做了什么
 
-M3 把 DutyFlow 从「告警 → 事故 → 确认/恢复」推进到「事故 → 处置计划 → 四眼审批 → 请求执行」，并第一次把**金融交易时段的变更纪律**写进代码：
+审批与冻结阶段把 DutyFlow 从「告警 → 事故 → 确认/恢复」推进到「事故 → 处置计划 → 四眼审批 → 请求执行」，并第一次把**金融交易时段的变更纪律**写进代码：
 
 | 能力 | 说明 |
 | --- | --- |
@@ -17,7 +17,7 @@ M3 把 DutyFlow 从「告警 → 事故 → 确认/恢复」推进到「事故 �
 | 审批队列 | `/approvals`：待审批、已通过待执行、已请求执行、驳回/过期；管理员可设置/清除冻结覆盖 |
 | 审计与时间线 | 计划、审批、驳回、执行请求、过期、冻结覆盖全部进审计链（SHA-256 链）与事故/计划时间线；本阶段**不**发 MQ 通知 |
 
-仍未实现（M4/M5）：真正执行 `kubectl rollout undo` 与 Nginx 维护页切换、执行结果/验证结果回写、回放与复盘、K8s 部署、真实 IM 通知、Grafana/Loki。
+仍未实现（执行器与回放）：真正执行 `kubectl rollout undo` 与 Nginx 维护页切换、执行结果/验证结果回写、回放与复盘、K8s 部署、真实 IM 通知、Grafana/Loki。
 
 ## 2. 角色与权限矩阵
 
@@ -67,7 +67,7 @@ rollback:                            # 回滚方案（破坏性必填）
 
 | action | 参数约束 | 展示语义 |
 | --- | --- | --- |
-| `k8s.get_rollout` | `namespace: dutyflow`、`deployment: market-query-svc` | 只读 K8s 状态（M4 真实执行） |
+| `k8s.get_rollout` | `namespace: dutyflow`、`deployment: market-query-svc` | 只读 K8s 状态（执行器真实执行） |
 | `k8s.rollout_undo` | 同上 | 会改变状态：回滚到上一 revision |
 | `nginx.enable_maintenance` | `upstream: market-query-svc` | 会改变状态：打开 Nginx 维护页（503） |
 | `nginx.disable_maintenance` | `upstream: market-query-svc` | 会改变状态：恢复 upstream 转发 |
@@ -103,7 +103,7 @@ planned ──提交审批──▶ pending_approval ──达到 quorum──�
 - 状态集合：`planned`、`pending_approval`、`approved`、`rejected`、`execution_requested`（另有惰性 `expired`）。
 - 审批窗口：`requested_at + APPROVAL_TTL_SECONDS`（默认 1800 秒）；到期后投票/查看都会判过期并写 `runbook.expired` 审计与 `runbook_expired` 事件。
 - 执行窗口：最后一次通过后 `approved_at + APPROVAL_TTL_SECONDS`；发起执行请求须在窗口内。
-- `execution_requested` 只是「已请求执行」；M3 **不**真正操作 K8s/Nginx，也不发 MQ；M4 执行器消费该状态并回写执行/验证结果。
+- `execution_requested` 只是「已请求执行」；审批与冻结 **不**真正操作 K8s/Nginx，也不发 MQ；执行器消费该状态并回写执行/验证结果。
 - 审批记录写入 `runbook_approvals`（`UNIQUE(run_id, approver)`），同一人重复投票返回 409 `duplicate_approval`。
 - 页面/API 错误码（`RunbookError.code`；API `detail` 形如 `code: message`，页面以 `?notice=<code>` 回显）：
 
@@ -174,7 +174,7 @@ planned ──提交审批──▶ pending_approval ──达到 quorum──�
 | `/` | 事故值班台 | 顶部冻结状态 chip（交易时段冻结中/不冻结/全天冻结）；有待审批计划时显示队列横幅「N 份处置计划等待审批…（quorum/ttl_minutes）」；导航「审批队列」带待审批数量徽标；手机端横向导航 |
 | `/incidents/{id}` | 事故详情 | 新增「处置预案」面板：3 张预案卡（风险、只读/破坏性、前置条件逐条 ✓/✗、步骤/验证/回滚计数、生成 dry-run 计划按钮；破坏性按钮带二次确认；审批人/无权限角色看不到按钮）；「本事故的处置计划」列表（状态、已批 N/M、进入计划） |
 | `/runbooks` | 处置预案库 | 当前冻结窗口条；3 个预案卡（sha256、前置条件、爆炸半径、步骤/验证/回滚、快照 YAML 折叠）；最近计划表；「去值班台选择事故」入口 |
-| `/runbook-runs/{id}` | 处置计划详情 | 状态卡；5 步流程条（生成计划 → 提交审批 → 四眼审批 → 请求执行 → K8s/Nginx 执行与验证回写/M4）；按角色与状态渲染的处置区（提交四眼审批 / 通过·驳回 / 请求执行 / 已闭环说明 / 冻结关闭说明）；爆炸半径、前置条件、步骤清单、验证步骤、回滚步骤、原始快照；四眼进度与投票记录；时间线；审计存证；计划档案 |
+| `/runbook-runs/{id}` | 处置计划详情 | 状态卡；5 步流程条（生成计划 → 提交审批 → 四眼审批 → 请求执行 → K8s/Nginx 执行与验证回写/执行器）；按角色与状态渲染的处置区（提交四眼审批 / 通过·驳回 / 请求执行 / 已闭环说明 / 冻结关闭说明）；爆炸半径、前置条件、步骤清单、验证步骤、回滚步骤、原始快照；四眼进度与投票记录；时间线；审计存证；计划档案 |
 | `/approvals` | 审批队列 | 统计四格；「等待审批」卡（进度条、投票、截止时间、进入审批/查看计划）；「已通过·等待执行请求」卡（冻结提示或可执行按钮）；历史计划表；「变更冻结窗口」面板（状态、规则、下次切换、管理员覆盖表单、覆盖列表与清除）；审批与冻结说明 |
 
 交互细节：表单 POST 均走 303 重定向 + `?notice=<code>`，刷新不会重复提交；`data-confirm` 对破坏性计划生成与「直接标记恢复」弹出确认；移动端（≤760px）审批队列历史表、预案库最近计划表改为卡片布局，无横向溢出；CSP 仍为严格自源，无内联脚本/样式。
@@ -204,7 +204,7 @@ $env:DUTYFLOW_ADMIN_PASSWORD='<opsadmin 密码>'; $env:BASE_URL='http://127.0.0.
 .\.venv\Scripts\python.exe scripts\smoke_m3.py --demo-users deploy\demo_users.txt
 ```
 
-结果：14/14 通过，`M3 SMOKE PASSED`（run=20261224024117；事故 A `INC-20261224-7F14C5`；计划 `RB-20261224-ED872B`；四眼 1/2→2/2；自审 403；break-glass 提交→驳回→execute 409；审计链 `valid=true`；清除覆盖恢复自动；登出后旧 Cookie 被拦）。
+结果：14/14 通过，`SMOKE PASSED`（run=20261224024117；事故 A `INC-20261224-7F14C5`；计划 `RB-20261224-ED872B`；四眼 1/2→2/2；自审 403；break-glass 提交→驳回→execute 409；审计链 `valid=true`；清除覆盖恢复自动；登出后旧 Cookie 被拦）。
 
 ### 8.3 本地浏览器验证（Edge headless + CDP，`.preview/capture-m3.mjs`）
 
@@ -216,14 +216,14 @@ $env:DUTYFLOW_ADMIN_PASSWORD='<opsadmin 密码>'; $env:BASE_URL='http://127.0.0.
 ## 9. 配置清单（`.env` 新增/变更）
 
 ```dotenv
-# M3 新增（缺省值即可运行；如需调整再写入 .env）
+# 本阶段新增（缺省值即可运行；如需调整再写入 .env）
 APPROVAL_TTL_SECONDS=1800      # 审批/执行窗口，60–86400
 APPROVAL_QUORUM=2              # 通过所需审批人数，1–3
 ```
 
 - 演示/业务账号：`users` 表；明文只写入 `deploy/demo_users.txt`（600，已 gitignore）；默认**固定密码**：`seed_users.py --demo` 与 `m3_prepare.sh` 会复用该文件已有密码，只在文件不存在时随机生成一次；需要轮换时显式 `--rotate`（或先编辑文件自定义密码再重跑）；
 - 管理员：沿用 `.env` 的 `ADMIN_USERNAME` / `ADMIN_PASSWORD_HASH`（`opsadmin`）；不再写 `users` 表；
-- 新增依赖：无（`PyYAML` 此前已随 M2 加入 `requirements.txt`）；
+- 新增依赖：无（`PyYAML` 此前已随告警与通知加入 `requirements.txt`）；
 - `Dockerfile` 增加 `COPY runbooks ./runbooks`；`docker-compose.yml` 增加 `APPROVAL_TTL_SECONDS` / `APPROVAL_QUORUM` 两个环境变量；无需新增服务。
 
 ## 10. 云主机更新与验收（在 `47.106.37.90` 执行）
@@ -262,13 +262,13 @@ python3 scripts/smoke_m3.py
 # 提示输入控制台管理员 opsadmin 的密码（不回显）；也可 DUTYFLOW_ADMIN_PASSWORD 传入（注意 shell history）
 ```
 
-预期：14 步逐项 `[n/14] ... ok`，最后 `M3 SMOKE PASSED`。脚本会临时设置「今天不冻结」覆盖并在结束前清除，最终回到自动规则（工作日上午 → 交易时段冻结中）。
+预期：14 步逐项 `[n/14] ... ok`，最后 `SMOKE PASSED`。脚本会临时设置「今天不冻结」覆盖并在结束前清除，最终回到自动规则（工作日上午 → 交易时段冻结中）。
 
 ### 10.4 浏览器验收（人工 / 截图）
 
 准备：`cat deploy/demo_users.txt` 拿三个演示账号（固定密码；`m3_prepare.sh` 默认复用、不轮换）；管理员 `opsadmin` 用既有密码。建议按下面顺序截 4–6 张图存 `docs/evidence/ui/cloud-m3/`：
 
-1. **管理员 `opsadmin` 登录**：`/approvals` → 变更冻结窗口 → 日期保持今天 → 模式选「不冻结」→ 填备注（如「M3 验收：临时放开执行窗口」）→ 写入覆盖；顶部 chip 变为「不冻结」；
+1. **管理员 `opsadmin` 登录**：`/approvals` → 变更冻结窗口 → 日期保持今天 → 模式选「不冻结」→ 填备注（如「审批与冻结验收：临时放开执行窗口」）→ 写入覆盖；顶部 chip 变为「不冻结」；
 2. **值班员 `oncall` 登录**：值班台可见冻结 chip、待审批横幅（若已有计划）、导航徽标；点开一条 `open` 事故 → 「可执行预案」3 张卡 → 对「回滚行情查询服务到上一版本」点「生成处置计划 dry-run」→ 计划页（爆炸半径、步骤、验证、回滚）→ 点「提交四眼审批」→ 状态「待审批 0/2」；
 3. **审批人 `approver1` 登录**：`/approvals` 看到等待审批卡片（进度 0/2）→ 进入审批 → 填写意见 → 通过；
 4. **审批人 `approver2` 登录**：同一计划 1/2 → 通过 → 状态变为「已通过 2/2」；
@@ -300,12 +300,12 @@ docker compose logs --tail=120 app > docs/evidence/M3-app-log.txt
 ### 10.6 回滚
 
 ```bash
-# 仅回滚应用代码（数据库保留；003 新增表无副作用；M2 数据不受影响）
+# 仅回滚应用代码（数据库保留；003 新增表无副作用；既有告警数据不受影响）
 git checkout d7b29cc -- . 2>/dev/null || true   # 或 git reset --hard d7b29cc 后 docker compose up -d --build
 # 回滚后同样需要 docker compose restart nginx
 ```
 
-清理演示账号：`docker compose exec -T app python scripts/seed_users.py --list` 查看；删除演示账号可在容器内用 SQL 或后续管理命令处理（M3 不提供删账号 CLI，演示环境可直接保留）。
+清理演示账号：`docker compose exec -T app python scripts/seed_users.py --list` 查看；删除演示账号可在容器内用 SQL 或后续管理命令处理（审批与冻结阶段不提供删账号 CLI，演示环境可直接保留）。
 
 ### 10.7 云端验收结果（2026-12-25）
 
@@ -313,7 +313,7 @@ git checkout d7b29cc -- . 2>/dev/null || true   # 或 git reset --hard d7b29cc �
 - 用户在浏览器完成 9 步人工验收（无截图，数据与审计记录佐证：事故 `#7 INC-20261225-4F16CF` 上的 `#5 RB-20261225-0200B4` 已请求执行、`#3` 被驳回、覆盖已清除）；
 - 助手用无头 Edge 直连公网重放完整流程并补 12 张截图（`docs/evidence/ui/cloud-m3/cloud-m3-01..12-*.png` + `capture-report.json`）：覆盖前冻结 → 写入「不冻结」→ 生成计划 `#6 RB-20261225-F6F40A`（事故 `#1`）→ 0/2 → approver1 1/2 → approver2 2/2 → oncall 请求执行 → 清除覆盖恢复自动冻结 → 值班台 7 条事故（4 open/1 ack/2 resolved）→ 预案库 3 卡；consoleIssues=[]、failedRequests=[]；
 - 收尾复核：`audit/verify` → `valid=true entries=115`；`change-window` frozen=true / override=null；待审批与待执行计划 0；
-- 终端证据：`M3-smoke.txt`（14/14 `M3 SMOKE PASSED`，run=20261225015249，entries=51）、`M3-compose-ps.txt`（9 服务 Up）、`M3-healthz.json` / `M3-readyz.json`、`M3-runbooks-validate.txt`（3 预案 sha256 与本地一致）、`M3-users.txt`（3 个演示账号 active）、`M3-app-log.txt`（120 行无 error）均已回传归档到 `docs/evidence/`；完整记录见 [evidence/M3-cloud-acceptance.md](evidence/M3-cloud-acceptance.md)。
+- 终端证据：`M3-smoke.txt`（14/14 `SMOKE PASSED`，run=20261225015249，entries=51）、`M3-compose-ps.txt`（9 服务 Up）、`M3-healthz.json` / `M3-readyz.json`、`M3-runbooks-validate.txt`（3 预案 sha256 与本地一致）、`M3-users.txt`（3 个演示账号 active）、`M3-app-log.txt`（120 行无 error）均已回传归档到 `docs/evidence/`；完整记录见 [evidence/M3-cloud-acceptance.md](evidence/M3-cloud-acceptance.md)。
 
 ## 11. 排障表
 
@@ -328,13 +328,13 @@ git checkout d7b29cc -- . 2>/dev/null || true   # 或 git reset --hard d7b29cc �
 | 409 `duplicate_approval` | 同一审批人只能投一票 |
 | 409 `approval_expired` | 审批/执行窗口（默认 30 分钟）已过；重新生成计划并提交 |
 | 计划页提示「预案已变化」 | 修改了 `runbooks/*.yaml` 但未重启 app，或计划生成后预案被改；重启 app 后重新生成计划 |
-| 审计链校验失败 | 先查 `GET /api/v1/audit/verify`（需登录）；不要手工改库；M3 测试已覆盖篡改检测 |
+| 审计链校验失败 | 先查 `GET /api/v1/audit/verify`（需登录）；不要手工改库；审批与冻结测试已覆盖篡改检测 |
 | 页面样式仍是旧版 | 基模板已升级 `?v=8`；强制刷新（Ctrl+F5）；若云上仍是 v7，说明未重建 app（`git log --oneline -1` 应 `931597f`） |
 | `smoke_m3.py` 报冻结状态不符 | 可能上一次运行中途失败留下了今天的覆盖；重新运行（脚本会重新覆盖并在结束时清除），或管理员在 `/approvals` 清除覆盖 |
 
-## 12. 已知限制（M3）
+## 12. 已知限制
 
-1. **只做计划与审批，不做真实执行**：`execution_requested` 之后的 K8s/Nginx 动作、验证回写、失败重试与补偿全部留给 M4；当前步骤只是 dry-run 展示。
+1. **只做计划与审批，不做真实执行**：`execution_requested` 之后的 K8s/Nginx 动作、验证回写、失败重试与补偿全部留给 执行器；当前步骤只是 dry-run 展示。
 2. **Runbook 事件不发 MQ**：notifier 仍只消费 `incident.created/acknowledged/resolved`；计划/审批/执行请求只进事故/计划时间线与审计链。
 3. **无 CSRF token**：沿用 HttpOnly + SameSite=Lax 会话与 303 表单流；跨站 POST 风险靠 SameSite 缓解，登录后仍应仅用于演示/内网。
 4. **无登录限速/锁定**：PBKDF2 600k 提高暴力成本，但未做 IP 限速与失败锁定。
@@ -345,15 +345,15 @@ git checkout d7b29cc -- . 2>/dev/null || true   # 或 git reset --hard d7b29cc �
 9. **Runbook 加载为启动时缓存**：改 YAML 需重启 app；无版本库/灰度发布。
 10. **单机部署**：MySQL/Redis/RabbitMQ/Prometheus/Alertmanager 均为单实例；无高可用。
 
-## 13. 下一步（M4）
+## 13. 后续演进（执行器与回放）
 
-- 实现执行器：`execution_requested` 的计划由 M4 执行器消费（K8s `rollout undo` / Nginx 维护页切换），执行前复核冻结与审批窗口；
+- 实现执行器：`execution_requested` 的计划由执行器消费（K8s `rollout undo` / Nginx 维护页切换），执行前复核冻结与审批窗口；
 - 执行结果与验证步骤回写：执行日志、验证结果、失败重试与自动化回滚；
 - 将真实 K8s（本地 3 台 Rocky kubeadm 或云上单节点 k3s）纳入部署；`market-query-svc` 从 Compose 迁移到 K8s，Nginx 维护页由配置生成/重载；
 - 审计链记录执行动作与执行者（`runner`），计划详情页展示执行记录；
-- 之后 M5：事故回放、复盘报告与证据包导出。
+- 之后 回放与复盘：事故回放、复盘报告与证据包导出。
 
-## 14. 文件清单（M3 新增/改动）
+## 14. 文件清单（本阶段新增/改动）
 
 ```text
 新增
@@ -374,8 +374,8 @@ git checkout d7b29cc -- . 2>/dev/null || true   # 或 git reset --hard d7b29cc �
   templates/runbooks.html             处置预案库
   templates/runbook_run.html          处置计划详情（审批/执行/审计）
   templates/approvals.html            审批队列 + 冻结窗口
-  tests/test_m3.py                    M3 测试
-  docs/M3-RUNBOOK-APPROVAL.md         本文档
+  tests/test_m3.py                    审批与冻结测试
+  docs/RUNBOOK-APPROVAL.md         本文档
   docs/evidence/ui/m3-*.png           11 张本地验收截图
 改动
   app/config.py                       APPROVAL_TTL_SECONDS / APPROVAL_QUORUM
@@ -385,14 +385,14 @@ git checkout d7b29cc -- . 2>/dev/null || true   # 或 git reset --hard d7b29cc �
   app/webmeta.py                      actor 取自登录会话
   app/main.py                         多角色会话、页面/表单路由、runbooks/approvals 页面、notice 与标签
   templates/console_base.html         导航：值班台/处置预案/审批队列/审计链 + 移动端导航 + 角色显示
-  templates/index.html                冻结 chip、待审批横幅、M3 备忘
-  templates/incident.html             可执行预案面板、本事故计划、M3 文案
-  templates/login.html                多角色登录文案、页脚 M3
-  app/static/app.css                  M3 页面样式 + 移动端卡片化
+  templates/index.html                冻结 chip、待审批横幅、审批与冻结备忘
+  templates/incident.html             可执行预案面板、本事故计划、审批与冻结文案
+  templates/login.html                多角色登录文案、页脚 审批与冻结
+  app/static/app.css                  审批与冻结页面样式 + 移动端卡片化
   templates/base.html                 资源版本 ?v=7
   Dockerfile                          COPY runbooks ./runbooks
   docker-compose.yml                  APPROVAL_TTL_SECONDS / APPROVAL_QUORUM
-  .env.example / .gitignore           M3 配置说明；忽略 deploy/demo_users.txt
-  tests/conftest.py / test_auth.py / test_m2.py   多角色与 M3 回归适配
-  README.md / docs/ROADMAP.md         状态、架构、API、数据模型与路线图更新
+  .env.example / .gitignore           审批与冻结配置说明；忽略 deploy/demo_users.txt
+  tests/conftest.py / test_auth.py / test_m2.py   多角色与审批与冻结回归适配
+  README.md / README.md         状态、架构、API、数据模型与路线图更新
 ```

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DutyFlow M6 演示数据一键重置（在 app 容器内运行）。
+"""DutyFlow 演示数据一键重置（在 app 容器内运行）。
 
 把演示环境恢复到「干净、可复现」的起点：清空事故/告警/时间线/处置计划/审批/步骤/复盘/
 导出/通知/审计链/冻结覆盖，重置审计链状态行与自增，清 Redis 的 dutyflow:* 键
@@ -9,7 +9,7 @@
 安全约束（重要）：
 - 本脚本会不可逆地清空业务数据，必须显式加 --yes；不加只做提示并退出 2。
 - 只应用于演示/测试环境。生产环境请勿执行；如误执行，用 scripts/backup_mysql.sh
-  的备份或 /opt/dutyflow-backup/ 下的 mysqldump 恢复（见 docs/M6-DEMO-PLAYBOOK.md）。
+  的备份或 /opt/dutyflow-backup/ 下的 mysqldump 恢复（见 README『运维与重置工具』）。
 - 清空 Redis 的 dutyflow:session:* 会让所有浏览器会话失效（需要重新登录），这是预期行为。
 
 用法（在云主机 /opt/dutyflow，或本地开发环境）：
@@ -280,7 +280,7 @@ def _print_plan(settings: Any, counts: Dict[str, int], args: argparse.Namespace)
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
-        description="DutyFlow M6 演示数据一键重置（清空事故/审批/审计链，保留账号）",
+        description="DutyFlow 演示数据一键重置（清空事故/审批/审计链，保留账号）",
     )
     parser.add_argument("--yes", action="store_true", help="确认执行不可逆清空（不加则只提示并退出 2）")
     parser.add_argument("--dry-run", action="store_true", help="只打印将清空的表/行数与步骤，不修改数据")

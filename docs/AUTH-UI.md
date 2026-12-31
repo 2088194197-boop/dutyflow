@@ -1,4 +1,4 @@
-# M1.5｜单用户登录与值班台界面重做
+# 登录与界面｜单用户登录与值班台界面重做
 
 > 完成日期：2026-12-23（本地实现、测试与浏览器验收完成；同日已在云主机更新并验收，结果见 [evidence/M1.5-cloud-acceptance.md](evidence/M1.5-cloud-acceptance.md) 与第 6.7 节）
 > 对应需求：控制台登录鉴权 + 登录页/控制台/详情页视觉与交互重做
@@ -80,7 +80,7 @@ docker compose restart nginx
 | `GET /logout` | 303 → `/login` | 删除 Redis 会话 + 审计 `auth.logout` + 清 Cookie → 303 `/login` |
 | `GET /`、`/incidents/{id}` | 303 → `/login?next=...` | 200 控制台 / 详情页 |
 | `GET /api/v1/incidents`、`/api/v1/incidents/{id}` | 401 JSON `{"detail":"authentication required"}` | 200 |
-| `GET /api/v1/audit/verify` | 401 JSON（**M1.5 起由公开改为需登录**） | 200 |
+| `GET /api/v1/audit/verify` | 401 JSON（**登录与界面起由公开改为需登录**） | 200 |
 | `POST /api/v1/webhooks/alertmanager` | 公开（仍用 `Authorization: Bearer <WEBHOOK_TOKEN>`） | 公开 |
 | `GET /healthz`、`GET /readyz` | 公开（沿用原验收） | 公开 |
 | `GET /static/*`、`/favicon.ico` | 公开（静态资源缓存 1 小时；`/favicon.ico` 307 到 `/static/favicon.svg`） | 公开 |
@@ -91,7 +91,7 @@ docker compose restart nginx
 
 - `/healthz`、`/readyz`、webhook、MySQL/Redis 去重、审计链逻辑**未改**，原验收项全部保留。
 - `/api/v1/incidents*` 与 `/api/v1/audit/verify` 从匿名可读改为需登录（这是本次需求的应有变化）；`/api/v1/audit/verify` 的公开访问被移除，控制台里的「查看整链校验 JSON」在登录态下打开。
-- `scripts/smoke_m1.py` 从 7 步扩为 **10 步**，仍以 `M1 SMOKE PASSED` 收尾：在原有检查之外新增匿名拦截（页面 303 / API 401）、错误密码 401、登录、登出后旧 Cookie 重放被拦。脚本通过环境变量 `DUTYFLOW_ADMIN_PASSWORD` 接收密码（不落盘）；`.env` 里只读 `WEBHOOK_TOKEN` 与 `ADMIN_USERNAME`。
+- `scripts/smoke_m1.py` 从 7 步扩为 **10 步**，仍以 `SMOKE PASSED` 收尾：在原有检查之外新增匿名拦截（页面 303 / API 401）、错误密码 401、登录、登出后旧 Cookie 重放被拦。脚本通过环境变量 `DUTYFLOW_ADMIN_PASSWORD` 接收密码（不落盘）；`.env` 里只读 `WEBHOOK_TOKEN` 与 `ADMIN_USERNAME`。
 - `pytest` 从 6 例扩为 **15 例**（`tests/test_m1.py` 6 例改写为登录态 + `tests/test_auth.py` 9 例）；事故相关审计断言计入登录记录（如 `entries == 2` = 登录 + 建档），篡改用例改为定位 `incident.created` 条目。
 
 ### 3.4 安全响应头与 CSP
@@ -157,7 +157,7 @@ cd D:\dsh\dutyflow
 $env:BASE_URL='http://127.0.0.1:8000'
 $env:DUTYFLOW_ADMIN_PASSWORD='<登录密码>'
 .\.venv\Scripts\python.exe scripts\smoke_m1.py
-# 10/10 通过，最终输出 M1 SMOKE PASSED
+# 10/10 通过，最终输出 SMOKE PASSED
 ```
 
 ## 6. 云主机更新与验收（已于 2026-12-23 执行并验收）
@@ -179,7 +179,7 @@ cd /opt/dutyflow
 git status --short                 # 应为空；若有改动先看 git diff 再决定
 git fetch /opt/dutyflow.bundle main
 git merge --ff-only FETCH_HEAD
-git log --oneline -3               # 顶部应为 M1.5 提交
+git log --oneline -3               # 顶部应为登录与界面阶段提交
 ```
 
 若 `fetch` 报 bundle 相关错误，改用全新目录克隆再带 `.env` 迁移（不要覆盖现有 `.env`）：
@@ -216,14 +216,14 @@ curl -sS http://127.0.0.1:8080/readyz        # database=ok, dedupe=ok, dedupe_ba
 
 > 旧镜像构建缓存不影响：`--build` 会重打 app 镜像；需重建 app 容器以载入新环境变量，`docker compose up -d --build` 会自动重建 app（若只改了 `.env` 而没改代码，则 `docker compose up -d --force-recreate app`，随后同样 `docker compose restart nginx`）。
 >
-> 注意：`deploy/nginx/dutyflow.conf` 的 `upstream dutyflow_app { server app:8000; }` 是启动时解析，app 容器重建后 Nginx 可能仍握着旧 IP 而返回 502；所以重建后执行 `docker compose restart nginx`（后续 M2 可改成 Docker DNS resolver + 变量 `proxy_pass`，本次未动 Nginx 配置）。
+> 注意：`deploy/nginx/dutyflow.conf` 的 `upstream dutyflow_app { server app:8000; }` 是启动时解析，app 容器重建后 Nginx 可能仍握着旧 IP 而返回 502；所以重建后执行 `docker compose restart nginx`（后续告警与通知可改成 Docker DNS resolver + 变量 `proxy_pass`，本次未动 Nginx 配置）。
 
 ### 6.4 跑冒烟（10 步）
 
 ```bash
 cd /opt/dutyflow
 DUTYFLOW_ADMIN_PASSWORD='<登录密码>' python3 scripts/smoke_m1.py
-# 预期 10 步全部通过，末尾 M1 SMOKE PASSED
+# 预期 10 步全部通过，末尾 SMOKE PASSED
 ```
 
 ### 6.5 浏览器验收（按顺序）
@@ -262,7 +262,7 @@ scp 'root@47.106.37.90:/opt/dutyflow/docs/evidence/M1.5-*' 'D:\dsh\dutyflow\docs
 
 ### 6.7 云端验收结果（2026-12-23）
 
-- 云主机已更新到 `be53fa0`；`smoke_m1.py` 10/10 通过（`M1 SMOKE PASSED`）；5 个服务 healthy；`/healthz`、`/readyz`（`dedupe_backend=redis`）正常；
+- 云主机已更新到 `be53fa0`；`smoke_m1.py` 10/10 通过（`SMOKE PASSED`）；5 个服务 healthy；`/healthz`、`/readyz`（`dedupe_backend=redis`）正常；
 - 公网复核：匿名 `/` → `303 /login`、`/incidents/1` → `303 /login?next=%2Fincidents%2F1`、业务 API → `401`；正确登录后页面/API 正常；登出后旧 Cookie 重放被拒（页面 `303`、API `401`）；
 - 云上真实浏览器（headless Edge，公网）：登录页、值班台（3 条事故）、详情、404、登出守卫、手机 390px 均通过；截图在 `docs/evidence/ui/cloud/`；
 - 完整记录、证据清单与遗留事项见 [evidence/M1.5-cloud-acceptance.md](evidence/M1.5-cloud-acceptance.md)。
@@ -273,26 +273,26 @@ scp 'root@47.106.37.90:/opt/dutyflow/docs/evidence/M1.5-*' 'D:\dsh\dutyflow\docs
 
 ```bash
 cd /opt/dutyflow
-# 回退到 M1 提交（会回到无登录旧版；先记录新提交号便于再切回）
+# 回退到首版提交（会回到无登录旧版；先记录新提交号便于再切回）
 git log --oneline -5
 git checkout 4fd6181 -- .        # 仅临时回退工作区（或 git reset --hard 4fd6181 前先确认无未提交改动）
 docker compose up -d --build app
 docker compose restart nginx
 ```
-更稳妥：回滚前先 `git tag m1.5 && git push`（GitHub 可用后）；回滚只动代码，不动 MySQL/Redis 数据卷；`auth.*` 审计记录会保留在链中，旧版控制台不展示「登录控制台」但校验仍通过（校验只看哈希链）。
+更稳妥：回滚前先打 tag 并推送（`git tag <name> && git push`）；回滚只动代码，不动 MySQL/Redis 数据卷；`auth.*` 审计记录会保留在链中，旧版控制台不展示「登录控制台」但校验仍通过（校验只看哈希链）。
 
 ## 8. 已知限制与后续
 
 - 当前用 `http://47.106.37.90:8080`，Cookie 无 `Secure`（`COOKIE_SECURE=false`）；上 HTTPS 后改为 `COOKIE_SECURE=true`。
-- 单用户演示态，**没有登录失败限速/锁定**；公网长期开放前建议在 Nginx 层加 `limit_req_zone` 或接入 WAF，并在 M3 做多角色/RBAC。
+- 单用户演示态，**没有登录失败限速/锁定**；公网长期开放前建议在 Nginx 层加 `limit_req_zone` 或接入 WAF，并在审批与冻结做多角色/RBAC。
 - `/docs`、`/redoc`、`/openapi.json` 目前公开（FastAPI 文档页；业务 API 仍受保护）；最终演示前可加开关关闭。
 - 会话存 Redis：Redis 重启/清空后需重新登录（`session` 与会话状态都在内存/Redis）；`COOKIE_SECURE` 切换或改密后旧会话失效。
-- 未做 CSRF token：登录表单与登出依赖 `SameSite=Lax` + 单用户模型；M3 多角色/审批落地时再补 CSRF/二次确认。
-- 审计链仍是单实例假设；并发写链在 M4 改为行锁/串行队列。
-- GitHub 推送仍待解决（本机 SSH key 已生成并配置，需把公钥加到 GitHub 账号）；当前云端更新走 `git bundle + scp`。
+- 未做 CSRF token：登录表单与登出依赖 `SameSite=Lax` + 单用户模型；后续多角色/审批落地时再补 CSRF/二次确认。
+- 审计链当时仍是单实例假设；后续在执行器阶段改为 `audit_chain_state` 行锁串行。
+- GitHub 推送已改用专用 SSH key（`ssh.github.com:443`）；网络不稳时可用 `git bundle + scp` 兜底。
 
 ## 9. 本次改动文件
 
 - 新增：`app/auth.py`、`app/sessions.py`、`app/static/{app.css,app.js,favicon.svg}`、`templates/{login.html,console_base.html,error.html}`、`scripts/set_admin_password.py`、`tests/test_auth.py`、本文件、`docs/evidence/ui/*.png`、`docs/evidence/ui/cloud/*.png`、`docs/evidence/M1.5-*`、`docs/evidence/M1.5-cloud-acceptance.md`
-- 修改：`app/config.py`、`app/main.py`、`templates/{base.html,index.html,incident.html}`、`scripts/smoke_m1.py`、`tests/{conftest.py,test_m1.py}`、`docker-compose.yml`、`.env.example`、`.gitignore`、`README.md`、`docs/ROADMAP.md`
+- 修改：`app/config.py`、`app/main.py`、`templates/{base.html,index.html,incident.html}`、`scripts/smoke_m1.py`、`tests/{conftest.py,test_m1.py}`、`docker-compose.yml`、`.env.example`、`.gitignore`、`README.md`、`README.md`
 - 未改：`app/api/*`、`app/audit.py`、`app/models.py`、`sql/001_init.sql`、`app/services/*`、`app/dedupe.py`、`Dockerfile`、`deploy/nginx/dutyflow.conf`、`requirements*.txt`

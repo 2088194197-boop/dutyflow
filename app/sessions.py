@@ -29,7 +29,7 @@ class SessionStoreError(RuntimeError):
 
 
 class SessionStore(Protocol):
-    """会话存储只负责「sid -> (username, password_fp)」；M3 起由调用方按
+    """会话存储只负责「sid -> (username, password_fp)」；由调用方按
     当前用户（数据库账号或环境管理员）校验指纹与启用状态，以支持多角色。"""
 
     def create(self, username: str, password_fp: str, ttl_seconds: int) -> str:

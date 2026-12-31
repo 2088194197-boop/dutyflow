@@ -1,4 +1,4 @@
-"""Runbook DSL（M3 创作点）：把「处置动作」写成可校验、可审批、可回放的声明式预案。
+"""Runbook DSL（核心创作点）：把「处置动作」写成可校验、可审批、可回放的声明式预案。
 
 安全边界（全部在加载时做静态校验，不依赖运行期自觉）：
 - 动作白名单：k8s.get_rollout / k8s.rollout_undo / nginx.enable_maintenance /

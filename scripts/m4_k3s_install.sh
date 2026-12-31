@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# DutyFlow M4 — k3s 单节点安装脚本（Rocky Linux 9 / root，可重复执行）
+# DutyFlow — k3s 单节点安装脚本（Rocky Linux 9 / root，可重复执行）
 #
 # 用法：
 #   sudo bash scripts/m4_k3s_install.sh
@@ -38,9 +38,9 @@
 #   拷到本机后执行：
 #     sudo DF_K3S_OFFLINE_BIN=/path/k3s DF_K3S_OFFLINE_IMAGES=/path/k3s-airgap-images-amd64.tar.gz \
 #          bash scripts/m4_k3s_install.sh
-#   （仍会从 rancher-mirror 取安装脚本；若镜像站也不可达，请按 docs/M4-K3S-INSTALL.md 手工 airgap 安装。）
+#   （仍会从 rancher-mirror 取安装脚本；若镜像站也不可达，请按 docs/K3S-INSTALL.md 手工 airgap 安装。）
 #
-# 卸载：sudo k3s-uninstall.sh（保留 Docker/Compose 与 /opt/dutyflow；详见 docs/M4-K3S-INSTALL.md）
+# 卸载：sudo k3s-uninstall.sh（保留 Docker/Compose 与 /opt/dutyflow；详见 docs/K3S-INSTALL.md）
 # =============================================================================
 set -euo pipefail
 
@@ -110,7 +110,7 @@ check_network() {
   log "检查镜像站可达性: ${DF_K3S_MIRROR_URL}"
   if ! curl -fsSI --max-time 20 "${DF_K3S_MIRROR_URL}/k3s/k3s-install.sh" >/dev/null 2>&1; then
     warn "无法访问 ${DF_K3S_MIRROR_URL}/k3s/k3s-install.sh"
-    die "镜像站不可达。备选：1) 检查 DNS/出网；2) 换 DF_K3S_MIRROR_URL；3) airgap：见脚本头部注释与 docs/M4-K3S-INSTALL.md 故障排查"
+    die "镜像站不可达。备选：1) 检查 DNS/出网；2) 换 DF_K3S_MIRROR_URL；3) airgap：见脚本头部注释与 docs/K3S-INSTALL.md 故障排查"
   fi
 }
 
@@ -242,7 +242,7 @@ selinux_setup_vars() {
     log "SELinux=Enforcing 且 rpm.rancher.io 可达：允许安装器安装 k3s-selinux"
   else
     warn "SELinux=Enforcing，但 https://rpm.rancher.io 不可达（国内常见）；跳过 k3s-selinux RPM 安装。"
-    warn "若 k3s 启动/CoreDNS 异常，请手工安装 k3s-selinux（见 docs/M4-K3S-INSTALL.md 故障排查）"
+    warn "若 k3s 启动/CoreDNS 异常，请手工安装 k3s-selinux（见 docs/K3S-INSTALL.md 故障排查）"
   fi
 }
 
@@ -345,7 +345,7 @@ ensure_system_images() {
   warn "CoreDNS 未 Ready（系统镜像可能拉取失败），尝试 airgap 回退：${DF_K3S_MIRROR_URL}/k3s/${ver_path}/k3s-airgap-images-${arch}.tar.gz"
   if ! curl -fSL --max-time 900 -o "${tgz}" "${DF_K3S_MIRROR_URL}/k3s/${ver_path}/k3s-airgap-images-${arch}.tar.gz"; then
     rm -f "${tgz}"
-    warn "airgap 镜像包下载失败；请手工处理（见 docs/M4-K3S-INSTALL.md 故障排查）"
+    warn "airgap 镜像包下载失败；请手工处理（见 docs/K3S-INSTALL.md 故障排查）"
     return 1
   fi
   sha_file="$(mktemp)"
@@ -401,7 +401,7 @@ print_summary() {
   log "kubeconfig: ${KUBECONFIG_FILE}（root 可直接 kubectl；非 root 请 export KUBECONFIG=${KUBECONFIG_FILE}）"
   log "下一步："
   log "  1) 阿里云安全组放行入方向 TCP 30080（0.0.0.0/0）——本脚本不会自动改安全组；不要放行 30002。"
-  log "  2) sudo bash scripts/m4_k8s_prepare.sh   # 构建/导入镜像 + 创建 Secret + 部署 M4"
+  log "  2) sudo bash scripts/m4_k8s_prepare.sh   # 构建/导入镜像 + 创建 Secret + 部署执行面"
   log "  3) 自检：curl -sS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:30080/   # 期望 200"
   log "卸载：sudo k3s-uninstall.sh（保留 Docker/Compose 栈与 /opt/dutyflow）"
 }
@@ -471,7 +471,7 @@ main() {
   fi
 
   if ! ensure_system_images; then
-    warn "系统镜像/CoreDNS 未完全就绪；k3s 已安装，可手工处理后再继续（见 docs/M4-K3S-INSTALL.md 故障排查）"
+    warn "系统镜像/CoreDNS 未完全就绪；k3s 已安装，可手工处理后再继续（见 docs/K3S-INSTALL.md 故障排查）"
   fi
 
   link_kubeconfig

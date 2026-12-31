@@ -21,7 +21,7 @@ if _is_sqlite:
 def _isolation_level_for(database_url: str) -> Optional[str]:
     """MySQL 统一用 READ COMMITTED；SQLite 保持默认（由 BEGIN IMMEDIATE 串行化）。
 
-    M4 云端事故复盘（2026-12-28）：executor worker 是常驻进程、Session 长期复用。默认
+    云端事故复盘（2026-12-28）：executor worker 是常驻进程、Session 长期复用。默认
     REPEATABLE READ 下，只要一次读事务没有结束，worker 的读视图就会冻结在启动瞬间，
     之后新提交的执行请求对它永远不可见。worker 空闲轮询已显式 rollback 结束读事务；
     这里再把 MySQL 连接设为 READ COMMITTED 作兜底，保证任何长生命周期 Session 都能
@@ -44,7 +44,7 @@ if _isolation_level:
 engine = create_engine(_settings.database_url, **_engine_kwargs)
 
 if _is_sqlite:
-    # M4 并发安全（本地/测试）：写事务串行化，避免审计链与执行器 CAS 互相踩踏。
+    # 并发安全（本地/测试）：写事务串行化，避免审计链与执行器 CAS 互相踩踏。
     # MySQL 生产环境由 InnoDB 行锁 + SELECT ... FOR UPDATE 保证；SQLite 没有行锁，
     # 因此用 BEGIN IMMEDIATE 在事务开始时就拿写锁，并用 busy_timeout 排队等待。
     @event.listens_for(engine, "connect")

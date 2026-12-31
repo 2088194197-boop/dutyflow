@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""DutyFlow M3 端到端验收脚本（仅标准库，可在云主机或本机运行）。
+"""DutyFlow 端到端验收脚本（仅标准库，可在云主机或本机运行）。
 
 覆盖内容（14 步）：
-- 匿名访问 M3 页面/接口被拦截；
+- 匿名访问页面/接口被拦截；
 - 管理员登录后预案库、审批队列、冻结窗口；
 - 人工冻结覆盖 force_open -> 生成 dry-run 计划 -> 提交四眼审批 -> 两名审批人通过 ->
-  发起执行请求（仅记录，M4 才真正执行）；
+  发起执行请求（仅记录，由执行器真正执行）；
 - 角色边界：值班员不能审批、审批人不能生成计划、非管理员不能改冻结窗口；
 - 管理员发起计划后自审被拒（四眼原则），随后由审批人驳回清理队列；
 - force_frozen 下直接提交被拒 -> 填写 break-glass 理由提交 -> 审批人驳回 -> 执行被拒；
@@ -209,12 +209,12 @@ def alert_payload(run_id: str) -> dict:
         "receiver": "dutyflow",
         "groupLabels": {"alertname": "HighLatency", "service": "market-query-svc"},
         "commonLabels": labels,
-        "commonAnnotations": {"summary": ALERT_TITLE, "description": "M3 验收脚本生成的模拟告警"},
+        "commonAnnotations": {"summary": ALERT_TITLE, "description": "验收脚本生成的模拟告警"},
         "externalURL": "http://alertmanager:9093",
         "alerts": [{
             "status": "firing",
             "labels": dict(labels, instance="market-query-svc-7d9c:9102"),
-            "annotations": {"summary": ALERT_TITLE, "description": "M3 验收脚本生成的模拟告警"},
+            "annotations": {"summary": ALERT_TITLE, "description": "验收脚本生成的模拟告警"},
             "startsAt": now,
             "endsAt": "0001-01-01T00:00:00Z",
             "generatorURL": "http://prometheus:9090/graph",
@@ -245,7 +245,7 @@ def incident_payload(cookie: str, incident_id: int) -> dict:
 
 def main(argv=None) -> int:
     global BASE_URL
-    parser = argparse.ArgumentParser(description="DutyFlow M3 end-to-end smoke test")
+    parser = argparse.ArgumentParser(description="DutyFlow end-to-end smoke test")
     parser.add_argument(
         "--demo-users",
         default=DEMO_USERS_ENV or str(ROOT / "deploy" / "demo_users.txt"),
@@ -268,7 +268,7 @@ def main(argv=None) -> int:
         check(name in demo_users, "演示账号文件缺少 %s；请重新执行 python3 scripts/seed_users.py --demo" % name)
     admin_password = _resolve_admin_password()
 
-    print("DutyFlow M3 smoke test -> %s (run=%s)" % (BASE_URL, run_stamp), flush=True)
+    print("DutyFlow smoke test -> %s (run=%s)" % (BASE_URL, run_stamp), flush=True)
 
     # 1. health
     start("healthz/readyz")
@@ -324,7 +324,7 @@ def main(argv=None) -> int:
     start("admin sets change-window override force_open")
     _, _, saved, _ = request(
         "PUT", "/api/v1/config/change-window/override", cookie=admin_cookie,
-        body={"effective_date": today, "mode": "force_open", "note": "M3 smoke %s 放行" % run_stamp},
+        body={"effective_date": today, "mode": "force_open", "note": "smoke %s 放行" % run_stamp},
     )
     check(saved.get("override", {}).get("mode") == "force_open", "force_open 覆盖未生效：%s" % saved)
     cw = saved.get("change_window") or {}
@@ -473,8 +473,8 @@ def main(argv=None) -> int:
           "驳回后状态异常：%s" % self_run.get("status"))
     print("    self-approval blocked (403 self_approval_forbidden); admin run rejected by approver1")
 
-    # 11. requester requests execution (recorded only; M4 executes)
-    start("requester requests execution (M4 executor deferred)")
+    # 11. requester requests execution (recorded only; executor consumes it later)
+    start("requester requests execution (executor deferred)")
     _, _, _, headers = request(
         "POST", "/runbook-runs/%d/execute" % run_id, cookie=oncall_cookie,
         form={"note": "按审批计划请求执行"}, accept="text/html", follow_redirects=False, expected=303,
@@ -498,7 +498,7 @@ def main(argv=None) -> int:
     start("frozen window: break-glass required, reject, execute guarded")
     _, _, frozen_saved, _ = request(
         "PUT", "/api/v1/config/change-window/override", cookie=admin_cookie,
-        body={"effective_date": today, "mode": "force_frozen", "note": "M3 smoke %s 冻结" % run_stamp},
+        body={"effective_date": today, "mode": "force_frozen", "note": "smoke %s 冻结" % run_stamp},
     )
     cw = frozen_saved.get("change_window") or {}
     check(cw.get("frozen") is True and cw.get("reason_code") == "override_frozen",
@@ -591,7 +591,7 @@ def main(argv=None) -> int:
     print("    override cleared (auto window: %s); logout revoked session; replay blocked (page 303, API 401)"
           % cw_after.get("label"))
 
-    print("M3 SMOKE PASSED")
+    print("SMOKE PASSED")
     return 0
 
 

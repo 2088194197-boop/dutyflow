@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DutyFlow M6 演示基线造数（宿主机运行：stdlib + kubectl）。
+"""DutyFlow 演示基线造数（宿主机运行：stdlib + kubectl）。
 
 在已清空的演示库上重建 3 个有代表性的真实事故，覆盖「告警 -> 事故 -> ack/回滚/审批 ->
 k3s/Nginx 执行与自动回滚 -> 复盘 -> 证据包」完整链路，供 5–8 分钟演示与作品集截图：
@@ -407,7 +407,7 @@ def create_silence(am_url: str, seconds: int = 360) -> Optional[str]:
         "startsAt": iso(now),
         "endsAt": iso(now + timedelta(seconds=seconds)),
         "createdBy": "dutyflow-demo-seed",
-        "comment": "DutyFlow M6 演示造数：临时静默真实告警，避免多建事故；脚本结束自动删除（最多 6 分钟自动过期）。",
+        "comment": "DutyFlow 演示造数：临时静默真实告警，避免多建事故；脚本结束自动删除（最多 6 分钟自动过期）。",
     }
     status, _, payload = raw_request("POST", am_url.rstrip("/") + "/api/v2/silences", body=body, timeout=10.0)
     if status not in (200, 201):
@@ -976,7 +976,7 @@ def final_verify(
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        description="DutyFlow M6 演示基线造数：重建 3 个事故（已恢复 / 待处置 / 处理中）",
+        description="DutyFlow 演示基线造数：重建 3 个事故（已恢复 / 待处置 / 处理中）",
     )
     parser.add_argument("--dry-run", action="store_true", help="只打印将要执行的步骤，不登录、不改数据")
     parser.add_argument("--skip-silence", action="store_true", help="不创建/删除 Alertmanager 临时静默")
@@ -1001,7 +1001,7 @@ def print_plan(args: argparse.Namespace, stamp: str, users: Dict[str, str], toke
     rel_a = "v2-bad-demo-" + stamp
     rel_c3 = "v3-bad-demo-" + stamp
     rel_c4 = "v4-bad-demo-" + stamp
-    print("DutyFlow M6 演示基线造数（dry-run，不登录、不改任何数据）")
+    print("DutyFlow 演示基线造数（dry-run，不登录、不改任何数据）")
     print("  stamp=%s；预计 1.5–2.5 分钟；目标：%s" % (stamp, args.base_url))
     print("  k3s：namespace=%s，deployment=%s；入口=%s；行情健康=%s" % (args.namespace, DEPLOYMENT, args.entry_base, args.query_base))
     print("  预检：kubectl apply -f deploy/k8s 恢复基线 v1-good / 维护页 normal；库里需 0 事故")
@@ -1072,7 +1072,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         print("[demo_seed] 管理员密码为空，已取消。", file=sys.stderr)
         return 1
 
-    print("DutyFlow M6 演示基线造数 -> %s（stamp=%s，k8s=%s）" % (args.base_url, stamp, args.namespace), flush=True)
+    print("DutyFlow 演示基线造数 -> %s（stamp=%s，k8s=%s）" % (args.base_url, stamp, args.namespace), flush=True)
     k = Kubectl(args.kubectl)
     oncall = Api(args.base_url, "oncall")
     approver1 = Api(args.base_url, "approver1")

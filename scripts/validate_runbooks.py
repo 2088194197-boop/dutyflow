@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""校验 runbooks/*.yaml 是否合法、快照指纹是否可复算（M3）。
+"""校验 runbooks/*.yaml 是否合法、快照指纹是否可复算。
 
 用法（项目根目录）：
     docker compose exec app python scripts/validate_runbooks.py

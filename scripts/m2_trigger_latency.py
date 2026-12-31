@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DutyFlow M2 延迟注入压测脚本（仅标准库，兼容 Python 3.9+）。
+"""DutyFlow 延迟注入压测脚本（仅标准库，兼容 Python 3.9+）。
 
 对演示行情服务 market-query-svc 做两件事：
 1. POST /admin/latency?ms=<latency-ms> 注入合成延迟；

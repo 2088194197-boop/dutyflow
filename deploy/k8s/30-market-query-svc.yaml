@@ -1,4 +1,4 @@
-# DutyFlow M4 — 行情服务 market-query-svc（演示/被保护的业务服务）
+# DutyFlow — 行情服务 market-query-svc（演示/被保护的业务服务）
 # 说明：
 #   * 副本数 1，RollingUpdate（maxUnavailable 0 / maxSurge 1）：更新期间先起新 pod 再停旧 pod，
 #     配合 readinessProbe /healthz 保证流量不落到未就绪实例。

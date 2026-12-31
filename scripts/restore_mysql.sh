@@ -2,7 +2,7 @@
 # DutyFlow MySQL 恢复（备份/恢复演练用；在云主机 /opt/dutyflow 宿主机执行，仓库根目录）：
 #   流程：校验备份文件 →（默认）先做一份恢复前安全备份 → 停止 app/notifier → 导入 SQL
 #         → 清理 Redis 告警去重键 dutyflow:alertgroup:* → 启动 app/notifier → 重启 nginx → 健康检查。
-#   注意：恢复会覆盖当前数据库内容；会话/去重键按「恢复后数据库」对齐；演练请先阅读 docs/M6-DEMO-PLAYBOOK.md 第 4 节。
+#   注意：恢复会覆盖当前数据库内容；会话/去重键按「恢复后数据库」对齐；演练请先阅读 README『运维与重置工具』。
 #
 # 用法：bash scripts/restore_mysql.sh <备份文件.sql> --yes [--no-safety-backup]
 set -euo pipefail
@@ -23,7 +23,7 @@ usage() {
   -h, --help          显示本帮助
 
 示例：
-  bash scripts/restore_mysql.sh /opt/dutyflow-backup/dutyflow-m6-20261229-110000.sql --yes
+  bash scripts/restore_mysql.sh /opt/dutyflow-backup/dutyflow-manual-20261229-110000.sql --yes
 EOF
 }
 

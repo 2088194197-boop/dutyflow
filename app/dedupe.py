@@ -107,6 +107,6 @@ def get_dedupe_store() -> DedupeStore:
 
 
 def reset_dedupe_store() -> None:
-    """测试或配置热切换时重置；生产 M1 不需要调用。"""
+    """测试或配置热切换时重置；生产不需要调用。"""
     global _store
     _store = None

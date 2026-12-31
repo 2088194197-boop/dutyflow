@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DutyFlow M3 部署准备（在云主机 /opt/dutyflow 或任意已启动 compose 的目录执行）：
+# DutyFlow 部署准备（在云主机 /opt/dutyflow 或任意已启动 compose 的目录执行）：
 #   1) 执行数据库迁移（001/002/003；已应用的自动跳过）；
 #   2) 确保三个演示角色账号存在（oncall / approver1 / approver2），并把凭据文件拷回宿主机。
 #
@@ -28,7 +28,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 if [[ ! -f .env ]]; then
-  echo "[m3_prepare] 缺少 .env，请先按 README 第 5.1 节准备 .env。" >&2
+  echo "[m3_prepare] 缺少 .env，请先按 README『快速开始』准备 .env。" >&2
   exit 1
 fi
 

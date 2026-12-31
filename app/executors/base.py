@@ -1,4 +1,4 @@
-"""M4 执行器公共类型与默认组合。"""
+"""执行器公共类型与默认组合。"""
 from __future__ import annotations
 
 import json

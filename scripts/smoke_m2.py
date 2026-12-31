@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""DutyFlow M2 端到端验收脚本（仅标准库，可在云主机或本机运行）。
+"""DutyFlow 端到端验收脚本（仅标准库，可在云主机或本机运行）。
 
 覆盖内容：
-- M2 新接口的登录保护：通知列表 401、处置 API 401、表单处置 303 跳登录；
+- 新接口的登录保护：通知列表 401、处置 API 401、表单处置 303 跳登录；
 - 事故值班状态机：open -> acknowledged -> resolved、重复操作 409、操作者取自登录会话；
-- M2 通知链路：RabbitMQ -> notifier 消费者幂等落库 notifications，可在 API 中查到；
+- 通知链路：RabbitMQ -> notifier 消费者幂等落库 notifications，可在 API 中查到；
 - 真实告警链路（默认开启）：m2_trigger_latency.py 注入 900ms 延迟 -> Prometheus HighLatency
   -> Alertmanager -> webhook -> 自动建单；再用浏览器表单完成确认接手 / 标记恢复；
   延迟停止后等待告警恢复（alert_resolved），事故保持已闭环；
@@ -201,13 +201,13 @@ def build_payload(run_id: str) -> dict:
         "receiver": "dutyflow",
         "groupLabels": {"alertname": "HighLatency", "service": "market-query-svc"},
         "commonLabels": labels,
-        "commonAnnotations": {"summary": summary, "description": "M2 验收脚本生成的模拟告警"},
+        "commonAnnotations": {"summary": summary, "description": "验收脚本生成的模拟告警"},
         "externalURL": "http://alertmanager:9093",
         "alerts": [
             {
                 "status": "firing",
                 "labels": {**labels, "instance": "market-query-svc-7d9c:9102"},
-                "annotations": {"summary": summary, "description": "M2 验收脚本生成的模拟告警"},
+                "annotations": {"summary": summary, "description": "验收脚本生成的模拟告警"},
                 "startsAt": now,
                 "endsAt": "0001-01-01T00:00:00Z",
                 "generatorURL": "http://prometheus:9090/graph",
@@ -287,7 +287,7 @@ def find_real_incident(cookie: str, started_at: datetime):
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(description="DutyFlow M2 end-to-end smoke test")
+    parser = argparse.ArgumentParser(description="DutyFlow end-to-end smoke test")
     parser.add_argument("--skip-alert", action="store_true", help="skip the real Prometheus/Alertmanager alert chain")
     parser.add_argument("--skip-queue-check", action="store_true", help="skip notifications polling (no RabbitMQ/notifier locally)")
     parser.add_argument("--alert-seconds", type=float, default=45.0, help="how long m2_trigger_latency.py injects latency")
@@ -304,7 +304,7 @@ def main(argv=None) -> int:
         step += 1
         print(f"[{step}/{total_steps}] {message}")
 
-    print(f"DutyFlow M2 smoke test -> {BASE_URL} (run={run_id})")
+    print(f"DutyFlow smoke test -> {BASE_URL} (run={run_id})")
 
     # 1. 健康检查（公开）
     _, _, health, _ = request("GET", "/healthz")
@@ -316,7 +316,7 @@ def main(argv=None) -> int:
     check(checks.get("dedupe") == "ok", f"去重存储未就绪: {checks}")
     progress(f"healthz/readyz ok (dedupe_backend={checks.get('dedupe_backend')})")
 
-    # 2. 匿名拦截：M2 新接口同样要求登录
+    # 2. 匿名拦截：新接口同样要求登录
     request("GET", "/api/v1/notifications", expected=401)
     request("POST", "/api/v1/incidents/1/acknowledge", body={}, expected=401)
     request("POST", "/api/v1/incidents/1/resolve", body={}, expected=401)
@@ -332,7 +332,7 @@ def main(argv=None) -> int:
         str(ack_form_headers.get("Location", "")).startswith("/login?next="),
         f"未登录表单处置应 303 跳登录，实际 {ack_form_headers.get('Location')!r}",
     )
-    progress("anonymous gate ok (M2 APIs 401, form action 303 -> /login)")
+    progress("anonymous gate ok (APIs 401, form action 303 -> /login)")
 
     # 3. 登录
     admin_password = _resolve_admin_password()
@@ -360,7 +360,7 @@ def main(argv=None) -> int:
     progress(f"webhook incident created -> {api_incident_no} (id={api_incident_id})")
 
     # 5. API 确认接手：操作者必须来自会话，忽略伪造的 X-Actor
-    ack_body = {"note": "M2 验收：已接手排查"}
+    ack_body = {"note": "验收：已接手排查"}
     _, _, ack_detail, _ = request(
         "POST",
         f"/api/v1/incidents/{api_incident_id}/acknowledge",
@@ -387,7 +387,7 @@ def main(argv=None) -> int:
     _, _, resolved_detail, _ = request(
         "POST",
         f"/api/v1/incidents/{api_incident_id}/resolve",
-        body={"note": "M2 验收：延迟已恢复"},
+        body={"note": "验收：延迟已恢复"},
         cookie=cookie_pair,
     )
     check(resolved_detail.get("status") == "resolved", f"标记恢复后状态应为 resolved: {resolved_detail.get('status')}")
@@ -459,7 +459,7 @@ def main(argv=None) -> int:
             _, _, _, ack_headers = request(
                 "POST",
                 f"/incidents/{real_id}/acknowledge",
-                form={"note": "M2 验收：值班员已接手"},
+                form={"note": "验收：值班员已接手"},
                 accept="text/html",
                 cookie=cookie_pair,
                 follow_redirects=False,
@@ -477,7 +477,7 @@ def main(argv=None) -> int:
             _, _, _, resolve_headers = request(
                 "POST",
                 f"/incidents/{real_id}/resolve",
-                form={"note": "M2 验收：告警已恢复"},
+                form={"note": "验收：告警已恢复"},
                 accept="text/html",
                 cookie=cookie_pair,
                 follow_redirects=False,
@@ -556,7 +556,7 @@ def main(argv=None) -> int:
     request("GET", "/api/v1/notifications", cookie=cookie_pair, expected=401)
     progress("logout revoked session; old cookie replay blocked")
 
-    print("M2 SMOKE PASSED")
+    print("SMOKE PASSED")
     return 0
 
 
@@ -564,5 +564,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except CheckFailure as exc:
-        print(f"M2 SMOKE FAILED: {exc}", file=sys.stderr)
+        print(f"SMOKE FAILED: {exc}", file=sys.stderr)
         sys.exit(1)

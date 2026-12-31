@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # =============================================================================
-# DutyFlow M4 — 云上 K8s 部署准备脚本（在 /opt/dutyflow 以 root 执行，可重复执行）
+# DutyFlow — 云上 K8s 部署准备脚本（在 /opt/dutyflow 以 root 执行，可重复执行）
 #
 # 用法：
 #   cd /opt/dutyflow && sudo bash scripts/m4_k8s_prepare.sh
@@ -9,7 +9,7 @@
 #   1) 已执行 scripts/m4_k3s_install.sh（k3s 运行中、Node Ready、kubeconfig 在 /etc/rancher/k3s/k3s.yaml）；
 #   2) /opt/dutyflow/.env 含 MYSQL_PASSWORD（与 Compose 的 mysql 一致）与 DUTYFLOW_DATA_BIND=10.0.2.1；
 #   3) Compose 的 mysql/redis 已绑定到 10.0.2.1（DUTYFLOW_DATA_BIND=10.0.2.1，由 Lead 改 docker-compose.yml）；
-#   4) 代码已包含 M4：app/executors/（worker、nginx_reloader、k8s、nginx、locks）与 requirements.txt 的 kubernetes 包。
+#   4) 代码已包含执行器：app/executors/（worker、nginx_reloader、k8s、nginx、locks）与 requirements.txt 的 kubernetes 包。
 #
 # 脚本做什么（幂等）：
 #   1) 构建/准备三个本地镜像：dutyflow-app:local、dutyflow-market-query-svc:local、nginx:1.27-alpine；
@@ -168,7 +168,7 @@ build_images() {
   if ! docker run --rm --entrypoint python "${IMAGES_APP}" -c "import kubernetes, app.executors.worker, app.executors.nginx_reloader" >/dev/null 2>&1; then
     warn "镜像内导入预检失败，详细输出："
     docker run --rm --entrypoint python "${IMAGES_APP}" -c "import kubernetes, app.executors.worker, app.executors.nginx_reloader" 2>&1 || true
-    die "${IMAGES_APP} 缺少 app/executors 或 kubernetes 包：确认 M4 代码已提交到工作区、requirements.txt 含 kubernetes>=29,<33 后重跑"
+    die "${IMAGES_APP} 缺少 app/executors 或 kubernetes 包：确认执行器代码已提交到工作区、requirements.txt 含 kubernetes>=29,<33 后重跑"
   fi
   log "镜像预检通过：kubernetes、app.executors.worker、app.executors.nginx_reloader 均可导入"
 }
@@ -355,7 +355,7 @@ check_data_plane() {
 
 print_summary() {
   echo
-  log "================ M4 部署结果 ================"
+  log "================ K8s 部署结果 ================"
   log "Namespace: ${NAMESPACE}"
   kubectl -n "${NAMESPACE}" get pods,svc,deploy -o wide || true
   echo

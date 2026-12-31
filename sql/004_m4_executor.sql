@@ -1,4 +1,4 @@
--- M4: executor state, per-step execution records and audit chain head state
+-- executor state, per-step execution records and audit chain head state
 -- MySQL 8.0 dialect; the migration runner records this file in schema_migrations.
 SET NAMES utf8mb4;
 
@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS audit_chain_state (
     PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 为 M4 之前已有的审计记录回填链头状态行；空库也写一行（entries=0，创世哈希），
+-- 为早期已有的审计记录回填链头状态行；空库也写一行（entries=0，创世哈希），
 -- 之后 verify_audit_chain 才能把「状态行缺失」判定为异常而不是兼容旧库。
 INSERT INTO audit_chain_state (id, last_hash, last_id, entries, updated_at)
 SELECT 1,

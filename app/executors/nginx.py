@@ -72,7 +72,7 @@ def render_maintenance_page(message: str) -> str:
     <p class="msg">{text}</p>
     <div class="rule"></div>
     <p class="hint">值班员已把行情查询入口切到维护页，避免继续返回错误或超时结果。后端恢复并通过验证后，维护页会自动关闭；本次切换动作已写入 DutyFlow 审计链。</p>
-    <div class="foot"><span>ALERT → INCIDENT → RUNBOOK → EXECUTION → EVIDENCE</span><span>DutyFlow M4 · 自动止损维护页</span></div>
+    <div class="foot"><span>ALERT → INCIDENT → RUNBOOK → EXECUTION → EVIDENCE</span><span>DutyFlow · 自动止损维护页</span></div>
   </main>
 </body>
 </html>

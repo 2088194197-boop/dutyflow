@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # DutyFlow MySQL 逻辑备份（在云主机 /opt/dutyflow 宿主机执行，仓库根目录）：
 #   - 通过 docker compose exec 调用 mysqldump（--single-transaction，不锁业务表）；
-#   - 默认输出到 /opt/dutyflow-backup/dutyflow-m6-<YYYYMMDD-HHMMSS>.sql（可用 --out-dir 覆盖）；
+#   - 默认输出到 /opt/dutyflow-backup/dutyflow-<TAG>-<YYYYMMDD-HHMMSS>.sql（标签默认 manual，可用 --out-dir/--tag 覆盖）；
 #   - 写完后校验：非空、包含 "Dump completed"、表数量、SHA-256，并 chmod 600；
 #   - 不包含 .env 中的任何密码；备份文件含业务数据与审计链，请勿提交仓库或公开分享。
 #
@@ -11,7 +11,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
 OUT_DIR="${DUTYFLOW_BACKUP_DIR:-/opt/dutyflow-backup}"
-TAG="m6"
+TAG="manual"
 MIN_TABLES=12
 
 usage() {
@@ -19,7 +19,7 @@ usage() {
 用法：bash scripts/backup_mysql.sh [--out-dir DIR] [--tag TAG]
 
   --out-dir DIR   备份输出目录（默认 /opt/dutyflow-backup，可用 DUTYFLOW_BACKUP_DIR 覆盖）
-  --tag TAG       文件名标签（默认 m6；恢复前自动备份用 pre-restore）
+  --tag TAG       文件名标签（默认 manual；恢复前自动备份用 pre-restore）
   -h, --help      显示本帮助
 
 示例：
@@ -102,4 +102,4 @@ fi
 echo "[backup_mysql] 完成：$OUT"
 echo "[backup_mysql] 大小：${BYTES} 字节；表数量：${TABLES:-0}；SHA-256：${SHA}"
 echo "[backup_mysql] 权限：$([[ "$CHMOD_OK" == "1" ]] && echo "600 ✓" || echo "未修改（请手动 chmod 600）")"
-echo "[backup_mysql] 恢复演练：bash scripts/restore_mysql.sh \"$OUT\" --yes（先阅读 docs/M6-DEMO-PLAYBOOK.md 第 4 节）"
+echo "[backup_mysql] 恢复演练：bash scripts/restore_mysql.sh \"$OUT\" --yes（先阅读 README『运维与重置工具』）"

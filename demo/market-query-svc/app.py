@@ -1,4 +1,4 @@
-"""market-query-svc：DutyFlow M2 告警链路演示用的合成行情服务。
+"""market-query-svc：DutyFlow 告警链路演示用的合成行情服务。
 
 数据纯合成（进程内随机生成），不接真实行情、不访问外部网络；仅用于演示
 Prometheus HighLatency 告警与 Alertmanager -> DutyFlow webhook 链路。
@@ -65,7 +65,7 @@ REQUEST_DURATION_SECONDS = Histogram(
 app = FastAPI(
     title=SERVICE_NAME,
     version="1.0.0",
-    description="DutyFlow M2 合成行情演示服务（数据纯合成，不接真实行情）。",
+    description="DutyFlow 合成行情演示服务（数据纯合成，不接真实行情）。",
 )
 
 

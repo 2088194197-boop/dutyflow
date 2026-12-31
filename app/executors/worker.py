@@ -1,4 +1,4 @@
-"""M4 执行器 worker：轮询 execution_requested 的计划，抢锁 + DB 条件更新后交给 engine 执行。
+"""执行器 worker：轮询 execution_requested 的计划，抢锁 + DB 条件更新后交给 engine 执行。
 
 运行方式：
   - K8s：`python -m app.executors.worker --loop`（Deployment executor，单副本 Recreate）
@@ -43,7 +43,7 @@ _CLAIM_MUTEX = threading.Lock()
 
 
 def _expire_requested_runs(db: Session, now=None) -> int:
-    """把超过执行窗口仍未消费的 execution_requested 计划标成 expired（与 M3 审批过期语义一致）。"""
+    """把超过执行窗口仍未消费的 execution_requested 计划标成 expired（与审批过期语义一致）。"""
     now = now or utcnow()
     from ..services.runbook_workflow import expire_stale_runs
 
@@ -56,7 +56,7 @@ def _expire_requested_runs(db: Session, now=None) -> int:
 def _claim_next(db: Session, *, now=None) -> Optional[RunbookRun]:
     """领取一个待执行计划；没有领取到时必须 rollback() 结束只读事务。
 
-    M4 云端事故复盘（2026-12-28）：worker 的 Session 在进程生命周期内复用。MySQL 默认
+    云端事故复盘（2026-12-28）：worker 的 Session 在进程生命周期内复用。MySQL 默认
     REPEATABLE READ 下，如果空闲轮询一直不结束事务，后续 SELECT 会复用启动时的读视图，
     启动之后才创建的 execution_requested 计划对 worker 永远不可见（页面一直显示「待执行」，
     日志只有启动行）。所以「空队列 / 锁不可用 / 锁被占用」这些空手而归的分支都要结束读事务，
@@ -238,7 +238,7 @@ def run_forever(
 
 
 def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="DutyFlow M4 runbook executor worker")
+    parser = argparse.ArgumentParser(description="DutyFlow runbook executor worker")
     parser.add_argument("--loop", action="store_true", help="常驻轮询（默认行为，与 K8s Deployment command 对齐）")
     parser.add_argument("--once", action="store_true", help="消费当前队列后退出（与 --loop 互斥，--once 优先）")
     parser.add_argument("--max-runs", type=int, default=50, help="--once 时最多处理的计划数")

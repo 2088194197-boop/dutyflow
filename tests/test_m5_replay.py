@@ -814,7 +814,7 @@ def test_replay_index_lists_postmortem_states_exports_and_governance(client):
     assert "复盘已完成" in html and "待补充 3 项" in html and "未填写" in html
     assert export_no in html
     assert "回放与复盘" in html and 'href="/replay"' in html
-    assert "M5" in html and "postmortem.updated" in html and "evidence.exported" in html
+    assert "说明" in html and "postmortem.updated" in html and "evidence.exported" in html
     # 台账统计：总 3 / 待补充 2（部分 1 + 未填 1）/ 已完成 1 / 导出 1。
     assert '<span class="stat-value mono">3</span>' in html
     assert '<span class="stat-value mono">1</span>' in html
@@ -850,10 +850,10 @@ def test_replay_page_without_js_renders_all_items_and_layers(client):
     assert "data-replay-all" in html and "data-replay-foot-text" in html
     assert "data-layer=\"audit\"" in html and "data-layer=\"execution\"" in html
     assert "data-watch-url" not in html and "data-watch-interval" not in html
-    # 回放页脚/说明与 M5 导航、页脚文案。
+    # 回放页脚/说明与导航、页脚文案。
     assert "回放到此结束 · 共" in html and "条记录（含审计层）" in html
     assert "复盘台账" in html and 'href="/replay"' in html
-    assert "事故回放 · 复盘 · 证据导出" in html and ">M5</span>" in html
+    assert "事故回放 · 复盘 · 证据导出" in html and ">v1.0</span>" in html
     assert "回放与复盘" in client.get(f"/incidents/{incident_id}").text
     assert "回放与复盘" in client.get("/replay").text
     assert "回放与复盘" in client.get("/").text

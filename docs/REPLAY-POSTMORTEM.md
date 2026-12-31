@@ -1,17 +1,17 @@
-# M5：事故回放、复盘生成与证据包导出
+# 回放与复盘：事故回放、复盘生成与证据包导出
 
-> 阶段：M5｜日期：2026-12-29｜状态：本地实现、测试、截图与 `smoke_m5.py` 全部通过；云端部署与验收已通过（云上 `a3e0865`；见第 11 节与 [M5 云端验收](evidence/M5-cloud-acceptance.md)）
-> 前置：M1–M4 已交付并完成云端验收（见 [M4-EXECUTOR.md](M4-EXECUTOR.md)、[evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)）。
+> 阶段：回放与复盘｜日期：2026-12-29｜状态：已实现并完成云端验收（本地测试、截图与 `smoke_m5.py` 通过；云上 `a3e0865`；见第 11 节与 [回放与复盘云端验收](evidence/M5-cloud-acceptance.md)）
+> 前置：首版到执行器阶段已交付并完成云端验收（见 [EXECUTOR.md](EXECUTOR.md)、[evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)）。
 
 ## 1. 这一阶段解决了什么
 
-M4 结束时，DutyFlow 已经能把一次告警变成「建档 → 确认 → 计划 → 四眼审批 → 执行 → 验证/自动回滚」的完整处置，并把每一步写进审计链。但事故结束之后还有三个断点：
+执行器结束时，DutyFlow 已经能把一次告警变成「建档 → 确认 → 计划 → 四眼审批 → 执行 → 验证/自动回滚」的完整处置，并把每一步写进审计链。但事故结束之后还有三个断点：
 
 1. **无法还原现场**：时间线、审批记录、执行步骤、审计明细分散在 5 个页面/表里，事后只能靠回忆串故事；
 2. **复盘靠文档模板手填**：影响范围、时间线、处置动作、验证证据要人工抄一遍，漏项和编造都没人发现；
 3. **证据不能整体交付**：审计链是一条哈希链，但拿不出「一份可离线校验的证据包」给主管、审计或面试官看。
 
-M5 的答案：**把一次事故的全部记录按时间轴重放，把复盘拆成「系统自动事实 + 必须人工填写的判断」，再把两者连同审计链校验结果打成带 SHA-256 manifest 的证据包。**
+回放与复盘的答案：**把一次事故的全部记录按时间轴重放，把复盘拆成「系统自动事实 + 必须人工填写的判断」，再把两者连同审计链校验结果打成带 SHA-256 manifest 的证据包。**
 
 三个设计原则贯穿始终：
 
@@ -41,7 +41,7 @@ M5 的答案：**把一次事故的全部记录按时间轴重放，把复盘拆
 - `audit_logs`（`incident_id` 为 NULL 的冻结覆盖/清除，在事故存续窗口内）与 `incident_id` 命中的复盘/导出审计 → **governance** 层；
 - `audit_logs`（`incident_id` 命中的全部行）→ **audit** 层（含 `payload`、`prev_hash`、`entry_hash`）。
 
-不新增业务表；回放完全由已落库的 M1–M4 数据 + M5 的复盘/导出/审计推导，旧事故在迁移 005 后立即可回放。
+不新增业务表；回放完全由已落库的首版到执行器阶段数据 + 回放与复盘的复盘/导出/审计推导，旧事故在迁移 005 后立即可回放。
 
 ### 3.2 五层模型
 
@@ -121,7 +121,7 @@ M5 的答案：**把一次事故的全部记录按时间轴重放，把复盘拆
 
 - 复盘保存写 `postmortem.updated`（`incident_id` 绑定）；该审计同时进入回放的治理层与审计层；
 - 回放页的 notice：`postmortem_saved`（已保存复盘）/ `postmortem_invalid`（复盘内容不符合要求）/ `forbidden_role`（权限不足）；
-- `AUDIT_ACTION_LABELS` 新增：`postmortem.updated`=更新复盘、`evidence.exported`=导出证据包；`EVENT_TYPE_LABELS` 无需新增（M5 不写新时间线事件）。
+- `AUDIT_ACTION_LABELS` 新增：`postmortem.updated`=更新复盘、`evidence.exported`=导出证据包；`EVENT_TYPE_LABELS` 无需新增（回放与复盘不写新时间线事件）。
 
 ## 5. 证据包与完整性校验
 
@@ -174,7 +174,7 @@ M5 的答案：**把一次事故的全部记录按时间轴重放，把复盘拆
 - 页头：`POSTMORTEM LEDGER / 复盘台账`、标题、说明「把事故回放、人工复盘与证据包放在同一本账上：回放是记录重放，不是重新执行」、双时区提示、日期卡、整链校验徽标、只读回放徽标；
 - 4 个统计：事故总数 / 待补充 / 复盘已完成 / 证据包导出；
 - 台账表：事故编号、事故/服务、状态、复盘状态（含缺项标签）、最近导出（编号/时间/次数）、整链校验；≤760px 卡片化；
-- 右栏：审计链（已存证条数、链尾、校验徽标、查看整链校验 JSON）、回放与复盘说明（3 条原则 + M5 说明）。
+- 右栏：审计链（已存证条数、链尾、校验徽标、查看整链校验 JSON）、回放与复盘说明（3 条原则 + 回放与复盘说明）。
 
 ### 6.2 回放与复盘页（`GET /incidents/{id}/replay`）
 
@@ -240,7 +240,7 @@ JSON 响应形态：
 
 ## 9. 配置项
 
-M5 **没有新增环境变量**：复用 `DATABASE_URL`、`REDIS_URL`、`SESSION_*`、`ADMIN_*`、`FORM_MAX_BYTES`（代码常量 16 KB）等既有配置；无新服务、无新容器、无新端口、无新镜像。
+回放与复盘**没有新增环境变量**：复用 `DATABASE_URL`、`REDIS_URL`、`SESSION_*`、`ADMIN_*`、`FORM_MAX_BYTES`（代码常量 16 KB）等既有配置；无新服务、无新容器、无新端口、无新镜像。
 
 ## 10. 本地验证（2026-12-29）
 
@@ -250,15 +250,15 @@ M5 **没有新增环境变量**：复用 `DATABASE_URL`、`REDIS_URL`、`SESSION
 
 | 范围 | 用例数 | 说明 |
 | --- | --- | --- |
-| M1 / M1.5 / M2 / M3 / M4 | 6 + 9 + 24 + 13 + 89 | 既有回归 |
-| M5（`tests/test_m5_replay.py`） | 13 | 回放分层/排序/双时区/只读/无 JS 降级与无自动刷新；回滚演练样本与 skipped 回滚步骤；台账三种复盘状态；PUT 权限/422/超长/幂等/清空/审计；表单 303（saved/invalid/forbidden）与只读页；Markdown 待补充→补齐与下载头；JSON manifest 哈希重算、审计+导出记录；ZIP 8 项与 manifest 字节一致；篡改→invalid+broken_at；删状态行→`audit_append_skipped`；format 校验/404/401 |
+| 首版 / 登录与界面 / 告警与通知 / 审批与冻结 / 执行器 | 6 + 9 + 24 + 13 + 89 | 既有回归 |
+| 回放与复盘（`tests/test_m5_replay.py`） | 13 | 回放分层/排序/双时区/只读/无 JS 降级与无自动刷新；回滚演练样本与 skipped 回滚步骤；台账三种复盘状态；PUT 权限/422/超长/幂等/清空/审计；表单 303（saved/invalid/forbidden）与只读页；Markdown 待补充→补齐与下载头；JSON manifest 哈希重算、审计+导出记录；ZIP 8 项与 manifest 字节一致；篡改→invalid+broken_at；删状态行→`audit_append_skipped`；format 校验/404/401 |
 
 ### 10.2 smoke_m5.py（10 步，仅标准库，py3.9 兼容）
 
 本地 uvicorn（`127.0.0.1:8000`，SQLite + memory 后端）两次通过：
 
-- `python scripts/smoke_m5.py --base-url http://127.0.0.1:8000 --incident-id 1` → `M5 SMOKE PASSED`：事故 #1 `INC-20261225-C746F8`；回放 41 条 = 叙事 25 + 审计 16（含本次保存与导出新增）；JSON `EV-20261229-F2A23E`、ZIP `EV-20261229-5BE3AA`；最终 entries=134；
-- 自动挑选 → `M5 SMOKE PASSED`：选中最新含执行步骤的 #3 `INC-20261225-61D1F6`（failed run，29 条 = 叙事 19 + 审计 10）；JSON `EV-20261229-139128`、ZIP `EV-20261229-7AB671`；最终 entries=142。
+- `python scripts/smoke_m5.py --base-url http://127.0.0.1:8000 --incident-id 1` → `SMOKE PASSED`：事故 #1 `INC-20261225-C746F8`；回放 41 条 = 叙事 25 + 审计 16（含本次保存与导出新增）；JSON `EV-20261229-F2A23E`、ZIP `EV-20261229-5BE3AA`；最终 entries=134；
+- 自动挑选 → `SMOKE PASSED`：选中最新含执行步骤的 #3 `INC-20261225-61D1F6`（failed run，29 条 = 叙事 19 + 审计 10）；JSON `EV-20261229-139128`、ZIP `EV-20261229-7AB671`；最终 entries=142。
 
 步骤：healthz/readyz + 匿名拦截 → 登录管理员并挑选事故 → 回放 API 分层/计数/排序/时区/只读 → 页面/台账/事故入口/Markdown → 审批人只读与 403/303 → oncall 保存复盘（422→补齐→审计+1→幂等→表单→Markdown 完整）→ JSON 证据（7 文件哈希、manifest、审计、记录、entries+1）→ ZIP 证据（8 项、哈希重算、与审计一致、entries+1）→ format/404 → 登出旧 cookie 拦截 + 最终整链校验。
 
@@ -272,7 +272,7 @@ M5 **没有新增环境变量**：复用 `DATABASE_URL`、`REDIS_URL`、`SESSION
 
 ## 11. 云端部署与验收
 
-云上现状：`/opt/dutyflow` 为 M4 验收版本 `109ac6b`（Compose 9 服务 + k3s 执行面；`61adc18`/`c66419c` 与 M5 代码尚未上云）。M5 不改 Compose 服务数、不加端口、不加环境变量；只需重建 **app** 镜像、重启 **nginx**、应用迁移 **005**。
+云上已验收：`/opt/dutyflow` @ `a3e0865`（2026-12-29；见本节与 [evidence/M5-cloud-acceptance.md](evidence/M5-cloud-acceptance.md)）。回放与复盘不改 Compose 服务数、不加端口、不加环境变量；升级只需重建 **app** 镜像、重启 **nginx**、应用迁移 **005**。以下为首次上云时执行的步骤，保留作为升级/回滚参考。
 
 ### 11.1 同步代码与备份
 
@@ -280,15 +280,15 @@ M5 **没有新增环境变量**：复用 `DATABASE_URL`、`REDIS_URL`、`SESSION
 cd /opt/dutyflow
 mkdir -p /opt/dutyflow-backup
 # 1) 备份数据库
-docker compose exec -T mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction dutyflow' > /opt/dutyflow-backup/dutyflow-m4-$(date +%Y%m%d-%H%M).sql
+docker compose exec -T mysql sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --single-transaction dutyflow' > /opt/dutyflow-backup/dutyflow-$(date +%Y%m%d-%H%M).sql
 # 2) 云上未入库的历史证据先挪走，避免 ff-only merge 被未跟踪文件挡住
 mv docs/evidence/M4-* /opt/dutyflow-backup/ 2>/dev/null || true
 # 3) 同步代码（GitHub 偶发 HTTP/2 断流，固定 HTTP/1.1；失败先看 git log -1，别急着重建）
 git -c http.version=HTTP/1.1 fetch https://github.com/2088194197-boop/dutyflow.git main && git merge --ff-only FETCH_HEAD
-git log --oneline -1   # 应为 M5 提交（见 README 顶部状态 / 本地 git log）
+git log --oneline -1   # 确认 HEAD 已更新（与本地 git log 一致）
 ```
 
-> 若 `git fetch` 仍超时：在本地 `git bundle create D:\dsh\dutyflow-m5.bundle main "^c66419c"` → `scp` 到 `/opt/` → 云上 `git fetch /opt/dutyflow-m5.bundle main:refs/remotes/bundle/main && git merge --ff-only bundle/main`（与 M4 上云同一套兜底）。
+> 若 `git fetch` 仍超时：在本地 `git bundle create D:\dsh\dutyflow-m5.bundle main "^c66419c"` → `scp` 到 `/opt/` → 云上 `git fetch /opt/dutyflow-m5.bundle main:refs/remotes/bundle/main && git merge --ff-only bundle/main`（与执行器上云同一套兜底）。
 
 ### 11.2 重建 app、重启 nginx、迁移 005
 
@@ -299,7 +299,7 @@ docker compose exec app python scripts/migrate.py   # 应只应用 005_m5_postmo
 curl -sS http://127.0.0.1:8080/readyz; echo    # database/dedupe 均 ok
 ```
 
-验收前可顺手确认：`curl -sS http://127.0.0.1:8080/login | grep -o 'app\.css?v=[0-9]*'` 应为 `app.css?v=10`，登录页页脚为 `DutyFlow M5 · 回放 · 复盘 · 证据包`。
+验收前可顺手确认：`curl -sS http://127.0.0.1:8080/login | grep -o 'app\.css?v=[0-9]*'` 应为 `app.css?v=10`，登录页页脚含「回放 · 复盘 · 证据包」。
 
 ### 11.3 冒烟：`smoke_m5.py`（约 40–90 秒）
 
@@ -309,9 +309,9 @@ export PATH=/usr/local/bin:$PATH
 python3 scripts/smoke_m5.py 2>&1 | tee docs/evidence/M5-smoke.txt   # 提示输入管理员 opsadmin 密码（不回显）
 ```
 
-- 默认自动挑选最新且含执行步骤的事故（云端应为 `#14`，M4 演练事故，含 rolled_back 与 close-maintenance 计划）；也可 `--incident-id 14` 指定；
-- 预期 10 步全部通过并打印 `M5 SMOKE PASSED`；
-- **不要**再跑 `smoke_m3.py`/`smoke_m4.py` 作为 M5 验收；smoke_m5 不触发 k3s 动作，不新增事故/计划，只会：写所选事故的复盘（5 字段）、导出 JSON 与 ZIP 各一次（产生 2 条导出记录与 3 条审计）、登录/登出 4 次；
+- 默认自动挑选最新且含执行步骤的事故（云端应为 `#14`，执行器演练事故，含 rolled_back 与 close-maintenance 计划）；也可 `--incident-id 14` 指定；
+- 预期 10 步全部通过并打印 `SMOKE PASSED`；
+- **不要**再跑 `smoke_m3.py`/`smoke_m4.py` 作为回放与复盘验收；smoke_m5 不触发 k3s 动作，不新增事故/计划，只会：写所选事故的复盘（5 字段）、导出 JSON 与 ZIP 各一次（产生 2 条导出记录与 3 条审计）、登录/登出 4 次；
 - 失败排查：见第 12 节。
 
 ### 11.4 浏览器人工验收（建议 6 条）
@@ -335,12 +335,12 @@ docker compose logs --tail=120 app > docs/evidence/M5-app.log
 ls -lh docs/evidence/M5-*
 ```
 
-再把 `M5-*` 证据 `scp` 回本地 `docs\evidence\`；助手随后用无头 Edge 对公网做云端重放截图（`docs/evidence/ui/cloud-m5/`：台账、回放 step/audit 层、复盘、证据包、移动端等），写 `docs/evidence/M5-cloud-acceptance.md`，更新 README/ROADMAP 并提交。
+再把 `M5-*` 证据 `scp` 回本地 `docs\evidence\`；助手随后用无头 Edge 对公网做云端重放截图（`docs/evidence/ui/cloud-m5/`：台账、回放 step/audit 层、复盘、证据包、移动端等），写 `docs/evidence/M5-cloud-acceptance.md`，更新 README 并提交。
 
 ### 11.6 回滚
 
-- 代码回滚：`git checkout 109ac6b`（或 M5 提交前的 `c66419c`）→ `docker compose up -d --build app` → `docker compose restart nginx`；
-- 数据库：005 只新增两张表，不修改旧表；回滚代码后新表闲置无害；如需彻底还原，用 11.1 的备份恢复（`mysql ... < /opt/dutyflow-backup/dutyflow-m4-*.sql`）；
+- 代码回滚：`git checkout c66419c`（回放与复盘上线前的执行器验收版本）→ `docker compose up -d --build app` → `docker compose restart nginx`；
+- 数据库：005 只新增两张表，不修改旧表；回滚代码后新表闲置无害；如需彻底还原，用 11.1 的备份恢复（`mysql ... < /opt/dutyflow-backup/dutyflow-*.sql`）；
 - 云上旧证据在 `/opt/dutyflow-backup/`，不会被覆盖。
 
 ## 12. 排障
@@ -348,10 +348,10 @@ ls -lh docs/evidence/M5-*
 | 现象 | 可能原因 | 处理 |
 | --- | --- | --- |
 | 重建 app 后 502 | nginx 缓存旧 upstream IP | `docker compose restart nginx` |
-| `/replay` 或回放页 404 | 未迁移 005 / 未重建 app（旧镜像无 M5 路由） | 先 `up -d --build app` 再 `migrate.py`；确认 `docker compose exec app python -c "from app.models import IncidentPostmortem"` |
+| `/replay` 或回放页 404 | 未迁移 005 / 未重建 app（旧镜像无回放路由） | 先 `up -d --build app` 再 `migrate.py`；确认 `docker compose exec app python -c "from app.models import IncidentPostmortem"` |
 | 登录后看不到「回放与复盘」 | 旧模板缓存/旧镜像 | 确认 `app.css?v=10`，`docker compose up -d --build app` 后 `restart nginx`；清浏览器缓存/强刷 |
 | 回放全部条目都显示、点击无反应 | 旧 `app.js` 被浏览器缓存（StaticFiles 无 Cache-Control） | 确认 URL 为 `app.js?v=10`；强刷或清缓存；`smoke_m5` 会校验 HTML 里 6 个 chip 与控件 |
-| `smoke_m5` 报「没有带执行步骤的处置计划」 | 云端尚无 M4 演练（run 无 steps）或指定了旧事故 | 用默认自动挑选（会选 #14/#12）或 `--incident-id` 指向含执行的事故；必要时先跑一次 `smoke_m4.py` |
+| `smoke_m5` 报「没有带执行步骤的处置计划」 | 云端尚无执行器演练（run 无 steps）或指定了旧事故 | 用默认自动挑选（会选 #14/#12）或 `--incident-id` 指向含执行的事故；必要时先跑一次 `smoke_m4.py` |
 | `PUT /postmortem` 422 | 未知字段 / 超 4000 字 / owner 超 64 | 检查 payload；表单超长会 413（16KB 上限），缩短内容 |
 | 导出 `manifest.audit.valid=false` / `broken_at` 非空 | 审计链被篡改或截断/状态行缺失 | 这是**预期检测结果**：不要继续写入；用 `/api/v1/audit/verify` 定位 `broken_at`，从备份恢复；`audit_append_skipped=true` 表示状态行缺失导致未追加导出审计 |
 | ZIP 解压后核对哈希失败 | 用了旧导出或手工改过文件 | 以 manifest 里的 sha256 重算；确认下载的是同 `export_no` 的包 |
@@ -365,10 +365,10 @@ ls -lh docs/evidence/M5-*
 - 导出记录仅在库内保留最近 10 条展示（页面）；`evidence_exports` 表本身不清理；无对象存储/下载历史文件，JSON/ZIP 每次即时生成；
 - 复盘 5 个字段不强制全填即可导出（缺项在 manifest/`missing_fields`/Markdown 中显式标记），不阻塞取证；
 - `GET /evidence` 有副作用（写导出记录 + 审计）；不做幂等键去重，重复点击会生成多个 `export_no`（每个都是一次独立取证）；
-- 复盘表单/导出仍无 CSRF token（与 M1–M4 一致，留待 M6 安全收尾）；`GET` 导出可被跨站诱导（需已登录会话），公开演示时建议限制来源/加 Nginx 限流；
+- 复盘表单/导出仍无 CSRF token（与既有实现一致，留待后续安全加固）；`GET` 导出可被跨站诱导（需已登录会话），公开演示时建议限制来源/加 Nginx 限流；
 - 时间仅 UTC + CST 固定 UTC+8；不支持其他时区/本地化；
 - Markdown/证据包不含截图或附件；回放动画为基础逐步播放，不做时间轴缩放/拖拽；
-- 云端 M5 尚未验收（见第 11 节）；云上代码仍为 M4 版本，`61adc18`/`c66419c` 的登录页文案与 M4 文档更新也随本次同步一起上云。
+- 云端已验收（2026-12-29，云上 `a3e0865`；见第 11 节与 [evidence/M5-cloud-acceptance.md](evidence/M5-cloud-acceptance.md)）。
 
 ## 14. 文件清单
 
@@ -385,16 +385,16 @@ ls -lh docs/evidence/M5-*
 | `templates/replay.html`、`templates/replay_index.html` | 回放与复盘页、复盘台账 |
 | `templates/console_base.html`、`incident.html`、`login.html`、`index.html`、`runbooks.html`、`_icons.html`、`base.html` | 导航/入口/文案/图标/资源版本 `?v=10` |
 | `app/static/app.js` | `initReplay()` 播放器；`app.css` 追加回放/复盘/证据样式 |
-| `tests/test_m5_replay.py` | M5 13 个测试 |
+| `tests/test_m5_replay.py` | 回放与复盘 13 个测试 |
 | `tests/test_m2.py` | 迁移文件清单补 005 |
 | `scripts/smoke_m5.py` | 10 步云端/本地冒烟（仅标准库） |
 | `docs/evidence/ui/m5-*.png` | 11 张本地界面截图 |
-| `docs/M5-REPLAY-POSTMORTEM.md` | 本文档 |
+| `docs/REPLAY-POSTMORTEM.md` | 本文档 |
 
 ## 15. 关联文档
 
-- [docs/ROADMAP.md](ROADMAP.md)：M1–M6 里程碑与验收标准；
-- [docs/M4-EXECUTOR.md](M4-EXECUTOR.md)、[docs/M4-K3S-INSTALL.md](M4-K3S-INSTALL.md)、[docs/evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)：M4 执行器与云端验收；
-- [docs/M3-RUNBOOK-APPROVAL.md](M3-RUNBOOK-APPROVAL.md)：四眼审批、冻结窗口、break-glass；
-- [docs/M2-ALERT-ACTION.md](M2-ALERT-ACTION.md)、[docs/M1.5-AUTH-UI.md](M1.5-AUTH-UI.md)：告警与登录界面；
+- [README.md](../README.md)：全链路说明、部署与验收标准；
+- [docs/EXECUTOR.md](EXECUTOR.md)、[docs/K3S-INSTALL.md](K3S-INSTALL.md)、[docs/evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)：执行器与云端验收；
+- [docs/RUNBOOK-APPROVAL.md](RUNBOOK-APPROVAL.md)：四眼审批、冻结窗口、break-glass；
+- [docs/ALERT-ACTION.md](ALERT-ACTION.md)、[docs/AUTH-UI.md](AUTH-UI.md)：告警与登录界面；
 - [README.md](../README.md)：能力总览、API、数据模型、部署与验收命令。

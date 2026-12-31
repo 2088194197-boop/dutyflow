@@ -1,4 +1,4 @@
-"""M5 回放、复盘与证据包 API。
+"""回放、复盘与证据包 API。
 
 读接口：`GET /replay`、`GET /postmortem.md`；写接口：`PUT /postmortem`（值班员/管理员）；
 `GET /evidence` 会在导出时点重新校验审计链并写入导出记录 + `evidence.exported` 审计（GET 有副作用，属有意设计）。

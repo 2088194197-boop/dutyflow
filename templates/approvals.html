@@ -150,7 +150,7 @@
       {% else %}
       <div class="empty-inline">{{ icon("lock", 16) }}<span>当前没有等待审批的处置计划。值班员在事故页生成计划并提交审批后会出现在这里。</span></div>
       {% endif %}
-      <div class="note-foot"><span class="mono">M4</span> 审批人需在 <span class="mono">/runbook-runs/{{ '{id}' }}</span> 计划页投票；同一审批人重复投票返回 409，发起人自审返回 403。执行器只领取 <span class="mono">execution_requested</span> 且未过期的计划。</div>
+      <div class="note-foot"><span class="mono">说明</span> 审批人需在 <span class="mono">/runbook-runs/{{ '{id}' }}</span> 计划页投票；同一审批人重复投票返回 409，发起人自审返回 403。执行器只领取 <span class="mono">execution_requested</span> 且未过期的计划。</div>
     </section>
 
     <section class="panel" aria-labelledby="approved-heading">
@@ -377,7 +377,7 @@
           <div><strong>冻结靠覆盖与 break-glass。</strong><p>交易时段默认冻结破坏性预案；管理员可按日期覆盖，紧急放行必须在提交审批时写明原因。</p></div>
         </li>
       </ol>
-      <div class="note-foot"><span class="mono">M4</span> 冻结覆盖、审批、执行请求、执行与验证回写都会写入审计链；执行器只按已审批快照与动作白名单执行，越界动作会被拒绝。</div>
+      <div class="note-foot"><span class="mono">说明</span> 冻结覆盖、审批、执行请求、执行与验证回写都会写入审计链；执行器只按已审批快照与动作白名单执行，越界动作会被拒绝。</div>
     </section>
   </aside>
 </div>

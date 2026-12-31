@@ -1,4 +1,4 @@
-# DutyFlow M4 — 自动止损执行器 executor（runbook 执行引擎）
+# DutyFlow — 自动止损执行器 executor（runbook 执行引擎）
 # 说明：
 #   * 单副本 + Recreate：同一时刻只允许一个 executor 消费队列；跨副本互斥由 Redis 锁兜底，
 #     但 Recreate 能避免滚动更新期间新旧 pod 同时处理同一 run。

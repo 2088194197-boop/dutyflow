@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DutyFlow M2 部署前准备：把 .env 里的 WEBHOOK_TOKEN 同步给 Alertmanager。
+# DutyFlow 部署前准备：把 .env 里的 WEBHOOK_TOKEN 同步给 Alertmanager。
 # 用法（在项目根目录，云主机 /opt/dutyflow）：  bash scripts/m2_prepare.sh
 # 说明：Alertmanager 从只读挂载的 /etc/alertmanager/webhook_token 读取 Bearer 凭据；
 #       该文件包含真实 token，已被 .gitignore 忽略，权限 600，不要提交、不要发到聊天/截图。

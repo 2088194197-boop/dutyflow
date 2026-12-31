@@ -1,12 +1,12 @@
-# M4：k3s 部署与运维手册（K8s 部署包）
+# k3s 部署与运维手册（K8s 部署包）
 
-> 状态：部署包已完成并通过离线校验；云上实际部署与验收于 2026-12-28 完成（云上 `109ac6b`，`m4_k8s_prepare.sh` PASS=16 FAIL=0、`smoke_m4.py` 10/10），记录见 [evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)，当天 E1–E11 故障复盘见 [M4-CLOUD-INCIDENT-REVIEW.md](M4-CLOUD-INCIDENT-REVIEW.md)。
+> 状态：部署包已完成并通过离线校验；云上实际部署与验收于 2026-12-28 完成（云上 `109ac6b`，`m4_k8s_prepare.sh` PASS=16 FAIL=0、`smoke_m4.py` 10/10），记录见 [evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)，当天 E1–E11 故障复盘见 [CLOUD-INCIDENT-REVIEW.md](CLOUD-INCIDENT-REVIEW.md)。
 > 适用范围：阿里云 ECS（Rocky Linux 9.8，4 vCPU / 8 GiB / 60 GiB，公网 `47.106.37.90`，私网 `10.0.2.1`，root SSH，代码在 `/opt/dutyflow`）。
-> 关联文档：[M3 Runbook 与四眼审批](M3-RUNBOOK-APPROVAL.md) · [M2 告警与状态机](M2-ALERT-ACTION.md) · [路线图](ROADMAP.md)
+> 关联文档：[审批与冻结：Runbook DSL、四眼审批与交易时段冻结](RUNBOOK-APPROVAL.md) · [告警与通知：告警与值班状态机](ALERT-ACTION.md) · [README](../README.md)
 
 ## 1. 这一阶段交付了什么
 
-M4 把 M3 的「审批通过 → 执行」链路落到真实基础设施上：**在现有 Compose 栈旁新增一个单节点 k3s**，用标准 k3s（containerd，不使用 `--docker`）+ 本地镜像导入的方式承载三类工作负载，Compose 的 9 个服务**不迁移、不重启**（除 mysql/redis 的端口绑定调整）。
+执行器把审批与冻结的「审批通过 → 执行」链路落到真实基础设施上：**在现有 Compose 栈旁新增一个单节点 k3s**，用标准 k3s（containerd，不使用 `--docker`）+ 本地镜像导入的方式承载三类工作负载，Compose 的 9 个服务**不迁移、不重启**（除 mysql/redis 的端口绑定调整）。
 
 | 交付物 | 用途 |
 | --- | --- |
@@ -17,9 +17,9 @@ M4 把 M3 的「审批通过 → 执行」链路落到真实基础设施上：**
 | `deploy/k8s/40-executor.yaml` | Deployment `executor`（常驻 worker，读取 Secret `dutyflow-runtime`） |
 | `scripts/m4_k3s_install.sh` | 一键安装/修复 k3s（国内镜像源、`registries.yaml`、Node Ready、airgap 回退） |
 | `scripts/m4_k8s_prepare.sh` | 构建/导入镜像、生成 Secret、apply manifests、等 rollout、自检（HTTP + RBAC + 数据面） |
-| `docs/M4-K3S-INSTALL.md` | 本手册 |
+| `docs/K3S-INSTALL.md` | 本手册 |
 
-**同仓库配套交付**（已落盘，与本手册对齐）：`docker-compose.yml`（mysql/redis 端口绑定改为 `${DUTYFLOW_DATA_BIND:-127.0.0.1}:3306:3306` / `...:6379:6379`）、`.env.example` 的 `DUTYFLOW_DATA_BIND` / `EXECUTOR_*` / `K8S_*` / `NGINX_*`、`demo/` 的 `APP_VERSION`/`DEFAULT_LATENCY_MS`、`app/executors/` 与 4 个 runbooks、`sql/004_m4_executor.sql`、`scripts/smoke_m4.py` 与 `docs/M4-EXECUTOR.md`。
+**同仓库配套交付**（已落盘，与本手册对齐）：`docker-compose.yml`（mysql/redis 端口绑定改为 `${DUTYFLOW_DATA_BIND:-127.0.0.1}:3306:3306` / `...:6379:6379`）、`.env.example` 的 `DUTYFLOW_DATA_BIND` / `EXECUTOR_*` / `K8S_*` / `NGINX_*`、`demo/` 的 `APP_VERSION`/`DEFAULT_LATENCY_MS`、`app/executors/` 与 4 个 runbooks、`sql/004_m4_executor.sql`、`scripts/smoke_m4.py` 与 `docs/EXECUTOR.md`。
 
 **明确不做**：不改安全组（不调用阿里云 API）、不迁移/重启 Compose 栈、不把 Secret 写进 git、不执行 `git commit/push`、不删除 Compose 数据卷。
 
@@ -70,7 +70,7 @@ M4 把 M3 的「审批通过 → 执行」链路落到真实基础设施上：**
 | Compose mysql | 宿主机 Docker | **10.0.2.1:3306** | 仅 VPC 私网 | 由 `DUTYFLOW_DATA_BIND=10.0.2.1` 控制；安全组不要放行 3306 |
 | Compose redis | 宿主机 Docker | **10.0.2.1:6379** | 仅 VPC 私网 | 同上；executor 用作锁与执行队列后端 |
 | Compose nginx | 宿主机 Docker | 0.0.0.0:8080 | 是（现状不变） | 原 DutyFlow 控制台入口，**不走 k3s** |
-| Compose app / notifier / rabbitmq / prometheus / alertmanager | 宿主机 Docker | 仅 Compose 内网 / 现有绑定 | 现状不变 | M4 未迁移，保持原状 |
+| Compose app / notifier / rabbitmq / prometheus / alertmanager | 宿主机 Docker | 仅 Compose 内网 / 现有绑定 | 现状不变 | 执行器未迁移，保持原状 |
 
 ### 2.3 流量与执行链路
 
@@ -92,7 +92,7 @@ M4 把 M3 的「审批通过 → 执行」链路落到真实基础设施上：**
 | 网络 | 公网 `47.106.37.90`，私网 `10.0.2.1`；能访问 `rancher-mirror.rancher.cn` | `ip -4 addr`；`curl -fsSI https://rancher-mirror.rancher.cn/k3s/k3s-install.sh` |
 | Docker | 29.x + Compose v5.x；`/etc/docker/daemon.json` 已有 registry-mirrors | `docker version`；`docker compose version`；`cat /etc/docker/daemon.json` |
 | firewalld | inactive（不要新开） | `systemctl is-active firewalld` |
-| 代码 | `/opt/dutyflow` 含 M4 代码（`app/executors/`、`deploy/k8s/`、`scripts/m4_*.sh`） | `ls deploy/k8s app/executors` |
+| 代码 | `/opt/dutyflow` 含执行器代码（`app/executors/`、`deploy/k8s/`、`scripts/m4_*.sh`） | `ls deploy/k8s app/executors` |
 | `.env` | 含 `MYSQL_PASSWORD`（与 Compose mysql 一致）与 `DUTYFLOW_DATA_BIND=10.0.2.1` | `grep -c '^DUTYFLOW_DATA_BIND=10.0.2.1$' .env`（**不要打印 `.env` 内容**） |
 | Compose 数据面 | mysql 绑定 `10.0.2.1:3306`、redis 绑定 `10.0.2.1:6379` | `ss -lntp | grep -E ':3306|:6379'` → 应显示 `10.0.2.1` |
 | 现有栈 | 9 个 Compose 服务运行正常 | `docker compose ps` |
@@ -125,7 +125,7 @@ ss -lntp | grep -E ':3306|:6379'
 | --- | --- | --- | --- | --- |
 | 入方向 | TCP 22 | 运维来源 IP | SSH | 现状 |
 | 入方向 | TCP 8080 | 0.0.0.0/0 | 现有 Compose nginx 控制台 | 现状不变 |
-| 入方向 | **TCP 30080** | **0.0.0.0/0** | **行情入口（market-entry NodePort）** | **M4 必须** |
+| 入方向 | **TCP 30080** | **0.0.0.0/0** | **行情入口（market-entry NodePort）** | **执行器必须** |
 | 入方向 | TCP 30002 | 不放行 | market-query-svc 仅本机/集群内探测 | **不要放行** |
 | 入方向 | TCP 3306 / 6379 / 6443 | 不放行 | 数据面/API 仅私网或本机；executor 走 VPC 私网 `10.0.2.1` | **不要放行** |
 
@@ -134,7 +134,7 @@ ss -lntp | grep -E ':3306|:6379'
 ## 4. 云上执行顺序（速查）
 
 ```bash
-# 0) 前置（Lead）：/opt/dutyflow 代码更新到含 M4 的版本；.env 加 DUTYFLOW_DATA_BIND=10.0.2.1；
+# 0) 前置（Lead）：/opt/dutyflow 代码更新到含执行器的版本；.env 加 DUTYFLOW_DATA_BIND=10.0.2.1；
 #    docker-compose.yml 改 mysql/redis 绑定并 docker compose up -d mysql redis；
 #    确认 docker compose ps 全部正常、ss 显示 10.0.2.1:3306 / 10.0.2.1:6379。
 cd /opt/dutyflow
@@ -225,7 +225,7 @@ cat /etc/rancher/k3s/registries.yaml
 ## 6. 步骤 2：安全组放行 30080
 
 1. 阿里云控制台 → ECS → 实例（`47.106.37.90`）→ 安全组 → 入方向 → 添加规则：
-   - 协议类型：自定义 TCP；端口范围：`30080/30080`；授权对象：`0.0.0.0/0`；描述：`dutyflow-m4-market-entry`。
+   - 协议类型：自定义 TCP；端口范围：`30080/30080`；授权对象：`0.0.0.0/0`；描述：`dutyflow-market-entry`。
 2. **不要**添加 `30002`、`3306`、`6379`、`6443` 的入方向规则。
 3. 放行后从本机验证（k3s 已起、prepare 已跑完后）：
    ```bash
@@ -374,7 +374,7 @@ curl -sS -o /dev/null -w '%{http_code}' http://47.106.37.90:30080/; echo        
 
 ### 10.2 手工切维护页并恢复（验证 503 与维护页内容）
 
-> 该操作等价于 M4 runbook 的 `nginx.enable_maintenance` / `nginx.disable_maintenance`；**验收后务必恢复 `normal`**，否则行情入口持续 503。
+> 该操作等价于 执行器 runbook 的 `nginx.enable_maintenance` / `nginx.disable_maintenance`；**验收后务必恢复 `normal`**，否则行情入口持续 503。
 
 ```bash
 # 1) 切到 maintenance（patch ConfigMap 的 mode 字段）
@@ -505,9 +505,9 @@ kubectl -n dutyflow get deploy executor -o jsonpath='{.spec.template.spec.contai
 - `unrecognized arguments: --loop`：`dutyflow-app:local` 是旧镜像/旧代码；重跑 prepare（重新 build）并删 Pod 重建。
 - `Forbidden` / `cannot patch resource`：RBAC 未生效或 SA 挂错；`kubectl auth can-i` 复验（步骤 5），确认 `serviceAccountName: dutyflow-executor`。
 - `ModuleNotFoundError: kubernetes`：`requirements.txt` 缺包或镜像构建未安装；`docker run --rm --entrypoint python dutyflow-app:local -c "import kubernetes"` 验证。
-- `TypeError`/DB 表缺失：数据库迁移未执行（M4 新表 `sql/004_m4_executor.sql`）；在宿主机执行 `docker compose exec -T app python scripts/migrate.py`（与 M3 相同；应用尚未执行的 `sql/*.sql`）或按 Lead 的 M4 准备脚本执行，再 `kubectl -n dutyflow rollout restart deploy/executor`。
+- `TypeError`/DB 表缺失：数据库迁移未执行（执行器新表 `sql/004_m4_executor.sql`）；在宿主机执行 `docker compose exec -T app python scripts/migrate.py`（与审批与冻结相同；应用尚未执行的 `sql/*.sql`）或按 Lead 的执行器准备脚本执行，再 `kubectl -n dutyflow rollout restart deploy/executor`。
 - `rollout undo` 无历史：`market-query-svc` 只有 1 个 revision（从未改过 env/镜像）；按 10.3 先制造一次新 revision。
-- 回滚步骤失败且 `execution_error` 含 `K8s api_error: 回滚 Deployment ... 失败：500 Internal Server Error`（`smoke_m4.py` 报「回滚计划未成功：rolled_back」）：旧版 `_to_dict` 先调用 K8s 模型的 `to_dict()`，得到 snake_case + null 字段（如 `container_port`）的 patch body，被 API server 以 unknown field 拒绝（2026-12-28 已修复，见 `docs/M4-EXECUTOR.md` 第 13 节）。升级到 `57e69f8` 及以后并重跑 `sudo bash scripts/m4_k8s_prepare.sh` 重建/导入 `dutyflow-app:local` 即可；修复后的报错会带出 API server 的 `Status.message`。
+- 回滚步骤失败且 `execution_error` 含 `K8s api_error: 回滚 Deployment ... 失败：500 Internal Server Error`（`smoke_m4.py` 报「回滚计划未成功：rolled_back」）：旧版 `_to_dict` 先调用 K8s 模型的 `to_dict()`，得到 snake_case + null 字段（如 `container_port`）的 patch body，被 API server 以 unknown field 拒绝（2026-12-28 已修复，见 `docs/EXECUTOR.md` 第 13 节）。升级到 `57e69f8` 及以后并重跑 `sudo bash scripts/m4_k8s_prepare.sh` 重建/导入 `dutyflow-app:local` 即可；修复后的报错会带出 API server 的 `Status.message`。
 
 ### 11.6 market-entry（nginx/reloader）异常
 
@@ -524,7 +524,7 @@ kubectl -n dutyflow get deploy executor -o jsonpath='{.spec.template.spec.contai
 
 ### 11.7 其他
 
-- `sudo bash scripts/m4_k3s_install.sh` 中途报 `kubectl: command not found`，或紧接着 `m4_k8s_prepare.sh` 报 `未找到 k3s`：Rocky/RHEL 的 `sudo` 会用 `secure_path` 重置 `PATH`（默认**不含** `/usr/local/bin`），而 k3s 安装器把 `k3s`/`kubectl` 放在 `/usr/local/bin`。此时 k3s 往往已经装好并在运行（`journalctl -u k3s` 可见 server 日志、CoreDNS 已创建），只是脚本找不到 `kubectl` 导致 Ready 等待超时。仓库里的 M4 脚本已自动补 `PATH` 并兜底创建 `kubectl` 软链（`export PATH="/usr/local/bin:/usr/local/sbin:$PATH"`）；云上若仍是旧脚本，先 `git fetch https://github.com/2088194197-boop/dutyflow.git main && git merge --ff-only FETCH_HEAD` 再重跑 `sudo bash scripts/m4_k3s_install.sh`（幂等）。临时绕过：`sudo env PATH="/usr/local/bin:$PATH" bash scripts/m4_k8s_prepare.sh`，或直接以 root 身份运行（不加 `sudo`）。若软链缺失：`ln -sf /usr/local/bin/k3s /usr/local/bin/kubectl`；手动补 kubeconfig：`mkdir -p /root/.kube && ln -sf /etc/rancher/k3s/k3s.yaml /root/.kube/config`。
+- `sudo bash scripts/m4_k3s_install.sh` 中途报 `kubectl: command not found`，或紧接着 `m4_k8s_prepare.sh` 报 `未找到 k3s`：Rocky/RHEL 的 `sudo` 会用 `secure_path` 重置 `PATH`（默认**不含** `/usr/local/bin`），而 k3s 安装器把 `k3s`/`kubectl` 放在 `/usr/local/bin`。此时 k3s 往往已经装好并在运行（`journalctl -u k3s` 可见 server 日志、CoreDNS 已创建），只是脚本找不到 `kubectl` 导致 Ready 等待超时。仓库里的执行器脚本已自动补 `PATH` 并兜底创建 `kubectl` 软链（`export PATH="/usr/local/bin:/usr/local/sbin:$PATH"`）；云上若仍是旧脚本，先 `git fetch https://github.com/2088194197-boop/dutyflow.git main && git merge --ff-only FETCH_HEAD` 再重跑 `sudo bash scripts/m4_k3s_install.sh`（幂等）。临时绕过：`sudo env PATH="/usr/local/bin:$PATH" bash scripts/m4_k8s_prepare.sh`，或直接以 root 身份运行（不加 `sudo`）。若软链缺失：`ln -sf /usr/local/bin/k3s /usr/local/bin/kubectl`；手动补 kubeconfig：`mkdir -p /root/.kube && ln -sf /etc/rancher/k3s/k3s.yaml /root/.kube/config`。
 - prepare 末尾报 `PASS=15 FAIL=1` 但人工复核入口、30002/healthz、RBAC 10 条、数据面都正常：多为 rollout 刚结束时 NodePort/Endpoints 尚未同步导致的瞬时 `000/503`，或 `kubectl auth can-i` 输出带了 Warning 前缀行导致整串比较不等。仓库已加固：`check_http_entry` / `check_http_health` 对 200 最多重试 5 次（间隔 2s），`check_rbac` 只取 can-i 输出的最后一行。若仍出现 FAIL，按 FAIL 行定位后重跑 prepare（幂等）；不要只凭 `PASS=15 FAIL=1` 判断部署失败，先看 FAIL 是哪一项。
 - `kubectl` 连接失败：`export KUBECONFIG=/etc/rancher/k3s/k3s.yaml`（脚本已设）；检查 `systemctl status k3s`；
 - `kubectl apply` 报 `namespace "dutyflow" not found`：先 `kubectl apply -f deploy/k8s/00-namespace.yaml` 或直接重跑 prepare；
@@ -533,7 +533,7 @@ kubectl -n dutyflow get deploy executor -o jsonpath='{.spec.template.spec.contai
 
 ## 12. 步骤 8：卸载与清理
 
-### 12.1 只卸载 M4 的 K8s 资源（保留 k3s 与 Compose）
+### 12.1 只卸载工作负载（保留 k3s 与 Compose）
 
 ```bash
 kubectl delete -f deploy/k8s/ --ignore-not-found
@@ -546,7 +546,7 @@ kubectl delete namespace dutyflow --ignore-not-found   # 删除 namespace 会一
 ### 12.2 卸载 k3s（保留 Compose、代码与数据）
 
 ```bash
-# 1) 先删 M4 资源（同上），避免卸载后残留；
+# 1) 先删执行器资源（同上），避免卸载后残留；
 # 2) 官方卸载脚本（安装器会生成 /usr/local/bin/k3s-uninstall.sh）
 sudo /usr/local/bin/k3s-uninstall.sh
 # 3) 可选清理残留镜像数据（卸载脚本通常已清 /var/lib/rancher/k3s；确认后再删）
@@ -632,7 +632,7 @@ sudo bash scripts/m4_k8s_prepare.sh        # 或手工 create secret + rollout r
 
 ## 16. 关联文档
 
-- [M3：Runbook DSL、四眼审批与交易时段冻结](M3-RUNBOOK-APPROVAL.md) — runbook 动作定义与执行语义
-- [M2：告警与状态机](M2-ALERT-ACTION.md) — 告警、事故状态与通知
-- [路线图](ROADMAP.md) — M4 目标与验收
+- [审批与冻结：Runbook DSL、四眼审批与交易时段冻结](RUNBOOK-APPROVAL.md) — runbook 动作定义与执行语义
+- [告警与通知：告警与状态机](ALERT-ACTION.md) — 告警、事故状态与通知
+- [README](../README.md) — 执行器目标与验收
 - [技术栈](TECH-STACK.md) — 组件与版本背景

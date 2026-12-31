@@ -52,7 +52,7 @@
 
 - `docker compose ps` 确认：只有 `nginx` 绑定 `0.0.0.0:8080`；MySQL 3306、Redis 6379、RabbitMQ 5672/15672 等均只绑 `127.0.0.1`；
 - app 的 8000 只在 Compose 内网暴露，不直接发布到宿主机；
-- M1 控制台**没有登录鉴权**（当时为演示态）；2026-12-23 13:50 左右 M1.5 上线后已加单用户登录 + Redis 服务端会话 + 登录/登出审计（见 [M1.5-AUTH-UI.md](../M1.5-AUTH-UI.md)、[M1.5-cloud-acceptance.md](M1.5-cloud-acceptance.md)）；M3 再补多角色 RBAC/CSRF 与登录限速。
+- M1 控制台**没有登录鉴权**（当时为演示态）；2026-12-23 13:50 左右 M1.5 上线后已加单用户登录 + Redis 服务端会话 + 登录/登出审计（见 [AUTH-UI.md](../AUTH-UI.md)、[M1.5-cloud-acceptance.md](M1.5-cloud-acceptance.md)）；M3 再补多角色 RBAC/CSRF 与登录限速。
 
 ## 3. 验收证据清单
 

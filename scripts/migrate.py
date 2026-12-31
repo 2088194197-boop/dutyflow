@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""DutyFlow 数据库迁移（M2 起）：按文件名顺序执行 sql/*.sql，并用 schema_migrations 记账。
+"""DutyFlow 数据库迁移：按文件名顺序执行 sql/*.sql，并用 schema_migrations 记账。
 
 用法（项目根目录）：
     python3 scripts/migrate.py            # 应用尚未执行的 .sql
@@ -9,7 +9,7 @@
 - MySQL：读取 sql/*.sql 按文件名排序执行；每条语句单独执行，成功后把文件名写入 schema_migrations。
   001_init.sql 在已有数据库上可重复执行（均为 CREATE TABLE IF NOT EXISTS），首次记账即可。
 - SQLite（本地开发/测试）：直接使用 SQLAlchemy Base.metadata.create_all；不执行 MySQL 方言 SQL。
-- 迁移脚本只做前向变更；回滚由部署前的备份/快照负责（M1 文档中的 mysqldump 步骤）。
+- 迁移脚本只做前向变更；回滚由部署前的备份/快照负责（见 README『运维与重置工具』）。
 """
 from __future__ import annotations
 

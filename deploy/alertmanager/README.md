@@ -1,4 +1,4 @@
-# Alertmanager（DutyFlow M2 告警链路）
+# Alertmanager（DutyFlow 告警链路）
 
 `alertmanager.yml` 是 Alertmanager 配置：`HighLatency` 告警按 `alertname` + `service` 分组，经 compose 内 Nginx（`http://nginx/api/v1/webhooks/alertmanager`）转发到 DutyFlow webhook，开启 `send_resolved: true`，并以 `Authorization: Bearer <token>` 鉴权；本文件与仓库中不包含任何真实 token。
 

@@ -3999,7 +3999,7 @@ a.nav-item:hover svg {
 }
 
 /* ==========================================================================
-   M2 — disposition panel, notice banner, quiet button
+   disposition panel, notice banner, quiet button
    ========================================================================== */
 .inline-alert.is-ok {
   color: #245a43;
@@ -4250,9 +4250,9 @@ a.nav-item:hover svg {
 
 
 /* ==========================================================================
-   M3 — runbook library, four-eyes approval, change freeze
+   runbook library, four-eyes approval, change freeze
    ========================================================================== */
-/* ---------- Shared M3 primitives ---------- */
+/* ---------- Shared approval primitives ---------- */
 .inline-link {
   color: var(--copper-strong);
   text-decoration: underline;
@@ -6369,7 +6369,7 @@ input[type="date"].override-input {
   padding: 4px 0;
 }
 
-/* ---------- M3 responsive ---------- */
+/* ---------- Approval responsive ---------- */
 @media (max-width: 1140px) {
   .approval-layout {
     grid-template-columns: minmax(0, 1fr) 300px;
@@ -6716,7 +6716,7 @@ input[type="date"].override-input {
 }
 
 /* ==========================================================================
-   M4 · 执行器与验证回滚
+   执行器与验证回滚
    ========================================================================== */
 
 .verify-badge.is-neutral {
@@ -7190,7 +7190,7 @@ input[type="date"].override-input {
   }
 }
 /* ==========================================================================
-   M5 · 回放与复盘 / 复盘记录 / 证据包
+   回放与复盘 / 复盘记录 / 证据包
    ========================================================================== */
 
 .tag--tone-info {

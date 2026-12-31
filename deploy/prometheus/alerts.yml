@@ -1,5 +1,5 @@
-# DutyFlow M2/M4 告警规则：/quote 的 P99 延迟（含注入延迟）持续 15s 超过 0.8s 时触发 HighLatency。
-# M4：同时覆盖 Compose 演示面（market-query-svc）与 k3s 应用面（market-query-k8s）；
+# DutyFlow 告警规则：/quote 的 P99 延迟（含注入延迟）持续 15s 超过 0.8s 时触发 HighLatency。
+# 同时覆盖 Compose 演示面（market-query-svc）与 k3s 应用面（market-query-k8s）；
 # 按 release 分组——每次 K8s 发布/回滚改 APP_VERSION 后，Prometheus 会生成独立告警组与事故。
 groups:
   - name: dutyflow-alerts

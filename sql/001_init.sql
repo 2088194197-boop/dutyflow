@@ -1,4 +1,4 @@
--- DutyFlow M1 schema (MySQL 8.0 / utf8mb4)
+-- DutyFlow schema (MySQL 8.0 / utf8mb4)
 SET NAMES utf8mb4;
 
 CREATE TABLE IF NOT EXISTS incidents (

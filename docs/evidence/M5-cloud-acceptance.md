@@ -216,7 +216,7 @@ executor（k3s Deployment，dutyflow-app:local）── 调 K8s API 滚动回滚
 ### 6.3 代码与文档
 
 - 提交：`a3e0865`（M5 功能：回放/复盘/证据包）；本次验收文档与截图随「M5: cloud acceptance…」提交入库（提交号见 `git log --oneline`；`a3e0865` 即云上 HEAD）。
-- 文档：`docs/M5-REPLAY-POSTMORTEM.md`、本记录、`docs/evidence/M4-cloud-acceptance.md`（上一里程碑）、`docs/ROADMAP.md`、`README.md`。
+- 文档：`docs/REPLAY-POSTMORTEM.md`、本记录、`docs/evidence/M4-cloud-acceptance.md`（上一阶段）、`README.md`。
 
 ---
 
@@ -242,7 +242,7 @@ executor（k3s Deployment，dutyflow-app:local）── 调 K8s API 滚动回滚
 | O1 | 备份命令「一直卡着」 | 用户一次粘贴两行；`mv` 仅回显未执行；`mysqldump` 实际已写完（`Dump completed on 2026-12-29 2:00:32`、12 张表、323 KB、无残留进程）→ 校验后继续，未重跑 |
 | O2 | `git merge` 可能被未跟踪 `M4-*` 挡住 | M4 验收留在云上 `docs/evidence/` 的旧证据先移到 `/opt/dutyflow-backup/`（M4 教训 E11 的直接应用） |
 | O3 | 采集脚本自身报错（`Invalid regular expression` / 登录后页面无变化） | 脚本在双引号 eval 字符串里 `\t` 转义失误；旧 `app.js?v=10` 被同一 Edge profile 启发式缓存 → 修正转义、清 profile 重采；**非产品问题**（`consoleIssues=[]`、最终一轮一次通过） |
-| O4 | 无改动保存复盘时 notice 仍写「并追加 postmortem.updated 审计」 | 设计上无变化不写审计（`docs/M5-REPLAY-POSTMORTEM.md` §4）；`smoke_m5.py` 第 6 步以「无改动 POST 也必须返回 `postmortem_saved`」为断言，故未改文案；采集时用真实编辑（+1 审计）使 notice 与事实一致。记录为已知小项，M6 可决定是否调整文案 |
+| O4 | 无改动保存复盘时 notice 仍写「并追加 postmortem.updated 审计」 | 设计上无变化不写审计（`docs/REPLAY-POSTMORTEM.md` §4）；`smoke_m5.py` 第 6 步以「无改动 POST 也必须返回 `postmortem_saved`」为断言，故未改文案；采集时用真实编辑（+1 审计）使 notice 与事实一致。记录为已知小项，M6 可决定是否调整文案 |
 | O5 | 长时间未关闭事故的治理层条数较多（事故 1 为 19 条） | 治理层窗口 = 建档→恢复或当前；事故 1 仍 open，窗口覆盖 12-25 至 12-29 的全部冻结覆盖/清除记录——符合设计（README 已知限制已说明）；回放「全部」默认不含审计层，审计单独查看 |
 | O6 | 公网 TCP 探测 30002/3306/6379/6443 看似「可连接」 | 本机网络对部分被拦端口先完成握手再断开（0 字节/EOF）；以应用层探测（curl 000、无 MySQL 握手、无 Redis 回包、TLS EOF）为准，结论与 M4 一致：不可达 |
 

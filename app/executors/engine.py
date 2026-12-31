@@ -1,4 +1,4 @@
-"""M4 执行引擎：把一份已审批的 dry-run 计划真正落到 K8s / Nginx，并回写每一步证据。
+"""执行引擎：把一份已审批的 dry-run 计划真正落到 K8s / Nginx，并回写每一步证据。
 
 状态流（worker 先 claim 成 executing，再调用这里）：
   executing → (step 步骤) → verifying → succeeded

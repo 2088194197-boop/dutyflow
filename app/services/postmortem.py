@@ -1,4 +1,4 @@
-"""M5 事故复盘：人工字段存储、缺失项判定与 Markdown 渲染。
+"""事故复盘：人工字段存储、缺失项判定与 Markdown 渲染。
 
 设计约束：
 - 自动部分只写记录里可证实的事实（事件、审批、执行、审计）；
@@ -435,7 +435,7 @@ def render_postmortem_markdown(
     lines: List[str] = []
     lines.append(f"# 事故复盘 · {incident.incident_no}")
     lines.append("")
-    lines.append(f"> 自动生成时间：{format_utc(stamp)} UTC / {format_cst(stamp)} CST（北京时间）· 生成器：DutyFlow M5")
+    lines.append(f"> 自动生成时间：{format_utc(stamp)} UTC / {format_cst(stamp)} CST（北京时间）· 生成器：DutyFlow")
     lines.append("> 说明：本复盘由 DutyFlow 根据已落库的事件、审批、执行与审计记录自动生成；人工字段未填写时显式标注「待补充」，系统不编造。回放是记录重放，不是重新执行。")
     lines.append("")
     lines.append(f"- 事故编号：`{incident.incident_no}`")

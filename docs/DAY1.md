@@ -1,16 +1,16 @@
-# Day 1（2026-12-23）：把 M1 在云主机上跑起来
+# Day 1（2026-12-23）：把首版在云主机上跑起来
 
-> 今天只做一件事：**在阿里云新主机上用 Docker Compose 启动 DutyFlow M1，并通过端到端验收。**
-> 不碰 K8s 执行器、不接真实告警、不买域名、不做 M2；先拿到「第一次真实云上跑通」的确定性。
+> 今天只做一件事：**在阿里云新主机上用 Docker Compose 启动 DutyFlow 首版，并通过端到端验收。**
+> 不碰 K8s 执行器、不接真实告警、不买域名、不做 告警与通知；先拿到「第一次真实云上跑通」的确定性。
 > 预计 2–3 小时（上午 1h：采购 + Docker；下午 1–2h：部署 + 验收 + 截图）。卡住 20 分钟就回传报错。
 >
-> **本次实际执行记录（2026-12-23）**：已在本指南的云主机上完成 M1 云端验收；实际配置、踩坑与公网复核见 [evidence/M1-notes.md](evidence/M1-notes.md)、[evidence/M1-external-check.md](evidence/M1-external-check.md)。后续从 [ROADMAP.md](ROADMAP.md) 的 M2 继续。
+> **本次实际执行记录（2026-12-23）**：已在本指南的云主机上完成首版云端验收；实际配置、踩坑与公网复核见 [evidence/M1-notes.md](evidence/M1-notes.md)、[evidence/M1-external-check.md](evidence/M1-external-check.md)。后续按 [README.md](../README.md) 的「快速开始」继续。
 
 ## 0. 开始前先确认
 
 - 预算：云主机按 **100 元/月左右**，上限 **200 元/月**；只买 1 台，月付 1 个月，不买 ACK / RDS / 云 Redis / Kafka / 域名 / CDN。
 - 配置目标：**4C8G、系统盘 60–100G、带宽 3–5M、公网 IP**；系统 **Rocky 9 或 Ubuntu 22.04**。
-  - 优先看「轻量应用服务器 4C8G」；若价格超过约 150 元/月，改 2C4G（M1–M3 够用，M4 再升配或缩组件）。
+  - 优先看「轻量应用服务器 4C8G」；若价格超过约 150 元/月，改 2C4G（首版–审批与冻结够用，执行器再升配或缩组件）。
   - 下单前把**配置 + 价格 + 时长**截图发我确认；不要发密码、私钥、验证码、支付信息。
 - **不要**在云主机上安装 K8s/k3s、Docker Desktop、宝塔；今天只要 Docker + Compose。
 - 安全组/防火墙只放行 **22、8080**；**永远不要**放行 3306 / 6379 / 5672 / 15672 / 6443。
@@ -24,8 +24,8 @@
 | --- | --- |
 | 产品 | 阿里云 **轻量应用服务器** 或 **ECS 经济型 e 实例** 均可（轻量更省心；ECS 注意选「分配公网 IPv4」） |
 | 地域 | 离你近的（华东/华北），演示延迟低即可 |
-| 规格 | 4 vCPU / 8 GiB（预算紧可 2C4G，但要接受 M4 更紧） |
-| 系统盘 | 60–100 GiB（40G 也能跑 M1，但镜像/日志/K8s 会紧） |
+| 规格 | 4 vCPU / 8 GiB（预算紧可 2C4G，但要接受执行器更紧） |
+| 系统盘 | 60–100 GiB（40G 也能跑 首版，但镜像/日志/K8s 会紧） |
 | 带宽 | 3–5 Mbps；演示期推荐「按使用流量 + 峰值 5 Mbps」（拉镜像是入方向不计费，页面访问出方向流量很小，账单更省）；想账单固定就选「按固定带宽 3M」 |
 | 操作系统 | **Rocky Linux 9** 或 **Ubuntu 22.04**（下面分别给命令；推荐 Rocky 9 与你本地一致） |
 | 时长 | 1 个月，月付；记下到期日；先不开自动续费 |
@@ -231,7 +231,7 @@ Rocky 9 自带 Python 3.9 即可运行（脚本已用 `from __future__ import an
 docker compose exec -e BASE_URL=http://127.0.0.1:8000 app python scripts/smoke_m1.py | tee docs/evidence/M1-smoke.txt
 ```
 
-看到 `M1 SMOKE PASSED` 即通过。脚本会验证：healthz/readyz、首次 accepted、重复告警 duplicate 且同一事故、告警数=1、时间线、审计链、控制台页面、无 token 401。
+看到 `SMOKE PASSED` 即通过。脚本会验证：healthz/readyz、首次 accepted、重复告警 duplicate 且同一事故、告警数=1、时间线、审计链、控制台页面、无 token 401。
 
 ### 5.4 手动复验重复告警（可选，演示用）
 
@@ -265,7 +265,7 @@ docker compose logs --tail=100 app > docs/evidence/M1-app-log.txt
 
 1. `cat /etc/os-release | head -3`、`nproc`、`free -h`、`df -h /` 的输出；
 2. `docker compose ps` 的输出（5 个服务是否 healthy）；
-3. `smoke_m1.py` 最后 10 行（是否 `M1 SMOKE PASSED`）；
+3. `smoke_m1.py` 最后 10 行（是否 `SMOKE PASSED`）；
 4. `curl -sS http://<公网IP>:8080/readyz` 的输出（确认 `dedupe_backend=redis`）；
 5. 事故台/详情页两张截图；
 6. 当前日期 + 你实际投入的时间；遇到过的坑（一句话即可）。
@@ -286,16 +286,16 @@ docker compose logs --tail=100 app > docs/evidence/M1-app-log.txt
 
 ## 8. 今天明确不做
 
-- 不装 K8s/k3s（M4 再做）；不买 ACK/RDS/云 Redis；不买域名/证书；
-- 不接真实 Prometheus/Alertmanager（M2）；不做 ack/resolve（M2）；不做登录/审批（M3）；
+- 不装 K8s/k3s（后续执行器阶段再做）；不买 ACK/RDS/云 Redis；不买域名/证书；
+- 不接真实 Prometheus/Alertmanager、不做 ack/resolve（后续告警阶段再做）；不做登录/审批（后续审批与冻结阶段再做）；
 - 不把 3306 / 6379 / 5672 / 15672 暴露公网；不把 `.env` 提交 Git；
-- 不因为「想一次到位」而改架构、加功能；今天只验收 M1。
+- 不因为「想一次到位」而改架构、加功能；今天只验收首版。
 
 ## 9. 时间盒与兜底
 
 | 时间 | 目标 | 未完成怎么办 |
 | --- | --- | --- |
-| 上午 1h | 下单 + SSH + Docker/Compose 装好 | 若采购/安装卡住：下午继续，M1 验收顺延到 12/24；不要跳过验收开 M2 |
+| 上午 1h | 下单 + SSH + Docker/Compose 装好 | 若采购/安装卡住：下午继续，首版验收顺延到 12/24；不要跳过验收直接进入下一阶段 |
 | 下午 1–2h | 拉代码 + `.env` + Compose + smoke + 截图 | 若镜像拉取慢：先配加速/重试；仍不行就记录报错，保留环境，第二天继续 |
 | 晚上 10 分钟 | 证据入库 + 回传清单 | 至少提交 `M1-smoke.txt` 与 `M1-compose-ps.txt` |
 
@@ -303,14 +303,14 @@ docker compose logs --tail=100 app > docs/evidence/M1-app-log.txt
 
 - [ ] 云主机 4C8G（或 2C4G）可 SSH，安全组只开 22/8080；
 - [ ] `docker compose ps` 五个服务健康；
-- [ ] `python3 scripts/smoke_m1.py` 输出 `M1 SMOKE PASSED`；
+- [ ] `python3 scripts/smoke_m1.py` 输出 `SMOKE PASSED`；
 - [ ] 浏览器打开公网地址能看到事故台与事故详情；
 - [ ] `/readyz` 显示 `dedupe_backend=redis`；`/api/v1/audit/verify` 为 `valid: true`；
 - [ ] `docs/evidence/` 至少包含 `M1-smoke.txt`、`M1-compose-ps.txt`、`M1-audit-verify.json`、两张截图；
 - [ ] 代码/证据已 commit 并 push 到 GitHub（或 bundle 已更新）。
 
-## 11. 下一步
+## 11. 后续路线
 
-- 验收通过后回传第 6 节清单，我带你进入 **M2（真实 Prometheus/Alertmanager 告警 + ack/resolve + RabbitMQ 通知）**；
+- 验收通过后回传第 6 节清单；后续按 [README.md](../README.md) 的「快速开始」继续接入真实 Prometheus/Alertmanager 告警、ack/resolve、审批与执行（阶段细节见 `docs/` 下各专题文档）；
 - 如果今天有剩余时间：只做「把截图/证据提交、把遇到的问题记到 `docs/evidence/M1-notes.md`」，不做新功能；
 - 任何一步报错：把**执行的命令 + 完整报错 + `docker compose ps`** 发我，20 分钟内解决不了就换方案，不硬耗。

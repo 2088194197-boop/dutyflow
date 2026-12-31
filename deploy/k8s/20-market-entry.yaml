@@ -1,4 +1,4 @@
-# DutyFlow M4 — 行情入口 market-entry（nginx + reloader）
+# DutyFlow — 行情入口 market-entry（nginx + reloader）
 # 作用：对公网暴露 NodePort 30080；normal 模式反代 market-query-svc:9102，
 #       maintenance 模式返回 503 维护页（与行情服务自身故障解耦）。
 # 运行机制：
@@ -152,7 +152,7 @@ data:
           <li>ALERT</li><li>INCIDENT</li><li>RUNBOOK</li><li>EXECUTION</li><li>EVIDENCE</li>
         </ul>
         <div class="foot">
-          <span>DutyFlow M4 · 自动止损维护页</span>
+          <span>DutyFlow · 自动止损维护页</span>
           <strong>自动恢复中，请稍候</strong>
         </div>
       </main>

@@ -1,15 +1,15 @@
-"""Runbook 申请 / 四眼审批 / 执行请求工作流（M3）+ M4 执行状态。
+"""Runbook 申请 / 四眼审批 / 执行请求工作流 + 执行状态。
 
 状态机：
     planned ──request_approval──▶ pending_approval ──quorum 票通过──▶ approved ──execute_run──▶ execution_requested
-                                     │  └─reject_run──▶ rejected                          │  (M4 执行器 claim + 锁 + CAS)
+                                     │  └─reject_run──▶ rejected                          │  (执行器 claim + 锁 + CAS)
                                      └─超时──▶ expired          approved ──超时──▶ expired  ▼
                                                                         executing ──▶ verifying ──▶ succeeded
                                                                                         │              │
                                                                                         └──(失败)──▶ rollback ──▶ rolled_back
                                                                                                           └──▶ failed
 
-M3 只负责记录「执行请求」；M4 的 app/executors 负责真实执行并回写 executing/verifying/succeeded/failed/rolled_back。
+工作流只负责记录「执行请求」；app/executors 负责真实执行并回写 executing/verifying/succeeded/failed/rolled_back。
 
 关键约束（均在服务层强制，API 与页面表单共用）：
 - 四眼原则：申请人/计划创建人不能审批自己的计划（即使管理员也不行）；
@@ -19,7 +19,7 @@ M3 只负责记录「执行请求」；M4 的 app/executors 负责真实执行�
 - 快照一致：审批/执行时重新加载 runbook 文件并比对 snapshot_sha256，
   文件被改动或删除 → runbook_changed，必须重新生成计划，避免「审批的是 A、执行的是 B」；
 - 审批窗口 = 提交时刻 + APPROVAL_TTL_SECONDS；通过后执行窗口 = 通过时刻 + 同时长；
-- 每一步都写审计链（runbook.* / approval.*）与事故时间线（runbook_* 事件）；M3 暂不发 MQ 通知。
+- 每一步都写审计链（runbook.* / approval.*）与事故时间线（runbook_* 事件）；此处暂不发 MQ 通知。
 """
 from __future__ import annotations
 
@@ -349,7 +349,7 @@ def build_plan(
         "generated_at": _iso(now),
         "generated_by": actor,
         "mode": "dry-run",
-        "note": "dry-run 计划只描述将要执行的动作与影响范围；审批通过并请求执行后，由 M4 执行器按步骤真实执行并回写证据。",
+        "note": "dry-run 计划只描述将要执行的动作与影响范围；审批通过并请求执行后，由执行器按步骤真实执行并回写证据。",
         "risk": runbook.risk,
         "destructive": runbook.destructive,
         "steps": [_step_plan(step) for step in runbook.steps],
@@ -867,7 +867,7 @@ def execute_run(
     ip: Optional[str] = None,
     now: Optional[datetime] = None,
 ) -> RunbookRun:
-    """记录执行请求（execution_requested）；由 M4 执行器 worker 领取后真实执行。"""
+    """记录执行请求（execution_requested）；由执行器 worker 领取后真实执行。"""
     stamp = _stamp(now)
     run = _get_run(db, run_id)
     if run.status in (STATUS_PENDING_APPROVAL, STATUS_APPROVED) and _expire_run(db, run, stamp):

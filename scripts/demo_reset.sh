@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DutyFlow M6 演示数据重置（在云主机 /opt/dutyflow 宿主机执行，仓库根目录）：
+# DutyFlow 演示数据重置（在云主机 /opt/dutyflow 宿主机执行，仓库根目录）：
 #   默认：清空演示业务数据与审计链（保留账号）→ 重建 3 个演示事故（A 已恢复 / B 待处置 / C 处理中）。
 #   --clean-only：只清空（等价于 docker compose exec app python scripts/reset_demo.py --yes）。
 #   --seed-only ：只造数（等价于 python3 scripts/demo_seed.py；要求演示库为空）。
@@ -50,7 +50,7 @@ if [[ "$MODE" == "clean" && "$SKIP_SILENCE" == "1" ]]; then
 fi
 
 if [[ ! -f .env ]]; then
-  echo "[demo_reset] 缺少 .env：请在仓库根目录（/opt/dutyflow）执行，并确认已按 README 第 5.1 节准备 .env。" >&2
+  echo "[demo_reset] 缺少 .env：请在仓库根目录（/opt/dutyflow）执行，并确认已按 README『快速开始』准备 .env。" >&2
   exit 1
 fi
 
@@ -89,7 +89,7 @@ if [[ "$MODE" != "clean" ]]; then
   echo "[demo_reset] 控制台：http://<本机公网IP>:8080/  或  http://127.0.0.1:8080/（本机端口转发时）"
   echo "[demo_reset] 演示入口：http://<本机公网IP>:30080/（应返回 v1-good JSON）"
   echo "[demo_reset] 演示账号：oncall / approver1 / approver2；密码见 deploy/demo_users.txt（cat deploy/demo_users.txt）"
-  echo "[demo_reset] 演示分镜与验收：docs/M6-DEMO-PLAYBOOK.md"
+  echo "[demo_reset] 重置后可用 smoke_m5.py 验证回放/复盘/证据包；说明见 README『运维与重置工具』"
 else
   echo "[demo_reset] 已清空，未造数；需要演示数据时执行：bash scripts/demo_reset.sh --yes（或 --seed-only）。"
 fi

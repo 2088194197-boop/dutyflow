@@ -1,4 +1,4 @@
-"""M3 变更冻结窗口与人工覆盖 API（写操作仅管理员 admin）。"""
+"""变更冻结窗口与人工覆盖 API（写操作仅管理员 admin）。"""
 from __future__ import annotations
 
 from typing import Any, Dict, Optional

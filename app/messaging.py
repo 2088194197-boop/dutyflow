@@ -1,10 +1,10 @@
-"""RabbitMQ 事件总线（M2）：事故生命周期事件发布与队列拓扑。
+"""RabbitMQ 事件总线：事故生命周期事件发布与队列拓扑。
 
 设计取舍：
 - 数据库是唯一事实来源；事件发布是 best-effort。发布失败只记 warning，不回滚业务。
 - 消费者以 event_id 作为幂等键写入 notifications.event_key 唯一列，重复投递安全。
 - 事件路由键就是 event_type（incident.created / incident.acknowledged / incident.resolved），
-  队列用 incident.# 绑定，后续 M5 复盘回放可复用同一事件流。
+  队列用 incident.# 绑定，后续复盘回放可复用同一事件流。
 """
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def declare_topology(channel) -> None:
 
 
 class RabbitMQEventPublisher:
-    """每条事件短连接发布；M2 事件量很小，换取实现简单和断线自愈。"""
+    """每条事件短连接发布；事件量很小，换取实现简单和断线自愈。"""
 
     def __init__(self, url: str):
         self.url = url

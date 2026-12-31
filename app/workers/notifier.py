@@ -1,4 +1,4 @@
-"""DutyFlow notifier 消费者（M2）。
+"""DutyFlow notifier 消费者。
 
 从 RabbitMQ 的 notifications 队列消费 incident.* 事件：
 - 以 event_id 作为 event_key 幂等落库到 notifications（MySQL 唯一约束兜底）；

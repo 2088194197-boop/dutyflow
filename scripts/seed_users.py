@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""创建/重置 DutyFlow 控制台角色账号（M3）。
+"""创建/重置 DutyFlow 控制台角色账号。
 
 用法（项目根目录）：
     # 演示环境：创建/重置三个角色账号；默认复用 deploy/demo_users.txt 中已有密码（固定、不轮换），
@@ -83,9 +83,9 @@ def _read_demo_file(path: Path) -> dict:
 def _write_demo_file(path: Path, password_by_user: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     lines = [
-        "# DutyFlow M3 演示账号（固定凭据；scripts/seed_users.py --demo 首次生成后复用，--rotate 才轮换）",
+        "# DutyFlow 演示账号（固定凭据；scripts/seed_users.py --demo 首次生成后复用，--rotate 才轮换）",
         "# 仅用于本地/演示环境；请勿提交到 Git，演示结束可删除本文件。",
-        "# 格式：用户名=密码（角色见 README / docs/M3-RUNBOOK-APPROVAL.md）",
+        "# 格式：用户名=密码（角色见 README / docs/RUNBOOK-APPROVAL.md）",
     ]
     for username, _role, _display in DEMO_USERS:
         lines.append(f"{username}={password_by_user[username]}")
@@ -216,7 +216,7 @@ def run_list() -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="DutyFlow 控制台角色账号管理（M3）")
+    parser = argparse.ArgumentParser(description="DutyFlow 控制台角色账号管理")
     parser.add_argument("--demo", action="store_true", help="创建/重置三个演示账号（oncall/approver1/approver2）；默认复用 --out 中已有密码，文件不存在才随机生成")
     parser.add_argument("--rotate", action="store_true", help="配合 --demo：忽略已有凭据文件，重新随机生成三个演示账号密码")
     parser.add_argument("--username", help="单个账号的用户名（1..64，无空白）")

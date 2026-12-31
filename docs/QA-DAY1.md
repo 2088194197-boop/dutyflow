@@ -1,7 +1,7 @@
-# M1 / M1.5 复盘问答（2026-12-23）
+# 首版 / 登录与界面复盘问答（2026-12-23）
 
-> 用途：面试复盘与后续排障参照。内容来自 2026-12-23 真实云端部署（M1）与当天下午的登录/界面改造（M1.5）；不含密码、token、私钥、Cookie 值。
-> 原始记录：[evidence/M1-notes.md](evidence/M1-notes.md)、[M1.5-AUTH-UI.md](M1.5-AUTH-UI.md)、[evidence/M1.5-cloud-acceptance.md](evidence/M1.5-cloud-acceptance.md)。
+> 用途：面试复盘与后续排障参照。内容来自 2026-12-23 真实云端部署（首版）与当天下午的登录/界面改造（登录与界面）；不含密码、token、私钥、Cookie 值。
+> 原始记录：[evidence/M1-notes.md](evidence/M1-notes.md)、[AUTH-UI.md](AUTH-UI.md)、[evidence/M1.5-cloud-acceptance.md](evidence/M1.5-cloud-acceptance.md)。
 
 ## A. 云主机与网络
 
@@ -22,7 +22,7 @@
 ### Q3. 端口怎么暴露才算安全边界清楚？
 
 - 只有 `nginx` 绑定 `0.0.0.0:8080`；MySQL 3306、Redis 6379、RabbitMQ 5672/15672 只绑 `127.0.0.1`；`app` 的 8000 只在 Compose 内网 `expose`，不发布到宿主机；
-- M2 新增的 Prometheus 9090、Alertmanager 9093、`market-query-svc` 9102 同样只绑 `127.0.0.1`，安全组不放行；
+- 告警与通知新增的 Prometheus 9090、Alertmanager 9093、`market-query-svc` 9102 同样只绑 `127.0.0.1`，安全组不放行；
 - 验收时用 `docker compose ps` 核对端口列，而不是只相信 compose 文件。
 
 ## B. 镜像与 Docker
@@ -37,14 +37,14 @@
 
 - **现象**：`failed to resolve reference "docker.io/library/rabbitmq:3.13-management-alpine": ... not found`；核对 Docker Hub 上这些 tag 都存在。
 - **原因**：ACR 镜像加速器自 2024-07-02 起只对限定范围内的镜像生效，不是通用代理。
-- **处理**：保留 ACR，追加 `https://docker.m.daocloud.io`、`https://docker.1ms.run`，重启 Docker；逐个 `docker pull` 四个镜像，再 `docker compose up -d --build`，5 个服务全部 healthy。M2 拉 `prom/prometheus:v2.55.1`、`prom/alertmanager:v0.27.0` 时沿用同一套路（失败时 `docker pull docker.m.daocloud.io/... && docker tag ...` 兜底）。
+- **处理**：保留 ACR，追加 `https://docker.m.daocloud.io`、`https://docker.1ms.run`，重启 Docker；逐个 `docker pull` 四个镜像，再 `docker compose up -d --build`，5 个服务全部 healthy。告警与通知拉 `prom/prometheus:v2.55.1`、`prom/alertmanager:v0.27.0` 时沿用同一套路（失败时 `docker pull docker.m.daocloud.io/... && docker tag ...` 兜底）。
 - **复盘**：不要把 4 个镜像的失败混在一起排查；逐个 pull 才能定位到「哪个源覆盖哪些镜像」。
 
 ### Q6. app 重建后为什么 502？
 
-- **现象**：M1.5 重建 app 后，控制台返回 502。
+- **现象**：登录与界面版本重建 app 后，控制台返回 502。
 - **原因**：`deploy/nginx/dutyflow.conf` 的 `upstream dutyflow_app { server app:8000; }` 是 Nginx 启动时解析 DNS；app 容器重建后 IP 变了，Nginx 还握着旧 IP。
-- **处理**：`docker compose restart nginx` 重新解析；写进 M1.5/M2 部署步骤（提交 `be53fa0`）。
+- **处理**：`docker compose restart nginx` 重新解析；写进登录与界面/告警与通知部署步骤（提交 `be53fa0`）。
 
 ## C. Git 与上线
 
@@ -52,7 +52,7 @@
 
 - **现象**：`remote: Invalid username or token. Password authentication is not supported for Git operations.`；报错地址是 `https://gh-proxy.com/https://github.com/2088194197-boop/dutyflow.git/`。
 - **原因**：① 本机全局 git 配置有 `url.https://gh-proxy.com/https://github.com/.insteadof=https://github.com/`，HTTPS 请求被改写走代理；② GitHub 已禁用密码推送，网页邮箱登录不是 Git 凭据。
-- **临时处理**：`git bundle create D:\dsh\dutyflow.bundle --all`（62 objects，约 59KB）+ `scp` 到 `/opt/`，云上 `git clone dutyflow.bundle dutyflow` 上线 M1。
+- **临时处理**：`git bundle create D:\dsh\dutyflow.bundle --all`（62 objects，约 59KB）+ `scp` 到 `/opt/`，云上 `git clone dutyflow.bundle dutyflow` 上线 首版。
 
 ### Q8. 后来怎么修好 GitHub 推送？
 
@@ -62,7 +62,7 @@
 - 中间又卡了一次 `Permission denied (publickey)`：key 生成了但公钥还没加到 GitHub；加好后 `git ls-remote` 成功、`git push -u origin main` 成功；
 - 现在仓库 `https://github.com/2088194197-boop/dutyflow` 公开，云上可直接 `git fetch https://github.com/2088194197-boop/dutyflow.git main`，bundle 只作兜底。
 
-## D. 登录与界面（M1.5）
+## D. 登录与界面
 
 ### Q9. 密码哈希为什么从 `$` 分隔改成 `:` 分隔？
 
@@ -83,7 +83,7 @@
 - 变化点：控制台页面、`/api/v1/incidents*`、`/api/v1/audit/verify` 需登录（最后一项从公开改为登录后可见）；
 - `scripts/smoke_m1.py` 从 7 步扩为 10 步：匿名拦截（页面 303 / API 401）、错密码 401 无 Cookie、登录 303 + HttpOnly、登出后旧 Cookie 重放被拦；密码通过 `DUTYFLOW_ADMIN_PASSWORD` 环境变量传入，不落盘；
 - `pytest` 6 → 15 例：`test_m1.py` 改为登录态，新增 `test_auth.py` 9 例；审计条数断言计入 `auth.login`/`auth.logout`；篡改用例改为定位 `incident.created` 条目；
-- 云上实测 10/10、`M1 SMOKE PASSED`；公网复核：匿名 `/` → 303 `/login`、`/incidents/1` → 303 `/login?next=...`、两个 API 401、登录后 200、登出后旧 Cookie 页面 303 / API 401、审计链 valid。
+- 云上实测 10/10、`SMOKE PASSED`；公网复核：匿名 `/` → 303 `/login`、`/incidents/1` → 303 `/login?next=...`、两个 API 401、登录后 200、登出后旧 Cookie 页面 303 / API 401、审计链 valid。
 
 ### Q12. 未登录访问不存在的路径，为什么不是 404 而是跳登录？
 

@@ -1,4 +1,4 @@
-# DutyFlow M4 — 最小权限 RBAC
+# DutyFlow — 最小权限 RBAC
 # 设计边界（契约）：
 #   * 只授予 dutyflow namespace 内的 Role（不用 ClusterRole / ClusterRoleBinding）。
 #   * 禁止 secrets（任何 verb）、禁止 pods/exec、禁止 delete、禁止 pods/log。

@@ -107,7 +107,7 @@ class AuditLog(Base):
 
 
 class AuditChainState(Base):
-    """审计链单行状态（M4 并发安全）：写入时锁这一行，保证链不分叉。"""
+    """审计链单行状态（并发安全）：写入时锁这一行，保证链不分叉。"""
 
     __tablename__ = "audit_chain_state"
 
@@ -119,7 +119,7 @@ class AuditChainState(Base):
 
 
 class User(Base):
-    """控制台账号（M3）：requester / approver / admin；环境管理员 opsadmin 不走本表。"""
+    """控制台账号：requester / approver / admin；环境管理员 opsadmin 不走本表。"""
 
     __tablename__ = "users"
 
@@ -170,7 +170,7 @@ class RunbookRun(Base):
     execution_requested_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     execution_note: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
     expired_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
-    # M4 执行器与验证回写
+    # 执行器与验证回写
     execution_started_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     execution_finished_at: Mapped[Optional[datetime]] = mapped_column(DateTime, nullable=True)
     execution_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
@@ -239,7 +239,7 @@ class FreezeOverride(Base):
 
 
 class IncidentPostmortem(Base):
-    """M5 事故复盘：每条事故最多一份，人工填写影响补充/根因/处置复盘/改进项。"""
+    """事故复盘：每条事故最多一份，人工填写影响补充/根因/处置复盘/改进项。"""
 
     __tablename__ = "incident_postmortems"
 
@@ -259,7 +259,7 @@ class IncidentPostmortem(Base):
 
 
 class EvidenceExport(Base):
-    """M5 证据包导出记录：留存 manifest 与整链校验结果，导出动作本身也进入审计链。"""
+    """证据包导出记录：留存 manifest 与整链校验结果，导出动作本身也进入审计链。"""
 
     __tablename__ = "evidence_exports"
 

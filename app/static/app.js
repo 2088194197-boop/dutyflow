@@ -249,7 +249,7 @@
  initSync();
  initFilter();
  initRows();
-  /* ---------- Incident replay player (M5) ---------- */
+  /* ---------- Incident replay player ---------- */
   function initReplay() {
     var panel = document.querySelector("[data-replay]");
     if (!panel) return;

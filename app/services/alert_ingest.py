@@ -214,8 +214,8 @@ def ingest_alertmanager(
 ) -> WebhookResponse:
     """Alertmanager webhook -> 事故单、告警明细、时间线、审计链。
 
-    M2 约定：
-    - firing 告警沿用 M1：以 Alertmanager groupKey（缺省用 firing 指纹排序拼接）做 Redis 去重，
+    约定：
+    - firing 告警沿用首版约定：以 Alertmanager groupKey（缺省用 firing 指纹排序拼接）做 Redis 去重，
       DB 的 incidents.source_key 唯一约束是最终兜底。
     - resolved 告警不单独建单：定位已有事故后更新 Alert、写 alert_resolved 时间线与
       alert.resolved 审计；告警恢复不自动关闭事故。

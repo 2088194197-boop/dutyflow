@@ -15,7 +15,7 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_unicode_ci
     ports:
-      # M4：默认只绑本机回环；云上 k3s 的 executor 需要经私网 10.0.2.1 访问 MySQL，
+      # 默认只绑本机回环；云上 k3s 的 executor 需要经私网 10.0.2.1 访问 MySQL，
       # 在 .env 设 DUTYFLOW_DATA_BIND=10.0.2.1（安全组不放行 3306，仅 VPC 私网可达）。
       - "${DUTYFLOW_DATA_BIND:-127.0.0.1}:3306:3306"
     volumes:
@@ -34,7 +34,7 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes"]
     ports:
-      # M4：同上，云上 executor 经 10.0.2.1:6379 访问 Redis（分布式锁 + 会话）；安全组不放行 6379。
+      # 同上，云上 executor 经 10.0.2.1:6379 访问 Redis（分布式锁 + 会话）；安全组不放行 6379。
       - "${DUTYFLOW_DATA_BIND:-127.0.0.1}:6379:6379"
     volumes:
       - redis_data:/data
@@ -75,15 +75,15 @@ services:
       WEBHOOK_TOKEN: ${WEBHOOK_TOKEN:-dev-webhook-token}
       ALERT_DEDUPE_TTL_SECONDS: ${ALERT_DEDUPE_TTL_SECONDS:-300}
       DEDUPE_BACKEND: redis
-      # 事件发布（M2）：rabbitmq（默认）或 memory（仅测试用）
+      # 事件发布：rabbitmq（默认）或 memory（仅测试用）
       MESSAGING_BACKEND: ${MESSAGING_BACKEND:-rabbitmq}
-      # 登录与角色（M1.5/M3）：内置管理员账号与 PBKDF2 哈希来自 .env；业务账号由 scripts/seed_users.py 写入数据库。
+      # 登录与角色：内置管理员账号与 PBKDF2 哈希来自 .env；业务账号由 scripts/seed_users.py 写入数据库。
       ADMIN_USERNAME: ${ADMIN_USERNAME:-}
       ADMIN_PASSWORD_HASH: ${ADMIN_PASSWORD_HASH:-}
       SESSION_BACKEND: ${SESSION_BACKEND:-redis}
       SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-43200}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      # 四眼审批（M3）：审批窗口/执行窗口秒数，以及至少需要多少名审批人通过
+      # 四眼审批：审批窗口/执行窗口秒数，以及至少需要多少名审批人通过
       APPROVAL_TTL_SECONDS: ${APPROVAL_TTL_SECONDS:-1800}
       APPROVAL_QUORUM: ${APPROVAL_QUORUM:-2}
     expose:
@@ -113,7 +113,7 @@ services:
       retries: 12
       start_period: 10s
 
-  # ---- M2：真实告警链路（合成行情服务 -> Prometheus -> Alertmanager -> webhook）----
+  # ---- 真实告警链路（合成行情服务 -> Prometheus -> Alertmanager -> webhook）----
   market-query-svc:
     build: ./demo/market-query-svc
     container_name: dutyflow-market-query-svc
@@ -167,7 +167,7 @@ services:
     depends_on:
       - app
 
-  # -- 模拟值班群通知消费者（M2）：幂等落库 notifications + 打印通知 --
+  # -- 模拟值班群通知消费者：幂等落库 notifications + 打印通知 --
   notifier:
     build: .
     container_name: dutyflow-notifier

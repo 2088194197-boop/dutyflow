@@ -1,4 +1,4 @@
-"""控制台账号与角色判定（M3）。
+"""控制台账号与角色判定。
 
 账号来源有两种：
 1. 数据库 users 表（seed_users.py 创建）：oncall=requester、approver1/approver2=approver；

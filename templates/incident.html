@@ -228,7 +228,7 @@
     </ul>
   </div>
   {% endif %}
-<div class="note-foot"><span class="mono">M4</span> 生成计划只做 dry-run 快照，不改变线上状态；破坏性预案需 {{ quorum }} 名审批人通过（四眼审批）、且避开交易时段冻结窗口后才能请求执行；执行由 M4 执行器按审批时固化的步骤完成并回写验证证据。</div>
+<div class="note-foot"><span class="mono">说明</span> 生成计划只做 dry-run 快照，不改变线上状态；破坏性预案需 {{ quorum }} 名审批人通过（四眼审批）、且避开交易时段冻结窗口后才能请求执行；执行由执行器按审批时固化的步骤完成并回写验证证据。</div>
 </section>
 
 <div class="detail-grid">
@@ -398,7 +398,7 @@
       {% else %}
       <p class="side-empty">暂无流转事件。</p>
       {% endif %}
-<div class="note-foot"><span class="mono">M5</span> 值班员的确认、恢复、处置计划与审批流转、执行器事件、告警恢复，以及复盘更新与证据导出都会追加到本时间线；回放按同一份记录重放。</div>
+<div class="note-foot"><span class="mono">说明</span> 值班员的确认、恢复、处置计划与审批流转、执行器事件、告警恢复，以及复盘更新与证据导出都会追加到本时间线；回放按同一份记录重放。</div>
     </section>
 
     <section class="panel side-panel" aria-labelledby="profile-heading">
@@ -417,7 +417,7 @@
         <div><dt>首次响应</dt><dd class="mono">{{ incident.acknowledged_at|dt if incident.acknowledged_at else "尚未确认" }}{% if incident.acknowledged_at %} UTC{% endif %}</dd></div>
         <div><dt>恢复时间</dt><dd class="mono">{{ incident.resolved_at|dt if incident.resolved_at else "尚未恢复" }}{% if incident.resolved_at %} UTC{% endif %}</dd></div>
       </dl>
-<div class="note-foot"><span class="mono">M5</span> 操作者取自登录会话，不接受请求头伪造；生成计划需值班员/管理员，审批需审批人/管理员，冻结覆盖仅管理员可改；执行器事件统一以 executor:dutyflow 写入；回放与证据导出只读，不会重新执行任何动作。</div>
+<div class="note-foot"><span class="mono">说明</span> 操作者取自登录会话，不接受请求头伪造；生成计划需值班员/管理员，审批需审批人/管理员，冻结覆盖仅管理员可改；执行器事件统一以 executor:dutyflow 写入；回放与证据导出只读，不会重新执行任何动作。</div>
     </section>
 
     <section class="panel side-panel side-panel--note" aria-labelledby="evidence-notes-heading">

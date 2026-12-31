@@ -1,4 +1,4 @@
-"""M5 证据包导出：把一次事故的完整证据打成可校验的 JSON / Markdown / ZIP。
+"""证据包导出：把一次事故的完整证据打成可校验的 JSON / Markdown / ZIP。
 
 导出时重新校验整条审计链，把校验结果与每个文件的 SHA-256 写进 `manifest.json`：
 - `manifest_sha256 = sha256(manifest.json 的 UTF-8 字节)`；

@@ -9,7 +9,7 @@ M3「Runbook DSL + 多角色 RBAC + 四眼审批 + 交易时段冻结 + dry-run 
 
 - 云上 9 个服务正常运行（`docker compose up -d --build` 12/12：3 镜像重建 + 9 容器）；迁移 001/002/003 已完成；演示账号 `oncall` / `approver1` / `approver2` 使用固定密码（`deploy/demo_users.txt`，`m3_prepare.sh` 默认复用不轮换），管理员 `opsadmin` 为 `.env` 内置管理员；
 - 09:52 CST 用户在云上执行 `smoke_m3.py`：14/14 `M3 SMOKE PASSED`（run=20261225015249，审计 entries=51），生成事故 `#6` 与计划 `#1/#2`，结束时覆盖已清除；
-- 用户按 [M3-RUNBOOK-APPROVAL.md](../M3-RUNBOOK-APPROVAL.md) 第 10.4 节完成人工 9 步验收（登录/预案库/审批队列/冻结窗口/写入与清除覆盖/计划审批/请求执行），未留截图；云上数据与审计记录可佐证（事故 `#7` 上 `#4` 草稿、`#3` 被驳回、`#5` 已请求执行，覆盖已清除）；
+- 用户按 [RUNBOOK-APPROVAL.md](../RUNBOOK-APPROVAL.md) 第 10.4 节完成人工 9 步验收（登录/预案库/审批队列/冻结窗口/写入与清除覆盖/计划审批/请求执行），未留截图；云上数据与审计记录可佐证（事故 `#7` 上 `#4` 草稿、`#3` 被驳回、`#5` 已请求执行，覆盖已清除）；
 - 助手于 2026-12-25 10:29–10:33 CST 使用本机无头 Edge（CDP，直连公网 `http://47.106.37.90:8080`）**自动重放完整多角色验收流程**并补齐 12 张截图：`docs/evidence/ui/cloud-m3/cloud-m3-01..12-*.png` + `capture-report.json`；全过程无 JS 异常、无失败请求（`consoleIssues=[]`、`failedRequests=[]`）；
 - 重放结束后复核：冻结窗口回到自动「交易时段冻结中」、人工覆盖为空、审计链 `valid=true entries=115`、待审批/已通过待执行计划均为 0；
 - `M3-*` 终端证据（7 个文件）已由用户回传并归档到 `docs/evidence/`：`M3-smoke.txt`、`M3-compose-ps.txt`、`M3-healthz.json`、`M3-readyz.json`、`M3-runbooks-validate.txt`、`M3-users.txt`、`M3-app-log.txt`（详见第 5 节）。
@@ -108,4 +108,4 @@ M3「Runbook DSL + 多角色 RBAC + 四眼审批 + 交易时段冻结 + dry-run 
 
 ## 8. 回滚
 
-本次验收未改动表结构（迁移仅为 003 新增表）；回滚应用可按 [M3-RUNBOOK-APPROVAL.md](../M3-RUNBOOK-APPROVAL.md) 第 10.6 节执行；演示数据无需清理。
+本次验收未改动表结构（迁移仅为 003 新增表）；回滚应用可按 [RUNBOOK-APPROVAL.md](../RUNBOOK-APPROVAL.md) 第 10.6 节执行；演示数据无需清理。

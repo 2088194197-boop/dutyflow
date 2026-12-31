@@ -1,4 +1,4 @@
-"""M3 Runbook / 审批 / 执行请求 API（全部需要登录；写操作按角色校验）。"""
+"""Runbook / 审批 / 执行请求 API（全部需要登录；写操作按角色校验）。"""
 from __future__ import annotations
 
 from typing import Any, Dict, List, Optional

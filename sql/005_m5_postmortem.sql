@@ -1,4 +1,4 @@
--- M5: incident postmortems and evidence export records
+-- incident postmortems and evidence export records
 -- MySQL 8.0 dialect; the migration runner records this file in schema_migrations.
 SET NAMES utf8mb4;
 

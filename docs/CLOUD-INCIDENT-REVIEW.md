@@ -1,6 +1,6 @@
-# M4 上云故障复盘（2026-12-28）
+# 执行器上云故障复盘（2026-12-28）
 
-> 背景：把 M4（`5a58a30`，本地已完成）从 `931597f`（M3）升级到阿里云 ECS，装 k3s 执行面，跑通 `smoke_m4.py` 并完成公网 UI 验收。
+> 背景：把执行器版本（`5a58a30`，本地已完成）从 `931597f`（审批与冻结版本）升级到阿里云 ECS，装 k3s 执行面，跑通 `smoke_m4.py` 并完成公网 UI 验收。
 > 范围：2026-12-28 当天 09:50–15:30 CST 云上部署与验收全过程；只记录“卡住过、报过错、或差点造成误判”的问题。
 > 一句话结论：**当天 11 个卡点全部清掉，其中 2 个是真正的产品缺陷（执行器读视图、K8s 序列化），其余是脚本健壮性、接口契约、网络与操作问题；最终 `prepare` 16/16、`smoke_m4` 10/10、审计链 `valid=true entries=239`，修复落在 6 个 fix 提交 + 1 个文案提交。**
 
@@ -25,7 +25,7 @@
 当天最终结果：
 
 - `m4_k8s_prepare.sh`：`PASS=16 FAIL=0`（k3s v1.37.4+k3s1 Ready；3 个 Pod Running；NodePort 30080/30002；RBAC 10 项全过）；
-- `smoke_m4.py`：`run=20261228070430`，10/10 `M4 SMOKE PASSED`（真实回滚 `RB-20261228-F70360` succeeded，rev 14→15；故障演练 `RB-20261228-77ECB9` 验证失败自动回滚 1503ms>800ms + 维护页 503；恢复 `RB-20261228-35507C` succeeded；审计 entries=203）；
+- `smoke_m4.py`：`run=20261228070430`，10/10 `SMOKE PASSED`（真实回滚 `RB-20261228-F70360` succeeded，rev 14→15；故障演练 `RB-20261228-77ECB9` 验证失败自动回滚 1503ms>800ms + 维护页 503；恢复 `RB-20261228-35507C` succeeded；审计 entries=203）；
 - 验收后复核（15:29 CST）：审计链 `valid=true entries=239`；公网 8080 匿名 `/`→303、`/api/v1/incidents`→401；30080 正常返回 v1-good JSON；30002/3306/6379/6443 公网探测均为 `000`（不可达）；
 - 云端 UI 重放 20 张截图（`docs/evidence/ui/cloud-m4/`，含 503 维护页与恢复 200），无 JS 异常、无失败请求；正式记录见 [docs/evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)。
 
@@ -42,8 +42,8 @@
 | E7 | 重建 app/nginx 后 | `curl: (56) Recv failure: Connection reset by peer`，HTTP 状态 `000` | 瞬态（环境） | 重建瞬间 nginx 正在重启/upstream 未就绪；连接被重置 | 等 healthy + `docker compose restart nginx` 后重试；无代码改动 |
 | E8 | 排查 E4 时 | `kubectl logs ... --previous` 报 `BadRequest: previous terminated container "executor" ... not found` | 排障命令误用 | 该 Pod 从未重启，不存在「上一次容器」；`--previous` 只适用于重启过的容器 | 去掉 `--previous` 看当前日志；先 `kubectl get pods` 看 RESTARTS |
 | E9 | 15:2x | 19 号截图与 16 号维护页字节完全相同（166502）；报告 `entryPage` 仍是旧 503，但 curl 已是 200 JSON | 验收采集工具 | 同一浏览器会话导航回同一 URL，Edge 复用缓存/bfcache 旧页；30080 无 `Cache-Control`；采集脚本未校验内容 | 新 profile + 缓存穿透查询串重截（10763 字节）；更新报告并留档旧值 |
-| E10 | 15:2x | 云端登录页/事故页/预案库文案仍是 M3（页脚、徽标、proof 4 行、note-foot） | 展示文案 | M4 改了功能与文档，但展示层版本文案未同步；云端仍是 109ac6b | 61adc18：登录页 5 行 proof 链 + M4 页脚 + 事故/预案库 note-foot；本地 141 passed；云上待重建 |
-| E11 | 14:5x | 风险项：云上 `docs/evidence/M4-*` 是未跟踪文件，若不挪走，`git merge --ff-only` 会因同名文件被覆盖而中止 | 操作约定 | 验收产物直接落在仓库工作树；先前 M1.5 验收已撞过 `untracked working tree files would be overwritten` | merge 前 `mv docs/evidence/M4-* /opt/dutyflow-backup/`，合并后重新生成；DB 先 mysqldump 备份 |
+| E10 | 15:2x | 云端登录页/事故页/预案库文案仍是 审批与冻结（页脚、徽标、proof 4 行、note-foot） | 展示文案 | 执行器改了功能与文档，但展示层版本文案未同步；云端仍是 109ac6b | 61adc18：登录页 5 行 proof 链 + 执行器页脚 + 事故/预案库 note-foot；本地 141 passed；云上待重建 |
+| E11 | 14:5x | 风险项：云上 `docs/evidence/M4-*` 是未跟踪文件，若不挪走，`git merge --ff-only` 会因同名文件被覆盖而中止 | 操作约定 | 验收产物直接落在仓库工作树；先前的登录与界面验收已撞过 `untracked working tree files would be overwritten` | merge 前 `mv docs/evidence/M4-* /opt/dutyflow-backup/`，合并后重新生成；DB 先 mysqldump 备份 |
 
 ## 2. 逐条复盘
 
@@ -94,7 +94,7 @@ scripts/m4_k3s_install.sh: line 458: kubectl: command not found
 {"detail":[{"type":"missing","loc":["body","runbook_name"],"msg":"Field required","input":{}}]}
 ```
 
-**定位/根因**：`app/api/runbooks.py` 里残留 `PlanRequest`（Pydantic，`runbook_name` 必填、`extra="forbid"`）。API 设计上资源名已经在路径 `/runbooks/{runbook_name}/plan`，body 再要求同名字段属于重复约束；M3 的调用方在 body 里带了 `runbook_name`，所以旧调用一直没暴露；M4 的 `smoke_m4.py` 发 `{}`，成为第一个「只给路径」的消费者。
+**定位/根因**：`app/api/runbooks.py` 里残留 `PlanRequest`（Pydantic，`runbook_name` 必填、`extra="forbid"`）。API 设计上资源名已经在路径 `/runbooks/{runbook_name}/plan`，body 再要求同名字段属于重复约束；审批与冻结的调用方在 body 里带了 `runbook_name`，所以旧调用一直没暴露；执行器的 `smoke_m4.py` 发 `{}`，成为第一个「只给路径」的消费者。
 
 **修复**（`183d979`，10:19）：删除 `PlanRequest`，`create_plan` 不再接收 body（路径参数即权威）；`tests/test_m3.py` 新增 1 个测试，确认 `{}` 可生成计划。
 
@@ -117,7 +117,7 @@ scripts/m4_k3s_install.sh: line 458: kubectl: command not found
 
 - `app/executors/worker.py::_claim_next`：所有「空手而归」的路径（无候选、锁不可用、候选全被占）以及正常返回前都 `db.rollback()`；`run_once` 在 `process_once` 返回 `None`（空队列）时也 `db.rollback()`；
 - `app/db.py`：新增 `_isolation_level_for(database_url)`，非 SQLite 连接统一 `READ COMMITTED`（SQLite 保持默认，避免影响本地 `BEGIN IMMEDIATE` 串行化）；
-- `tests/test_m4_engine.py` 新增 6 个回归测试（空队列/锁不可用/候选被占/run_once 空转/run_forever 每轮 rollback/MySQL 隔离级别为 READ COMMITTED）；`docs/M4-EXECUTOR.md` 补排障说明。
+- `tests/test_m4_engine.py` 新增 6 个回归测试（空队列/锁不可用/候选被占/run_once 空转/run_forever 每轮 rollback/MySQL 隔离级别为 READ COMMITTED）；`docs/EXECUTOR.md` 补排障说明。
 
 **验证**：重建并导入执行器镜像、rollout 后，新 worker 日志出现 `expired 1 stale execution request(s)`（过期清理生效）；重跑 smoke，run `#9 RB-20261228-F70360` 在 6 秒内走完 `executing → verifying → succeeded`（07:05:09 claimed → 07:05:15 succeeded）。
 
@@ -126,7 +126,7 @@ scripts/m4_k3s_install.sh: line 458: kubectl: command not found
 - 常驻消费者/轮询进程：**每轮空转也要结束事务**；不要假设「只读 SELECT 不开事务」；长生命周期 Session 的隔离级别要显式；
 - 本地 SQLite 与云上 MySQL 的隔离级别/MVCC 差异属于上云验证项；这类 bug 只能靠「真实 MySQL + 真实 worker 进程 + 先启动后插入」的时序覆盖（本地可用 MySQL 容器或专门的集成用例）；
 - 排障时「服务活着、日志安静、任务不动」→ 先查 `innodb_trx` / `processlist` 长事务与锁，再查 worker 的读视图；别只盯应用日志；
-- 可选的下一步加固（本次未做，列入 M5/M6 观察项）：给执行队列加滞后指标（最老 `execution_requested` 等待时长）与告警，worker 心跳上报。
+- 可选的下一步加固（本次未做，列入后续观察项）：给执行队列加滞后指标（最老 `execution_requested` 等待时长）与告警，worker 心跳上报。
 
 ### E5｜回滚它自己 500：`.to_dict()` 不是 K8s API 的 wire format
 
@@ -150,13 +150,13 @@ scripts/m4_k3s_install.sh: line 458: kubectl: command not found
 - `k8s.py::_to_dict` 优先 `ApiClient().sanitize_for_serialization(value)`（camelCase、忽略 None），异常才回退 `to_dict()`；
 - `base.py` 新增 `api_error_detail(exc)`：解析 `ApiException.body`（JSON 的 `message`/`reason`，截断到 500 字符），`k8s.py::_api_error` 与 `nginx.py::_patch` 拼接详情；
 - 新增 5 个真实模型/错误详情回归测试（`tests/test_m4_executors.py` +188 行）：真实 `ReplicaSet` 模型序列化为 camelCase 且无 null；真实模型 rollout undo patch 断言 camelCase；API server `Status.message` 带出；RBAC hint 保留并追加详情；Nginx patch 错误带详情；
-- `docs/M4-EXECUTOR.md` §13 记录；`109ac6b`（14:47）在 `docs/M4-K3S-INSTALL.md` 记录 rollout-undo 500 根因与升级步骤。
+- `docs/EXECUTOR.md` §13 记录；`109ac6b`（14:47）在 `docs/K3S-INSTALL.md` 记录 rollout-undo 500 根因与升级步骤。
 
 **验证**：用本地增量 bundle 同步后重建/导入镜像、重跑 smoke（`run=20261228070430`）：
 
 - step 5 真实事故回滚 `RB-20261228-F70360`：`succeeded`，rev 14 → 15（`v2-bad-…` → `v1-good`）；
 - step 7 故障演练 `RB-20261228-77ECB9`：`rolled_back` —— 这次是**预期内**的自动回滚：验证失败（`响应耗时 1503ms 超过阈值 800ms（共尝试 3 次）`）+ 维护页 503 生效；
-- 最终 10/10 `M4 SMOKE PASSED`。
+- 最终 10/10 `SMOKE PASSED`。
 
 **教训**
 
@@ -194,7 +194,7 @@ Already up to date.
 
 **现象**：`docker compose up -d --build` 完成后立即 `curl 127.0.0.1:8080/readyz` → `curl: (56) Recv failure: Connection reset by peer`，状态码 `000`。
 
-**根因**：app/nginx 重建时 nginx 正在重启或 upstream 尚未就绪，连接被重置；属于瞬态。另：app 容器重建后 nginx 会缓存旧 upstream IP，必须 `docker compose restart nginx`（M1 起的既有教训）。
+**根因**：app/nginx 重建时 nginx 正在重启或 upstream 尚未就绪，连接被重置；属于瞬态。另：app 容器重建后 nginx 会缓存旧 upstream IP，必须 `docker compose restart nginx`（首版起的既有教训）。
 
 **处置**：等 `docker compose ps` 显示 healthy，`docker compose restart nginx` 后再 curl / 跑 smoke；无代码改动。
 
@@ -220,26 +220,26 @@ Already up to date.
 
 **教训**：截图验收要断言内容/字节（截图与报告交叉校验），不能只看文件名；浏览器验收「状态切换/恢复」时用新会话或缓存穿透；非控制台入口（30080 裸 JSON/503）没有缓存头是演示形态，可接受，但别把旧页当证据。
 
-### E10｜功能是 M4，文案还是 M3
+### E10｜功能已到执行器，文案还停在审批阶段
 
-**现象**：审阅云端截图时发现登录页左下角徽标 `M3`、页脚 `DutyFlow M3 · 四眼审批与冻结窗口`、proof 链只有 4 行（ALERT/INCIDENT/EVIDENCE/RUNBOOK）；事故详情与预案库的 `note-foot` 也写 M3。
+**现象**：审阅云端截图时发现登录页左下角版本徽标与页脚仍是上一阶段文案（页脚写「四眼审批与冻结窗口」）、proof 链只有 4 行（ALERT/INCIDENT/EVIDENCE/RUNBOOK）；事故详情与预案库的 `note-foot` 也还是上一阶段说明。
 
-**根因**：M4 主要改功能与文档，展示层的版本标识/说明性文案没同步；云端仍是 `109ac6b`（文案修复前）。
+**根因**：执行器阶段主要改功能与文档，展示层的版本标识/说明性文案没同步；云端仍是 `109ac6b`（文案修复前）。
 
 **修复**（`61adc18`，15:28）：
 
-- 登录页：lede 加「执行」；proof 链改为 5 行 `ALERT 01 去重·建档 / INCIDENT 02 定级·时间线 / RUNBOOK 03 四眼审批·冻结窗口 / EXECUTION 04 K8s·Nginx·自动回滚 / EVIDENCE 05 审计·可验证`；左下角 tag → `M4`；副标题「输入控制台账号，继续处理事故、审批放行并跟踪执行回滚。」；安全说明补「请求执行与执行回滚」；页脚「DutyFlow M4 · 执行器与验证回滚」；
-- 事故详情、预案库 `note-foot` 更新为 M4 并补执行器事件/`executor:dutyflow` 表述。
+- 登录页：lede 加「执行」；proof 链改为 5 行 `ALERT 01 去重·建档 / INCIDENT 02 定级·时间线 / RUNBOOK 03 四眼审批·冻结窗口 / EXECUTION 04 K8s·Nginx·自动回滚 / EVIDENCE 05 审计·可验证`；左下角 tag 与页脚更新为当前阶段版本标识；副标题「输入控制台账号，继续处理事故、审批放行并跟踪执行回滚。」；安全说明补「请求执行与执行回滚」；
+- 事故详情、预案库 `note-foot` 更新为当前阶段说明，并补执行器事件 / `executor:dutyflow` 表述。
 
 **验证**：本地 `141 passed`；`.preview/check-login.mjs` 检查 `proofRows=5`、1440×1000 与 390×844 均无横向溢出；已 push（`origin/main=61adc18`）。
 
-**遗留**：云上尚未重建 app（仍 `109ac6b`），登录页仍是旧文案；`docker compose up -d --build app && docker compose restart nginx` 后重截 01 号图（见 M4 验收文档「遗留」）。
+**遗留**：当时云上尚未重建 app（仍 `109ac6b`），登录页仍是旧文案；随后一次上云重建 app 后已生效，后续云端截图的 01 号（登录页）为更新后的文案。
 
-**教训**：版本号、页脚、note-foot 也是验收面；每个里程碑收尾做一次「M 文案 grep + 登录页/空状态检查」；把展示层文案纳入 release checklist。
+**教训**：版本徽标、页脚、note-foot 也是验收面；每个阶段收尾做一次文案 grep + 登录页/空状态检查；把展示层文案纳入发布清单。
 
 ### E11｜未跟踪的验收证据会挡住 `git merge --ff-only`（本次已规避）
 
-**现象/风险**：云上 `docs/evidence/M4-*` 是管理员手动生成、未跟踪的文件；`git merge --ff-only` 时若目标提交新增了同名文件，git 会直接中止：`error: The following untracked working tree files would be overwritten by merge`（M1.5 验收时实际撞过一次，当时先 `mv` 才合并成功）。
+**现象/风险**：云上 `docs/evidence/M4-*` 是管理员手动生成、未跟踪的文件；`git merge --ff-only` 时若目标提交新增了同名文件，git 会直接中止：`error: The following untracked working tree files would be overwritten by merge`（登录与界面验收时实际撞过一次，当时先 `mv` 才合并成功）。
 
 **本次做法**：merge 前 `mv docs/evidence/M4-* /opt/dutyflow-backup/ 2>/dev/null || true`；合并、重建、重新采集后再回传本地。
 
@@ -255,9 +255,9 @@ Already up to date.
 | `3846d75` | 14:11 | E2 | prepare HTTP 探针重试 5×2s；can-i 取最后一行 | 无新增（脚本；重跑 16/16） |
 | `57e69f8` | 14:46 | E5 | `_to_dict` 用 `sanitize_for_serialization`；`api_error_detail()` 拼接 API server 错误；Nginx 同步 | +5（`test_m4_executors.py`） |
 | `109ac6b` | 14:47 | E5 | 安装文档记录 rollout-undo 500 根因与升级步骤 | 文档 |
-| `61adc18` | 15:28 | E10 | 登录页 5 行 proof 链 + M4 文案；事故/预案库 note-foot | 无新增（141 passed + check-login） |
+| `61adc18` | 15:28 | E10 | 登录页 5 行 proof 链 + 执行器文案；事故/预案库 note-foot | 无新增（141 passed + check-login） |
 
-测试数量变化：M4 初始 `129 passed` → `+1`（E3）→ `+6`（E4）→ `+5`（E5）→ **141 passed**（E10 时复核）。
+测试数量变化：执行器初始 `129 passed` → `+1`（E3）→ `+6`（E4）→ `+5`（E5）→ **141 passed**（E10 时复核）。
 
 ## 4. 经验与防复发
 
@@ -268,25 +268,25 @@ Already up to date.
 5. **验收脚本是消费者契约测试**：路径已带的参数不要在 body 重复必填；接口改动后本地 smoke 与云端 smoke 都要跑；三层（pytest / smoke / UI 重放）各管一段。
 6. **云上运维纪律**：同步看 HEAD 而不只看命令输出；git 不稳用 HTTP/1.1 或 bundle；merge 前挪走未跟踪证据、备份 DB；重建后 restart nginx + 等 healthy。
 7. **验收产物要交叉校验**：截图字节与报告字段、curl 状态与页面文本、公网匿名拦截与端口暴露（30002/3306/6379/6443 实测 `000`）；发现异常先怀疑缓存/采集，再怀疑产品。
-8. **版本与文案同步**：每阶段收尾做一次「M 文案 grep」（登录页、页脚、note-head、note-foot、tag），避免功能到了 M4、展示还写 M3。
+8. **版本与文案同步**：每阶段收尾做一次文案 grep（登录页、页脚、note-head、note-foot、tag），避免功能已到执行器、展示还停在审批与冻结。
 
-### 4.1 如果重来一次：M4 上云检查清单
+### 4.1 如果重来一次：执行器上云检查清单
 
 1. 本地：`pytest -q`（141 passed）+ 关键页面/脚本自检；记下 HEAD。
 2. 云上准备：`mysqldump` 备份 DB 到 `/opt/dutyflow-backup/`；`mv docs/evidence/M*-* /opt/dutyflow-backup/ 2>/dev/null || true`；核对旧 HEAD。
 3. 同步：`git -c http.version=HTTP/1.1 fetch ... main && git log -1` 校验新 HEAD；失败改本地增量 bundle；合完再 `git log -1`。
 4. 配置/重建：`.env` 追加 `DUTYFLOW_DATA_BIND=10.0.2.1` 等；重建 mysql/redis 并 `ss -lntp` 确认绑 `10.0.2.1`；重建 app/notifier/prometheus/alertmanager/market-query-svc/nginx；`docker compose exec app python scripts/migrate.py`；`docker compose restart nginx`；等 healthy。
 5. 执行面：`export PATH=/usr/local/bin:$PATH`；`sudo bash scripts/m4_k3s_install.sh`；`sudo bash scripts/m4_k8s_prepare.sh 2>&1 | tee docs/evidence/M4-prepare.txt` → 期望 `PASS=16 FAIL=0`（有 FAIL 先看那一行，别急着重装）。
-6. 验收：`export PATH=/usr/local/bin:$PATH; python3 scripts/smoke_m4.py 2>&1 | tee docs/evidence/M4-smoke.txt` → 期望 `M4 SMOKE PASSED`（约 3–5 分钟）。
+6. 验收：`export PATH=/usr/local/bin:$PATH; python3 scripts/smoke_m4.py 2>&1 | tee docs/evidence/M4-smoke.txt` → 期望 `SMOKE PASSED`（约 3–5 分钟）。
 7. 卡「待执行」排查顺序：`kubectl -n dutyflow get pods`（看 RESTARTS）→ `kubectl logs deploy/executor --tail=80` → `kubectl exec deploy/executor -- python -c "... SELECT ..."` 看 worker 能否查到 run → MySQL `information_schema.innodb_trx` / `processlist` 看长事务 → 检查镜像是否最新（`m4_k8s_prepare.sh` 会重新导入 `dutyflow-app:local` + rollout）。
 8. 证据：`docker compose ps`、`kubectl get pods,svc,deploy -o wide`、`/healthz`、`/readyz`、30080 状态、executor/reloader/app 日志（**不要 `--previous`**）→ `scp` 回本地。
 9. 截图：登录/控制台/事故/计划/审批/维护页 503/恢复 200；状态切换用新会话或缓存穿透；核对截图字节与报告字段。
 10. 公网复核：8080 匿名 `/`→303、`/api/v1/incidents`→401、`/healthz` 200；30080 `/` 200 JSON；30002/3306/6379/6443 公网 `000`；审计链 `valid=true`；冻结覆盖/窗口已复位。
-11. 收尾：更新 README/ROADMAP 状态、写验收记录、提交并 push；`git status --short` 干净（日志类证据 `git add -f`）。
+11. 收尾：更新 README/README 状态、写验收记录、提交并 push；`git status --short` 干净（日志类证据 `git add -f`）。
 
 ## 5. 当天遗留（非错误，但别忘）
 
-1. **云上未重建 app**：`61adc18` 的文案修复还没上云；`docker compose up -d --build app && docker compose restart nginx` 后登录页才会显示 M4 proof 链，01 号截图建议重截（其余截图不受影响）。
+1. **云上未重建 app**：`61adc18` 的文案修复还没上云；`docker compose up -d --build app && docker compose restart nginx` 后登录页才会显示 执行器 proof 链，01 号截图建议重截（其余截图不受影响）。
 2. **安全组收紧**：当前入方向 30080、8080、SSH(22, `0.0.0.0/0`)、ICMP、HTTP(80)；RDP(3389) 已删；30002/3306/6379/6443 公网实测不可达（`000`）。SSH 限源与 HTTP(80) 收紧留到演示前处理；**改 SSH 前先另开一个 SSH 会话验证新规则**。
 3. **演示数据**：保留 run `#7`（已过期，E4 见证）、`#8`（已回滚止损，E5 见证）、`#9` succeeded、`#10` 已回滚止损、`#11/#12/#13`（验收重放）作为真实台账；验收前不要清。
 4. **30080 无缓存头**：演示形态可接受；若未来做正式入口，加 `Cache-Control: no-store` 或版本化路径。
@@ -297,7 +297,7 @@ Already up to date.
 - 云端终端证据（`docs/evidence/`）：`M4-smoke.txt`、`M4-prepare.txt`、`M4-k8s-workloads.txt`、`M4-k8s-nodes.txt`、`M4-compose.ps.txt`、`M4-entry-status.txt`、`M4-healthz.json`、`M4-readyz.json`、`M4-executor.log`、`M4-reloader.log`、`M4-app.log`；
 - 云端截图（`docs/evidence/ui/cloud-m4/`，20 张 + `capture-report.json`）：01 登录、02 控制台、03 控制台移动端、04–14 计划/审批/执行全流程、15/18 关闭维护页、16/17 维护页 503、19 恢复 200 JSON、20 事故详情；
 - 正式验收记录：[docs/evidence/M4-cloud-acceptance.md](evidence/M4-cloud-acceptance.md)；
-- 部署/排障手册：`docs/M4-EXECUTOR.md` §13、`docs/M4-K3S-INSTALL.md` §11–§12；
+- 部署/排障手册：`docs/EXECUTOR.md` §13、`docs/K3S-INSTALL.md` §11–§12；
 - 相关提交：`f8833cc`、`183d979`、`35fde73`、`3846d75`、`57e69f8`、`109ac6b`、`61adc18`（`git show <hash>` 可看逐行 diff 与提交说明）。
 
 ---

@@ -1,4 +1,4 @@
-"""事故值班状态机（M2）：open -> acknowledged -> resolved。
+"""事故值班状态机：open -> acknowledged -> resolved。
 
 规则：
 - 只有 open 可以确认接手（acknowledge）；acknowledged 再确认返回 already_acknowledged。

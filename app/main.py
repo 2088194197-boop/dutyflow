@@ -354,7 +354,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title="DutyFlow",
     version="0.6.0",
-    description="面向金融值班的可执行 Runbook 与应急审计平台（M5：事故回放、复盘生成与证据包导出）",
+    description="面向金融值班的可执行 Runbook 与应急审计平台（事故回放、复盘生成与证据包导出）",
     lifespan=lifespan,
 )
 
@@ -874,7 +874,7 @@ async def incident_resolve_submit(
 
 
 # ---------------------------------------------------------------------------
-# M5 replay / postmortem / evidence pages
+# replay / postmortem / evidence pages
 # ---------------------------------------------------------------------------
 
 
@@ -1121,7 +1121,7 @@ def incident_page(
         if incident.resolved_at is not None
         else f"持续中 · 已 {duration_label}"
     )
-    # M3: 可选处置预案与既有处置计划
+    # 可选处置预案与既有处置计划
     runbook_error: Optional[str] = None
     incident_runbooks = []
     try:
